@@ -19,7 +19,7 @@ export default function ImpersonateLandingPage() {
     const expires = params.get('expires');
 
     // Clear token from URL hash immediately
-    window.history.replaceState(null, '', '/impersonate');
+    window.history.replaceState(null, '', '/app/impersonate');
 
     if (!token) {
       setError('Missing impersonation token.');

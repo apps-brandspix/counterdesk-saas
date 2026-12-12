@@ -78,7 +78,7 @@ export function AppShell({
 
   useEffect(() => {
     if (!loading && !me) {
-      router.replace('/signin');
+      router.replace('/login');
     }
   }, [loading, me, router]);
 
@@ -221,7 +221,7 @@ export function AppShell({
           </button>
           <button
             type="button"
-            onClick={() => void logout().then(() => router.replace('/signin'))}
+            onClick={() => void logout().then(() => router.replace('/login'))}
             className="flex min-h-[40px] items-center gap-2 rounded-md px-3 text-xs text-[var(--cd-text-muted)] hover:bg-[var(--cd-surface-muted)] hover:text-[var(--cd-text)]"
           >
             <LogOut className="h-4 w-4" />
@@ -242,7 +242,7 @@ export function AppShell({
               type="button"
               onClick={() => {
                 window.sessionStorage.removeItem('counterdesk_impersonation_expires');
-                void logout().then(() => router.replace('/signin'));
+                void logout().then(() => router.replace('/login'));
               }}
               className="rounded border border-[var(--cd-status-amber-fg)] px-2.5 py-1 text-xs font-semibold"
             >

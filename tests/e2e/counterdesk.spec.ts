@@ -2,9 +2,10 @@ import { createHmac } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const API_URL = process.env['E2E_API_URL'] ?? 'http://localhost:4000';
-const TENANT_URL = process.env['E2E_TENANT_URL'] ?? 'http://localhost:3001';
-const MASTER_URL = process.env['E2E_MASTER_URL'] ?? 'http://localhost:3002';
+const BASE_ORIGIN = process.env['E2E_ORIGIN'] ?? 'http://localhost:3000';
+const API_URL = process.env['E2E_API_URL'] ?? BASE_ORIGIN;
+const TENANT_URL = process.env['E2E_TENANT_URL'] ?? `${BASE_ORIGIN}/app`;
+const MASTER_URL = process.env['E2E_MASTER_URL'] ?? `${BASE_ORIGIN}/admin`;
 const DEV_PASSWORD = process.env['SEED_DEV_PASSWORD'] ?? 'CounterDesk#Dev2026!';
 const RZP_SECRET = process.env['RAZORPAY_WEBHOOK_SECRET'] ?? 'rzp_test_webhook_secret';
 const STRIPE_SECRET = process.env['STRIPE_WEBHOOK_SECRET'] ?? 'whsec_test_stripe_secret';
@@ -67,12 +68,13 @@ function signStripe(body: string): string {
 }
 
 async function loginTenantUi(page: Page, identifier: string, password = DEV_PASSWORD) {
-  await page.goto(`${TENANT_URL}/signin`);
+  await page.goto(`${BASE_ORIGIN}/login`);
+  await expect(page).toHaveURL(/\/app\/login/);
   await page.getByRole('button', { name: 'Password', exact: true }).click();
   await page.locator('#login-identifier').fill(identifier);
   await page.locator('#login-password').fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page).toHaveURL(/\/(today|cards|bookings)/);
+  await expect(page).toHaveURL(/\/app\/(today|cards|bookings)/);
 }
 
 async function loginTenantApi(identifier: string, password = DEV_PASSWORD): Promise<string> {
@@ -146,6 +148,42 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
   const invitedEmpEmail = `e2e.practitioner.${Date.now()}@srimobile.local`;
   const invitedEmpPhone = `+9197${String(Date.now()).slice(-8)}`;
   const invitedEmpPass = 'EmpPass#2026!';
+
+  test('Single-origin routing: /api health, /app, /admin, /login, static assets, nested refresh & auth isolation', async ({
+    page,
+  }) => {
+    // Backend API reachable at /api
+    const apiHealth = await fetch(`${BASE_ORIGIN}/api`);
+    expect(apiHealth.status).toBe(200);
+    const healthJson = (await apiHealth.json()) as { status: string };
+    expect(healthJson.status).toBe('ok');
+
+    // Static assets load cleanly under /app/_next and /admin/_next without collisions
+    const assetFailures: string[] = [];
+    page.on('response', (res) => {
+      if (res.url().includes('/_next/static/') && res.status() >= 400) {
+        assetFailures.push(`${res.status()} ${res.url()}`);
+      }
+    });
+
+    await page.goto(`${BASE_ORIGIN}/app`);
+    await expect(page).toHaveURL(/\/app\/login/);
+    await page.reload();
+    await expect(page).toHaveURL(/\/app\/login/);
+
+    await page.goto(`${BASE_ORIGIN}/admin`);
+    await expect(page).toHaveURL(/\/admin\/login/);
+    await page.reload();
+    await expect(page).toHaveURL(/\/admin\/login/);
+    expect(assetFailures).toEqual([]);
+
+    // Separate auth realms on same origin: tenant token rejected by /api/admin/v1/me (401)
+    const tenantToken = await loginTenantApi('owner@citycare.local');
+    const crossRealm = await fetch(`${BASE_ORIGIN}/api/admin/v1/me`, {
+      headers: { Authorization: `Bearer ${tenantToken}` },
+    });
+    expect(crossRealm.status).toBe(401);
+  });
 
   test('Scenarios A, B, C: Owner invites employee, role-scoped UI, 403 API enforcement, and 404 cross-tenant isolation', async ({
     browser,
@@ -329,7 +367,7 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
     const openLink = supportPage.getByRole('link', { name: 'Open Tenant App (read-only)' });
     await expect(openLink).toBeVisible();
     const impHref = await openLink.getAttribute('href');
-    expect(impHref).toContain('/impersonate#token=');
+    expect(impHref).toContain('/app/impersonate#token=');
 
     const impPage = await supportCtx.newPage();
     await impPage.goto(impHref!);
@@ -360,7 +398,7 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
         },
       },
     });
-    const failRes = await fetch(`${API_URL}/webhooks/razorpay`, {
+    const failRes = await fetch(`${API_URL}/api/webhooks/razorpay`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -393,7 +431,7 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
         },
       },
     });
-    const paidRes = await fetch(`${API_URL}/webhooks/stripe`, {
+    const paidRes = await fetch(`${API_URL}/api/webhooks/stripe`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -25,7 +25,7 @@ const masterRefreshSchema = z.object({
   refresh_token: z.string().min(16),
 });
 
-@Controller('admin/v1')
+@Controller(['admin/v1', 'api/admin/v1'])
 @UseGuards(RateLimitGuard)
 export class MasterAuthController {
   constructor(@Inject(MasterAuthService) private readonly auth: MasterAuthService) {}

@@ -1,7 +1,7 @@
 // Minimal PWA app-shell service worker.
 // Never caches /api/* or /admin/* responses.
-const CACHE_NAME = 'counterdesk-tenant-shell-v1';
-const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/icon.svg'];
+const CACHE_NAME = 'counterdesk-tenant-shell-v2';
+const SHELL_ASSETS = ['/app', '/app/manifest.webmanifest', '/app/icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)));

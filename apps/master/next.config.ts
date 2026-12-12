@@ -1,8 +1,9 @@
 import type { NextConfig } from 'next';
 
-const apiOrigin = process.env['NEXT_PUBLIC_MASTER_API_URL'] ?? 'http://localhost:4000';
+const apiOrigin = process.env['NEXT_PUBLIC_MASTER_API_URL'] ?? 'http://localhost:3000';
 
 const nextConfig: NextConfig = {
+  basePath: '/admin',
   transpilePackages: ['@counterdesk/contracts', '@counterdesk/ui-tokens'],
   poweredByHeader: false,
   async headers() {

@@ -10,7 +10,7 @@ const mono = JetBrains_Mono({ subsets: ['latin'], display: 'swap', variable: '--
 export const metadata: Metadata = {
   title: 'Counter Desk',
   description: 'Appointments, customers, and service cards.',
-  manifest: '/manifest.webmanifest',
+  manifest: '/app/manifest.webmanifest',
 };
 
 export const viewport: Viewport = {

@@ -6,7 +6,7 @@ import type {
 } from '@counterdesk/contracts/permissions';
 
 export const API_BASE_URL =
-  process.env['NEXT_PUBLIC_TENANT_API_URL'] ?? 'http://localhost:4000';
+  process.env['NEXT_PUBLIC_TENANT_API_URL'] ?? 'http://localhost:3000';
 
 export interface ApiErrorShape {
   code: string;

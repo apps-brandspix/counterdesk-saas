@@ -10,7 +10,7 @@ import {
 import type { Request } from 'express';
 import { WebhookProcessorService } from './webhook-processor.service.js';
 
-@Controller('webhooks')
+@Controller(['webhooks', 'api/webhooks'])
 export class WebhooksController {
   constructor(@Inject(WebhookProcessorService) private readonly webhooks: WebhookProcessorService) {}
 

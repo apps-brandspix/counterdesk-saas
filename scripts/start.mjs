@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startReverseProxy } from './proxy.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,13 +45,15 @@ function ensureLocalEnv() {
       ? readFileSync(templatePath, 'utf8')
       : [
           'NODE_ENV=development',
+          'PROXY_PORT=3000',
           'API_PORT=4000',
           'DATABASE_URL=postgres://postgres:postgres@localhost:5432/counterdesk',
           'REDIS_URL=redis://localhost:6379',
-          'TENANT_ORIGIN=http://localhost:3001',
-          'MASTER_ORIGIN=http://localhost:3002',
-          'NEXT_PUBLIC_TENANT_API_URL=http://localhost:4000',
-          'NEXT_PUBLIC_MASTER_API_URL=http://localhost:4000',
+          'TENANT_ORIGIN=http://localhost:3000',
+          'MASTER_ORIGIN=http://localhost:3000',
+          'NEXT_PUBLIC_TENANT_API_URL=http://localhost:3000',
+          'NEXT_PUBLIC_MASTER_API_URL=http://localhost:3000',
+          'NEXT_PUBLIC_TENANT_ORIGIN=http://localhost:3000',
         ].join('\n');
 
     content = content
@@ -94,14 +97,14 @@ async function waitForTcp(host, port, maxWaitMs = 30000) {
   return false;
 }
 
-async function waitForHttp(url, maxWaitMs = 45000) {
+async function waitForHttp(url, maxWaitMs = 60000) {
   const deadline = Date.now() + maxWaitMs;
   while (Date.now() < deadline) {
     try {
       const res = await fetch(url);
       if (res.status < 500) return true;
     } catch {
-      // Server still starting
+      // Server still booting
     }
     await new Promise((r) => setTimeout(r, 500));
   }
@@ -264,52 +267,11 @@ async function main() {
   const baseEnv = ensureLocalEnv();
   const { env, stopPg } = await ensureDatabase(baseEnv, hasExplicitRootEnv);
 
-  console.log('[start] Applying database migrations...');
-  runSyncOrThrow('pnpm', ['--filter', '@counterdesk/api', 'db:migrate'], env);
-
-  const checkSeed = spawnSync(
-    'node',
-    [
-      '-e',
-      "const { Pool } = require('pg'); const p = new Pool({ connectionString: process.env.DATABASE_URL }); p.query('SELECT COUNT(*)::int AS c FROM tenants').then(r => { console.log(r.rows[0].c); p.end(); }).catch(() => { console.log(0); p.end(); });",
-    ],
-    { cwd: path.join(ROOT, 'apps', 'api'), env, encoding: 'utf8' },
-  );
-  if (String(checkSeed.stdout).trim() === '0') {
-    console.log('[start] Database is empty — running initial seed...');
-    runSyncOrThrow('pnpm', ['--filter', '@counterdesk/api', 'db:seed'], env);
-  }
-
-  if (!isDev) {
-    const apiBuilt = existsSync(path.join(ROOT, 'apps', 'api', 'dist', 'main.js'));
-    const tenantBuilt = existsSync(path.join(ROOT, 'apps', 'tenant', '.next', 'BUILD_ID'));
-    const masterBuilt = existsSync(path.join(ROOT, 'apps', 'master', '.next', 'BUILD_ID'));
-    if (!apiBuilt || !tenantBuilt || !masterBuilt) {
-      console.log('[start] Building workspaces first...');
-      runSyncOrThrow('pnpm', ['build'], env);
-    }
-  }
-
-  if (dryCheck) {
-    console.log('[start] Dry-run verification passed.');
-    await stopPg();
-    return;
-  }
-
-  const children = [];
-  let shuttingDown = false;
-  const shutdown = async () => {
-    if (shuttingDown) return;
-    shuttingDown = true;
-    console.log('\n[start] Shutting down Counter Desk SaaS...');
-    for (const c of children) {
-      killTree(c.pid);
-    }
-    await stopPg();
-    process.exit(0);
-  };
-  process.on('SIGINT', () => void shutdown());
-  process.on('SIGTERM', () => void shutdown());
+  const proxyPort = Number(env.PROXY_PORT || '3000');
+  const apiPort = Number(env.API_PORT || '4000');
+  const tenantPort = 3001;
+  const masterPort = 3002;
+  const publicOrigin = `http://localhost:${proxyPort}`;
 
   const redisUrl = new URL(env.REDIS_URL || 'redis://127.0.0.1:6379');
   const redisUp = await testTcp(redisUrl.hostname || '127.0.0.1', Number(redisUrl.port || '6379'));
@@ -320,8 +282,65 @@ async function main() {
   const runtimeEnv = {
     ...env,
     NODE_ENV: isDev ? 'development' : 'production',
+    API_PORT: String(apiPort),
+    TENANT_ORIGIN: publicOrigin,
+    MASTER_ORIGIN: publicOrigin,
+    NEXT_PUBLIC_TENANT_API_URL: publicOrigin,
+    NEXT_PUBLIC_MASTER_API_URL: publicOrigin,
+    NEXT_PUBLIC_TENANT_ORIGIN: publicOrigin,
     SKIP_HEALTH_DEPS: redisUp ? (env.SKIP_HEALTH_DEPS || 'false') : 'true',
   };
+
+  console.log('[start] Applying database migrations...');
+  runSyncOrThrow('pnpm', ['--filter', '@counterdesk/api', 'db:migrate'], runtimeEnv);
+
+  const checkSeed = spawnSync(
+    'node',
+    [
+      '-e',
+      "const { Pool } = require('pg'); const p = new Pool({ connectionString: process.env.DATABASE_URL }); p.query('SELECT COUNT(*)::int AS c FROM tenants').then(r => { console.log(r.rows[0].c); p.end(); }).catch(() => { console.log(0); p.end(); });",
+    ],
+    { cwd: path.join(ROOT, 'apps', 'api'), env: runtimeEnv, encoding: 'utf8' },
+  );
+  if (String(checkSeed.stdout).trim() === '0') {
+    console.log('[start] Database is empty — running initial seed...');
+    runSyncOrThrow('pnpm', ['--filter', '@counterdesk/api', 'db:seed'], runtimeEnv);
+  }
+
+  if (!isDev) {
+    const apiBuilt = existsSync(path.join(ROOT, 'apps', 'api', 'dist', 'main.js'));
+    const tenantBuilt = existsSync(path.join(ROOT, 'apps', 'tenant', '.next', 'BUILD_ID'));
+    const masterBuilt = existsSync(path.join(ROOT, 'apps', 'master', '.next', 'BUILD_ID'));
+    if (!apiBuilt || !tenantBuilt || !masterBuilt) {
+      console.log('[start] Building workspaces first...');
+      runSyncOrThrow('pnpm', ['build'], runtimeEnv);
+    }
+  }
+
+  if (dryCheck) {
+    console.log('[start] Dry-run verification passed.');
+    await stopPg();
+    return;
+  }
+
+  const children = [];
+  let proxyServer = null;
+  let shuttingDown = false;
+  const shutdown = async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log('\n[start] Shutting down Counter Desk SaaS...');
+    if (proxyServer) {
+      await new Promise((resolve) => proxyServer.close(() => resolve()));
+    }
+    for (const c of children) {
+      killTree(c.pid);
+    }
+    await stopPg();
+    process.exit(0);
+  };
+  process.on('SIGINT', () => void shutdown());
+  process.on('SIGTERM', () => void shutdown());
 
   const specs = isDev
     ? [
@@ -334,13 +353,13 @@ async function main() {
         {
           name: 'tenant',
           cmd: 'node',
-          args: ['node_modules/next/dist/bin/next', 'start', '-p', '3001'],
+          args: ['node_modules/next/dist/bin/next', 'start', '-p', String(tenantPort)],
           cwd: path.join(ROOT, 'apps', 'tenant'),
         },
         {
           name: 'master',
           cmd: 'node',
-          args: ['node_modules/next/dist/bin/next', 'start', '-p', '3002'],
+          args: ['node_modules/next/dist/bin/next', 'start', '-p', String(masterPort)],
           cwd: path.join(ROOT, 'apps', 'master'),
         },
       ];
@@ -363,33 +382,43 @@ async function main() {
     children.push(child);
   }
 
-  const apiUp = await waitForHttp('http://localhost:4000/api/v1/health');
-  const tenantUp = await waitForHttp('http://localhost:3001/signin');
-  const masterUp = await waitForHttp('http://localhost:3002/login');
+  proxyServer = await startReverseProxy({
+    listenPort: proxyPort,
+    tenantPort,
+    masterPort,
+    apiPort,
+  });
+  console.log(`[proxy] Reverse proxy active at ${publicOrigin} (/app -> :${tenantPort}, /admin -> :${masterPort}, /api -> :${apiPort})`);
+
+  const apiUp = await waitForHttp(`${publicOrigin}/api`);
+  const tenantUp = await waitForHttp(`${publicOrigin}/app/login`);
+  const masterUp = await waitForHttp(`${publicOrigin}/admin/login`);
 
   if (!apiUp || !tenantUp || !masterUp) {
-    console.error('[start] One or more services failed health checks within timeout.');
+    console.error('[start] One or more services failed single-origin health checks within timeout.');
     await shutdown();
     return;
   }
 
   console.log('\n============================================================');
-  console.log(' Counter Desk SaaS is running');
+  console.log(` Counter Desk SaaS — Single Origin (${publicOrigin})`);
   console.log('------------------------------------------------------------');
-  console.log(' Tenant App:       http://localhost:3001');
-  console.log(' Master Dashboard: http://localhost:3002');
-  console.log(' REST API:         http://localhost:4000/api/v1');
+  console.log(` Tenant Dashboard: ${publicOrigin}/app`);
+  console.log(` Tenant Login:     ${publicOrigin}/login`);
+  console.log(` Master Dashboard: ${publicOrigin}/admin`);
+  console.log(` Master Login:     ${publicOrigin}/admin/login`);
+  console.log(` REST API:         ${publicOrigin}/api`);
   console.log('------------------------------------------------------------');
   console.log(' Dev credentials (password: CounterDesk#Dev2026!):');
   console.log('   Owner:          owner@srimobile.local');
   console.log('   Staff:          staff@srimobile.local');
-  console.log('   Practitioner:   tech@srimobile.local');
+  console.log('   Technician:     tech@srimobile.local');
   console.log('   Master Admin:   admin@counterdesk.local');
   console.log(' Press Ctrl+C to stop.');
   console.log('============================================================\n');
 
   if (shouldOpen) {
-    openBrowser('http://localhost:3001');
+    openBrowser(publicOrigin);
   }
 }
 

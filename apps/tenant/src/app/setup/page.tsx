@@ -214,7 +214,7 @@ export default function SetupWorkspacePage() {
 
           <div className="mt-4 border-t border-[var(--cd-border)] pt-3 text-xs text-[var(--cd-text-muted)]">
             Already have a workspace?{' '}
-            <Link href="/signin" className="font-medium text-[var(--cd-accent)] underline">
+            <Link href="/login" className="font-medium text-[var(--cd-accent)] underline">
               Sign in
             </Link>
           </div>

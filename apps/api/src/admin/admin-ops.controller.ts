@@ -112,7 +112,7 @@ const updatePlatformUserSchema = z.object({
   status: z.enum(['active', 'disabled']).optional(),
 });
 
-@Controller('admin/v1')
+@Controller(['admin/v1', 'api/admin/v1'])
 @UseGuards(RateLimitGuard, MasterAuthGuard, MasterPermissionGuard)
 @RateLimit({ max: 120, windowSec: 60, keyBy: 'user' })
 export class AdminOpsController {

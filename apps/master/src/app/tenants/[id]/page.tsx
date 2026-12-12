@@ -92,7 +92,7 @@ export default function MasterTenantDetailPage() {
         { method: 'POST', body: { reason: impReason } },
       );
       setImpLink(
-        `${TENANT_APP_URL}/impersonate#token=${encodeURIComponent(res.access_token)}&expires=${encodeURIComponent(res.expires_at)}`,
+        `${TENANT_APP_URL}/app/impersonate#token=${encodeURIComponent(res.access_token)}&expires=${encodeURIComponent(res.expires_at)}`,
       );
       setImpReason('');
       await load();

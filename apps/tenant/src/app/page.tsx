@@ -12,7 +12,7 @@ export default function RootRedirectPage() {
     if (loading) {
       return;
     }
-    router.replace(me ? '/today' : '/signin');
+    router.replace(me ? '/today' : '/login');
   }, [loading, me, router]);
 
   return (
