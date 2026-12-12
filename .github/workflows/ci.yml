@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-postgres-password
+          POSTGRES_DB: counterdesk_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://postgres:ci-postgres-password@localhost:5432/counterdesk_test
+      REDIS_URL: redis://localhost:6379
+      JWT_TENANT_SECRET: ci-tenant-secret-key-at-least-32-chars
+      JWT_MASTER_SECRET: ci-master-secret-key-at-least-32-chars
+      TENANT_ORIGIN: http://localhost:3001
+      MASTER_ORIGIN: http://localhost:3002
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify OpenAPI contract types
+        run: pnpm openapi:check
+
+      - name: Build packages and apps
+        run: pnpm build
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Run tests (including PostgreSQL RLS isolation)
+        env:
+          RUN_DB_TESTS: 'true'
+          TEST_DATABASE_URL: postgres://postgres:ci-postgres-password@localhost:5432/counterdesk_test
+        run: pnpm test

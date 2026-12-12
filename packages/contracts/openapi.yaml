@@ -1,0 +1,1767 @@
+openapi: 3.0.3
+info:
+  title: Counter Desk SaaS API
+  version: 0.4.0
+  description: >
+    Single OpenAPI 3 contract for Counter Desk SaaS (/api/v1 for tenants, /admin/v1 for platform staff).
+servers:
+  - url: http://localhost:4000
+    description: Local API server
+tags:
+  - name: Health
+  - name: TenantAuth
+  - name: MasterAuth
+  - name: Customers
+  - name: Appointments
+  - name: ServiceCards
+  - name: Messages
+  - name: Dashboard
+  - name: Team
+  - name: Shop
+  - name: Reports
+  - name: Sync
+  - name: Billing
+  - name: Webhooks
+  - name: AdminOverview
+  - name: AdminTenants
+  - name: AdminBilling
+  - name: AdminPlatform
+paths:
+  /api/v1/health:
+    get:
+      tags: [Health]
+      operationId: getTenantApiHealth
+      responses:
+        "200":
+          description: Service healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: Service degraded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+  /admin/v1/health:
+    get:
+      tags: [Health]
+      operationId: getAdminApiHealth
+      responses:
+        "200":
+          description: Service healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: Service degraded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+  /api/v1/auth/otp/request:
+    post:
+      tags: [TenantAuth]
+      operationId: requestTenantOtp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channel, destination]
+              properties:
+                channel: { type: string, enum: [sms, email, whatsapp] }
+                destination: { type: string }
+                purpose: { type: string, enum: [login, signup] }
+      responses:
+        "200":
+          description: OTP sent
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sent, expires_in_seconds]
+                properties:
+                  sent: { type: boolean }
+                  expires_in_seconds: { type: integer }
+  /api/v1/auth/otp/verify:
+    post:
+      tags: [TenantAuth]
+      operationId: verifyTenantOtp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channel, destination, code]
+              properties:
+                channel: { type: string, enum: [sms, email, whatsapp] }
+                destination: { type: string }
+                code: { type: string }
+                purpose: { type: string, enum: [login, signup] }
+                name: { type: string }
+                tenant_id: { type: string, format: uuid }
+      responses:
+        "200":
+          description: OTP verified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantAuthResponse"
+  /api/v1/auth/login:
+    post:
+      tags: [TenantAuth]
+      operationId: loginTenantPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identifier, password]
+              properties:
+                identifier: { type: string }
+                password: { type: string }
+                tenant_id: { type: string, format: uuid }
+                totp_code: { type: string }
+      responses:
+        "200":
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantAuthResponse"
+  /api/v1/tenants:
+    post:
+      tags: [TenantAuth]
+      operationId: createTenantWorkspace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [business_name, business_type_key, owner_name]
+              properties:
+                business_name: { type: string }
+                business_type_key: { type: string }
+                owner_name: { type: string }
+                phone: { type: string }
+                email: { type: string }
+                password: { type: string }
+                country_code: { type: string }
+                timezone: { type: string }
+                currency: { type: string }
+                address: { type: string }
+      responses:
+        "201":
+          description: Workspace created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPair"
+  /api/v1/auth/refresh:
+    post:
+      tags: [TenantAuth]
+      operationId: refreshTenantToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token: { type: string }
+      responses:
+        "200":
+          description: Tokens rotated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPair"
+  /api/v1/auth/logout:
+    post:
+      tags: [TenantAuth]
+      operationId: logoutTenant
+      security: [{ TenantBearerAuth: [] }]
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
+  /api/v1/auth/switch-tenant:
+    post:
+      tags: [TenantAuth]
+      operationId: switchTenantWorkspace
+      security: [{ TenantBearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tenant_id]
+              properties:
+                tenant_id: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Switched active tenant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPair"
+  /api/v1/me:
+    get:
+      tags: [TenantAuth]
+      operationId: getTenantMe
+      security: [{ TenantBearerAuth: [] }]
+      responses:
+        "200":
+          description: Active tenant profile, preset, plan, usage, and permissions
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/dashboard/today:
+    get:
+      tags: [Dashboard]
+      operationId: getDashboardToday
+      security: [{ TenantBearerAuth: [] }]
+      responses:
+        "200":
+          description: Today counters and schedule/reminder/ready lists
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/customers:
+    get:
+      tags: [Customers]
+      operationId: listCustomers
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Cursor-paginated customer list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Customer" }
+                  next_cursor: { type: string, nullable: true }
+    post:
+      tags: [Customers]
+      operationId: createCustomer
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: Idempotency-Key, in: header, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, phone]
+              properties:
+                name: { type: string }
+                phone: { type: string }
+                notes: { type: string }
+                whatsapp_opt_in: { type: boolean }
+      responses:
+        "201":
+          description: Customer created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+  /api/v1/customers/{id}:
+    get:
+      tags: [Customers]
+      operationId: getCustomer
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Customer detail with history
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      tags: [Customers]
+      operationId: updateCustomer
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                phone: { type: string }
+                notes: { type: string, nullable: true }
+                whatsapp_opt_in: { type: boolean }
+      responses:
+        "200":
+          description: Customer updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+    delete:
+      tags: [Customers]
+      operationId: deleteCustomer
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Customer soft-deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted, appointments_deleted, cards_deleted]
+                properties:
+                  deleted: { type: boolean }
+                  appointments_deleted: { type: integer }
+                  cards_deleted: { type: integer }
+  /api/v1/appointments:
+    get:
+      tags: [Appointments]
+      operationId: listAppointments
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/AppointmentStatus" } }
+        - { name: practitioner, in: query, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, schema: { type: integer } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Cursor-paginated appointments
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Appointment" }
+                  next_cursor: { type: string, nullable: true }
+    post:
+      tags: [Appointments]
+      operationId: createAppointment
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: Idempotency-Key, in: header, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer_id, service, starts_at]
+              properties:
+                customer_id: { type: string, format: uuid }
+                service: { type: string }
+                starts_at: { type: string, format: date-time }
+                practitioner_user_id: { type: string, format: uuid, nullable: true }
+                price_minor: { type: integer }
+                status: { $ref: "#/components/schemas/AppointmentStatus" }
+                notes: { type: string }
+      responses:
+        "201":
+          description: Appointment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appointment"
+  /api/v1/appointments/{id}:
+    patch:
+      tags: [Appointments]
+      operationId: updateAppointment
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                service: { type: string }
+                starts_at: { type: string, format: date-time }
+                practitioner_user_id: { type: string, format: uuid, nullable: true }
+                price_minor: { type: integer }
+                status: { $ref: "#/components/schemas/AppointmentStatus" }
+                notes: { type: string, nullable: true }
+      responses:
+        "200":
+          description: Appointment updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appointment"
+    delete:
+      tags: [Appointments]
+      operationId: deleteAppointment
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Appointment deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted]
+                properties:
+                  deleted: { type: boolean }
+  /api/v1/appointments/{id}/reminder-opened:
+    post:
+      tags: [Appointments]
+      operationId: markAppointmentReminderOpened
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Reminder opened marked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appointment"
+  /api/v1/cards:
+    get:
+      tags: [ServiceCards]
+      operationId: listServiceCards
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/CardStatus" } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Cursor-paginated service cards
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/ServiceCard" }
+                  next_cursor: { type: string, nullable: true }
+    post:
+      tags: [ServiceCards]
+      operationId: createServiceCard
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: Idempotency-Key, in: header, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer_id, item]
+              properties:
+                customer_id: { type: string, format: uuid }
+                practitioner_user_id: { type: string, format: uuid, nullable: true }
+                item: { type: string }
+                issue: { type: string }
+                amount_minor: { type: integer }
+                advance_minor: { type: integer }
+                advance_method: { $ref: "#/components/schemas/PaymentMethod" }
+                opened_on: { type: string, format: date }
+                due_on: { type: string, format: date, nullable: true }
+                visits_total: { type: integer, nullable: true }
+                warranty_days: { type: integer, nullable: true }
+                notes: { type: string }
+      responses:
+        "201":
+          description: Service card created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceCard"
+  /api/v1/cards/{id}:
+    get:
+      tags: [ServiceCards]
+      operationId: getServiceCard
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Service card detail with payments and events
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      tags: [ServiceCards]
+      operationId: updateServiceCard
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                item: { type: string }
+                issue: { type: string, nullable: true }
+                amount_minor: { type: integer }
+                due_on: { type: string, format: date, nullable: true }
+                visits_total: { type: integer, nullable: true }
+                warranty_days: { type: integer, nullable: true }
+                notes: { type: string, nullable: true }
+                practitioner_user_id: { type: string, format: uuid, nullable: true }
+      responses:
+        "200":
+          description: Service card updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceCard"
+    delete:
+      tags: [ServiceCards]
+      operationId: deleteServiceCard
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Service card deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted]
+                properties:
+                  deleted: { type: boolean }
+  /api/v1/cards/{id}/status:
+    post:
+      tags: [ServiceCards]
+      operationId: changeServiceCardStatus
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { $ref: "#/components/schemas/CardStatus" }
+                note: { type: string }
+      responses:
+        "200":
+          description: Card status updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceCard"
+  /api/v1/cards/{id}/visits:
+    post:
+      tags: [ServiceCards]
+      operationId: adjustServiceCardVisits
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [delta]
+              properties:
+                delta: { type: integer }
+                note: { type: string }
+      responses:
+        "200":
+          description: Card visits adjusted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceCard"
+  /api/v1/cards/{id}/payments:
+    post:
+      tags: [ServiceCards]
+      operationId: recordServiceCardPayment
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount_minor]
+              properties:
+                amount_minor: { type: integer }
+                method: { $ref: "#/components/schemas/PaymentMethod" }
+                reference: { type: string }
+                note: { type: string }
+      responses:
+        "201":
+          description: Payment recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/cards/{id}/notes:
+    post:
+      tags: [ServiceCards]
+      operationId: addServiceCardNote
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: { type: string }
+      responses:
+        "201":
+          description: Note event created
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/cards/{id}/notify-opened:
+    post:
+      tags: [ServiceCards]
+      operationId: markServiceCardNotifyOpened
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Card notification opened marked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceCard"
+  /api/v1/templates:
+    get:
+      tags: [Messages]
+      operationId: listMessageTemplates
+      security: [{ TenantBearerAuth: [] }]
+      responses:
+        "200":
+          description: Message templates
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/templates/{key}:
+    put:
+      tags: [Messages]
+      operationId: updateMessageTemplate
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: key, in: path, required: true, schema: { $ref: "#/components/schemas/TemplateKey" } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string }
+      responses:
+        "200":
+          description: Template updated
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      tags: [Messages]
+      operationId: resetMessageTemplate
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: key, in: path, required: true, schema: { $ref: "#/components/schemas/TemplateKey" } }
+      responses:
+        "200":
+          description: Template reset to preset default
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/messages/render:
+    post:
+      tags: [Messages]
+      operationId: renderWhatsAppMessage
+      security: [{ TenantBearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [template_key, ref_type, ref_id]
+              properties:
+                template_key: { $ref: "#/components/schemas/TemplateKey" }
+                ref_type: { type: string, enum: [appointment, service_card] }
+                ref_id: { type: string, format: uuid }
+                custom_text: { type: string }
+      responses:
+        "200":
+          description: Rendered text and wa.me link
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [customer_id, text, link]
+                properties:
+                  customer_id: { type: string, format: uuid }
+                  text: { type: string }
+                  link: { type: string }
+  /api/v1/messages/opened:
+    post:
+      tags: [Messages]
+      operationId: logWhatsAppOpened
+      security: [{ TenantBearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ref_type, ref_id, template_key, body]
+              properties:
+                ref_type: { type: string, enum: [appointment, service_card] }
+                ref_id: { type: string, format: uuid }
+                template_key: { $ref: "#/components/schemas/TemplateKey" }
+                body: { type: string }
+      responses:
+        "201":
+          description: Opened event logged
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/team:
+    get:
+      tags: [Team]
+      operationId: listTeamMembers
+      security: [{ TenantBearerAuth: [] }]
+      responses:
+        "200":
+          description: Team memberships
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/team/invites:
+    post:
+      tags: [Team]
+      operationId: inviteTeamMember
+      security: [{ TenantBearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, role]
+              properties:
+                name: { type: string }
+                phone: { type: string }
+                email: { type: string }
+                role: { type: string, enum: [manager, staff, practitioner] }
+                password: { type: string }
+      responses:
+        "201":
+          description: Member invited
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/team/{userId}:
+    patch:
+      tags: [Team]
+      operationId: changeTeamMemberRole
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { type: string, enum: [owner, manager, staff, practitioner] }
+      responses:
+        "200":
+          description: Role updated
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      tags: [Team]
+      operationId: deactivateTeamMember
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Member deactivated and sessions revoked
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/team/me/notifications:
+    patch:
+      tags: [Team]
+      operationId: updateMyNotificationPrefs
+      security: [{ TenantBearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                digest_enabled: { type: boolean }
+                digest_hour: { type: integer }
+                notify_assigned: { type: boolean }
+      responses:
+        "200":
+          description: Preferences updated
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/tenant:
+    get:
+      tags: [Shop]
+      operationId: getTenantSettings
+      security: [{ TenantBearerAuth: [] }]
+      responses:
+        "200":
+          description: Shop settings
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      tags: [Shop]
+      operationId: updateTenantSettings
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: If-Match, in: header, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Shop settings updated
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/presets:
+    get:
+      tags: [Shop]
+      operationId: listBusinessPresets
+      security: [{ TenantBearerAuth: [] }]
+      responses:
+        "200":
+          description: Active business presets
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/sample-data:
+    post:
+      tags: [Shop]
+      operationId: loadSampleData
+      security: [{ TenantBearerAuth: [] }]
+      responses:
+        "201":
+          description: Sample data loaded
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      tags: [Shop]
+      operationId: clearSampleData
+      security: [{ TenantBearerAuth: [] }]
+      responses:
+        "200":
+          description: Sample data cleared
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/export:
+    get:
+      tags: [Shop]
+      operationId: exportTenantData
+      security: [{ TenantBearerAuth: [] }]
+      responses:
+        "200":
+          description: Full tenant JSON export
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/reports/{name}:
+    get:
+      tags: [Reports]
+      operationId: getTenantReport
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv] } }
+      responses:
+        "200":
+          description: Report JSON or CSV
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+            text/csv:
+              schema:
+                type: string
+  /api/v1/devices:
+    post:
+      tags: [Sync]
+      operationId: registerPushDevice
+      security: [{ TenantBearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [platform, push_token]
+              properties:
+                platform: { type: string, enum: [web, android, ios] }
+                push_token: { type: string }
+      responses:
+        "201":
+          description: Device registered
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/devices/{id}:
+    delete:
+      tags: [Sync]
+      operationId: unregisterPushDevice
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Device removed
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/sync:
+    get:
+      tags: [Sync]
+      operationId: getSyncDelta
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Incremental delta since cursor
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/billing/plans:
+    get:
+      tags: [Billing]
+      operationId: listBillingPlans
+      security: [{ TenantBearerAuth: [] }]
+      responses:
+        "200":
+          description: Active subscription plans
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/billing/subscription:
+    get:
+      tags: [Billing]
+      operationId: getBillingSubscription
+      security: [{ TenantBearerAuth: [] }]
+      responses:
+        "200":
+          description: Current subscription, usage, and payment history
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/billing/checkout:
+    post:
+      tags: [Billing]
+      operationId: createBillingCheckout
+      security: [{ TenantBearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan_code]
+              properties:
+                plan_code: { type: string }
+                billing_period: { type: string, enum: [month, year] }
+                coupon_code: { type: string }
+      responses:
+        "201":
+          description: Hosted gateway checkout URL
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/billing/portal:
+    post:
+      tags: [Billing]
+      operationId: createBillingPortal
+      security: [{ TenantBearerAuth: [] }]
+      responses:
+        "201":
+          description: Customer portal URL
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/billing/invoices:
+    get:
+      tags: [Billing]
+      operationId: listBillingInvoices
+      security: [{ TenantBearerAuth: [] }]
+      responses:
+        "200":
+          description: GST subscription invoices
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/billing/invoices/{id}/pdf:
+    get:
+      tags: [Billing]
+      operationId: downloadBillingInvoicePdf
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: PDF invoice file
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+  /webhooks/razorpay:
+    post:
+      tags: [Webhooks]
+      operationId: ingestRazorpayWebhook
+      responses:
+        "200":
+          description: Webhook acknowledged
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /webhooks/stripe:
+    post:
+      tags: [Webhooks]
+      operationId: ingestStripeWebhook
+      responses:
+        "200":
+          description: Webhook acknowledged
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/auth/login:
+    post:
+      tags: [MasterAuth]
+      operationId: loginMasterStaff
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+                totp_code: { type: string }
+      responses:
+        "200":
+          description: Platform login response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/auth/mfa/setup:
+    post:
+      tags: [MasterAuth]
+      operationId: setupMasterMfa
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "200":
+          description: TOTP secret and otpauth URI
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [secret, otpauth_uri]
+                properties:
+                  secret: { type: string }
+                  otpauth_uri: { type: string }
+  /admin/v1/auth/mfa/verify:
+    post:
+      tags: [MasterAuth]
+      operationId: verifyMasterMfa
+      security: [{ AdminBearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string }
+      responses:
+        "200":
+          description: MFA verified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPair"
+  /admin/v1/auth/refresh:
+    post:
+      tags: [MasterAuth]
+      operationId: refreshMasterToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token: { type: string }
+      responses:
+        "200":
+          description: Master tokens rotated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPair"
+  /admin/v1/auth/logout:
+    post:
+      tags: [MasterAuth]
+      operationId: logoutMaster
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
+  /admin/v1/me:
+    get:
+      tags: [MasterAuth]
+      operationId: getMasterMe
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "200":
+          description: Platform staff profile and permissions
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/overview:
+    get:
+      tags: [AdminOverview]
+      operationId: getAdminOverview
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "200":
+          description: Platform KPIs and needs-attention list
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/tenants:
+    get:
+      tags: [AdminTenants]
+      operationId: listAdminTenants
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: plan, in: query, schema: { type: string } }
+        - { name: type, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Cursor-paginated tenant list
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/tenants/{id}:
+    get:
+      tags: [AdminTenants]
+      operationId: getAdminTenantDetail
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Tenant detail
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      tags: [AdminTenants]
+      operationId: deleteAdminTenant
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Soft deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/tenants/{id}/suspend:
+    post:
+      tags: [AdminTenants]
+      operationId: suspendAdminTenant
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201":
+          description: Tenant suspended
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/tenants/{id}/reactivate:
+    post:
+      tags: [AdminTenants]
+      operationId: reactivateAdminTenant
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201":
+          description: Tenant reactivated
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/tenants/{id}/extend-trial:
+    post:
+      tags: [AdminTenants]
+      operationId: extendAdminTenantTrial
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201":
+          description: Trial extended
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/tenants/{id}/impersonate:
+    post:
+      tags: [AdminTenants]
+      operationId: impersonateAdminTenant
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string }
+      responses:
+        "201":
+          description: Read-only impersonation token issued
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/tenants/{id}/notes:
+    post:
+      tags: [AdminTenants]
+      operationId: addAdminTenantNote
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201":
+          description: Support note added
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/plans:
+    get:
+      tags: [AdminBilling]
+      operationId: listAdminPlans
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "200":
+          description: All plans
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      tags: [AdminBilling]
+      operationId: createAdminPlan
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "201":
+          description: Plan created
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/plans/{id}:
+    patch:
+      tags: [AdminBilling]
+      operationId: updateAdminPlan
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Plan updated
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/subscriptions:
+    get:
+      tags: [AdminBilling]
+      operationId: listAdminSubscriptions
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "200":
+          description: Subscriptions
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/invoices:
+    get:
+      tags: [AdminBilling]
+      operationId: listAdminInvoices
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "200":
+          description: Invoices
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/coupons:
+    get:
+      tags: [AdminBilling]
+      operationId: listAdminCoupons
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "200":
+          description: Coupons
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      tags: [AdminBilling]
+      operationId: createAdminCoupon
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "201":
+          description: Coupon created
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/webhooks:
+    get:
+      tags: [AdminBilling]
+      operationId: listAdminWebhooks
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "200":
+          description: Webhook history
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/business-types:
+    get:
+      tags: [AdminPlatform]
+      operationId: listAdminBusinessTypes
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "200":
+          description: Business presets
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/business-types/{id}:
+    patch:
+      tags: [AdminPlatform]
+      operationId: updateAdminBusinessType
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Business preset updated
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/feature-flags:
+    get:
+      tags: [AdminPlatform]
+      operationId: listAdminFeatureFlags
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "200":
+          description: Feature flags
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    put:
+      tags: [AdminPlatform]
+      operationId: upsertAdminFeatureFlag
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "200":
+          description: Feature flag updated
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/announcements:
+    get:
+      tags: [AdminPlatform]
+      operationId: listAdminAnnouncements
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "200":
+          description: Announcements
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      tags: [AdminPlatform]
+      operationId: createAdminAnnouncement
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "201":
+          description: Announcement created
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/platform-users:
+    get:
+      tags: [AdminPlatform]
+      operationId: listAdminPlatformUsers
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "200":
+          description: Platform staff
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      tags: [AdminPlatform]
+      operationId: createAdminPlatformUser
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "201":
+          description: Platform user created
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/audit-log:
+    get:
+      tags: [AdminPlatform]
+      operationId: listAdminAuditLog
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "200":
+          description: Audit trail
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+components:
+  securitySchemes:
+    TenantBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    AdminBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    DependencyStatus:
+      type: string
+      enum: [up, down, skipped]
+    AppointmentStatus:
+      type: string
+      enum: [booked, confirmed, done, cancelled, no_show]
+    CardStatus:
+      type: string
+      enum: [new, working, waiting, ready, closed]
+    PaymentMethod:
+      type: string
+      enum: [cash, upi, card, bank, other]
+    TemplateKey:
+      type: string
+      enum: [confirm, reminder, status, thanks]
+    HealthResponse:
+      type: object
+      required: [status, service, timestamp, checks]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        service: { type: string }
+        timestamp: { type: string, format: date-time }
+        checks:
+          type: object
+          required: [postgres, redis]
+          properties:
+            postgres: { $ref: "#/components/schemas/DependencyStatus" }
+            redis: { $ref: "#/components/schemas/DependencyStatus" }
+    TokenPair:
+      type: object
+      required: [access_token, refresh_token]
+      properties:
+        access_token: { type: string }
+        refresh_token: { type: string }
+    TenantAuthResponse:
+      type: object
+      properties:
+        needs_onboarding: { type: boolean }
+        access_token: { type: string, nullable: true }
+        refresh_token: { type: string, nullable: true }
+        active_tenant_id: { type: string, format: uuid, nullable: true }
+    Customer:
+      type: object
+      required: [id, tenant_id, name, phone_e164, version]
+      properties:
+        id: { type: string, format: uuid }
+        tenant_id: { type: string, format: uuid }
+        name: { type: string }
+        phone_e164: { type: string }
+        notes: { type: string, nullable: true }
+        visit_count: { type: integer }
+        card_count: { type: integer }
+        balance_due_minor: { type: integer }
+        version: { type: integer }
+    Appointment:
+      type: object
+      required: [id, tenant_id, customer_id, service, starts_at, price_minor, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        tenant_id: { type: string, format: uuid }
+        customer_id: { type: string, format: uuid }
+        practitioner_user_id: { type: string, format: uuid, nullable: true }
+        service: { type: string }
+        starts_at: { type: string, format: date-time }
+        price_minor: { type: integer }
+        status: { $ref: "#/components/schemas/AppointmentStatus" }
+        notes: { type: string, nullable: true }
+        reminder_opened_at: { type: string, format: date-time, nullable: true }
+        double_booking_warning: { type: boolean }
+        version: { type: integer }
+    ServiceCard:
+      type: object
+      required: [id, tenant_id, number, customer_id, item, amount_minor, advance_minor, balance_minor, status, overdue, version]
+      properties:
+        id: { type: string, format: uuid }
+        tenant_id: { type: string, format: uuid }
+        number: { type: string }
+        customer_id: { type: string, format: uuid }
+        practitioner_user_id: { type: string, format: uuid, nullable: true }
+        item: { type: string }
+        issue: { type: string, nullable: true }
+        amount_minor: { type: integer }
+        advance_minor: { type: integer }
+        balance_minor: { type: integer }
+        status: { $ref: "#/components/schemas/CardStatus" }
+        overdue: { type: boolean }
+        opened_on: { type: string, format: date }
+        due_on: { type: string, format: date, nullable: true }
+        visits_total: { type: integer, nullable: true }
+        visits_used: { type: integer }
+        warranty_days: { type: integer, nullable: true }
+        notes: { type: string, nullable: true }
+        version: { type: integer }
+    ApiErrorDetail:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, example: validation_failed }
+        message: { type: string }
+        fields:
+          type: object
+          additionalProperties: { type: string }
+    ApiErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error: { $ref: "#/components/schemas/ApiErrorDetail" }

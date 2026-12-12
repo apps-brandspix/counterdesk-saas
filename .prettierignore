@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.next/
+coverage/
+pnpm-lock.yaml
+Counter Desk SaaS Developer Specification.pdf
+docs/
+packages/contracts/src/generated/

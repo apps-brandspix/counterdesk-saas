@@ -1,0 +1,18 @@
+{
+  "name": "Counter Desk",
+  "short_name": "Counter Desk",
+  "description": "Appointments, customers, and service cards for service businesses.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f2f5f3",
+  "theme_color": "#0e7a58",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

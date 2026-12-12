@@ -1,0 +1,95 @@
+import type { PlatformCapability, PlatformRole } from '@counterdesk/contracts/permissions';
+
+export const MASTER_API_BASE_URL =
+  process.env['NEXT_PUBLIC_MASTER_API_URL'] ?? 'http://localhost:4000';
+
+export const TENANT_APP_URL =
+  process.env['NEXT_PUBLIC_TENANT_ORIGIN'] ?? 'http://localhost:3001';
+
+export interface MasterApiErrorShape {
+  code: string;
+  message: string;
+  fields?: Record<string, string>;
+}
+
+export class MasterApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, detail: MasterApiErrorShape) {
+    super(detail.message);
+    this.status = status;
+    this.code = detail.code;
+  }
+}
+
+export interface MasterMeResponse {
+  platform_user: {
+    id: string;
+    email: string;
+    name: string;
+    role: PlatformRole;
+    mfa_enabled: boolean;
+    last_login_at: string | null;
+  };
+  permissions: Record<PlatformCapability, boolean>;
+}
+
+export async function masterRequest<T>(
+  path: string,
+  options: {
+    method?: string;
+    token?: string | null;
+    body?: unknown;
+    onUnauthorized?: () => Promise<string | null>;
+  } = {},
+): Promise<T> {
+  const doFetch = async (bearer?: string | null) => {
+    const headers: Record<string, string> = {};
+    if (bearer) {
+      headers['Authorization'] = `Bearer ${bearer}`;
+    }
+    if (options.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+    }
+    return fetch(`${MASTER_API_BASE_URL}${path}`, {
+      method: options.method ?? 'GET',
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    });
+  };
+
+  let res = await doFetch(options.token);
+  if (res.status === 401 && options.onUnauthorized) {
+    const nextToken = await options.onUnauthorized();
+    if (nextToken) {
+      res = await doFetch(nextToken);
+    }
+  }
+
+  if (!res.ok) {
+    let detail: MasterApiErrorShape = {
+      code: 'request_failed',
+      message: `Request failed with status ${res.status}`,
+    };
+    try {
+      const json = (await res.json()) as { error?: MasterApiErrorShape };
+      if (json.error) {
+        detail = json.error;
+      }
+    } catch {
+      // ignore
+    }
+    throw new MasterApiError(res.status, detail);
+  }
+
+  return (await res.json()) as T;
+}
+
+export function formatMasterMoney(amountMinor: number, currency = 'INR'): string {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: amountMinor % 100 === 0 ? 0 : 2,
+  }).format(amountMinor / 100);
+}

@@ -1,0 +1,715 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { Check, ChevronLeft, ChevronRight, MessageSquare, Plus } from 'lucide-react';
+import { canTenant } from '@counterdesk/contracts/permissions';
+import { AppShell } from '../../components/ui/app-shell';
+import {
+  Button,
+  EmptyState,
+  ErrorBanner,
+  LoadingRows,
+  ModalDialog,
+  StatusPill,
+  SurfaceCard,
+  type PillTone,
+} from '../../components/ui/primitives';
+import { WhatsAppComposerModal, type TemplateKey } from '../../components/ui/whatsapp-composer';
+import { ApiClientError } from '../../lib/api';
+import { useAuth } from '../../lib/auth-context';
+import { formatMoney, formatTimeInZone } from '../../lib/format';
+
+type ApptStatus = 'booked' | 'confirmed' | 'done' | 'cancelled' | 'no_show';
+
+interface AppointmentItem {
+  id: string;
+  customer_id: string;
+  customer_name: string;
+  customer_phone_e164: string;
+  practitioner_user_id: string | null;
+  practitioner_name: string | null;
+  service: string;
+  starts_at: string;
+  price_minor: number;
+  status: ApptStatus;
+  notes: string | null;
+  reminder_opened_at: string | null;
+  version: number;
+}
+
+interface CustomerOption {
+  id: string;
+  name: string;
+  phone_e164: string;
+}
+
+interface TeamOption {
+  user_id: string;
+  name: string;
+  role: string;
+  status: string;
+}
+
+const STATUS_TONE: Record<ApptStatus, PillTone> = {
+  booked: 'blue',
+  confirmed: 'green',
+  done: 'grey',
+  cancelled: 'red',
+  no_show: 'amber',
+};
+
+const STATUS_LABELS: Record<ApptStatus, string> = {
+  booked: 'Booked',
+  confirmed: 'Confirmed',
+  done: 'Done',
+  cancelled: 'Cancelled',
+  no_show: 'No-show',
+};
+
+function toDateKey(d: Date): string {
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export default function BookingsPage() {
+  const { me, authedFetch } = useAuth();
+  const [selectedDay, setSelectedDay] = useState<string>(() => toDateKey(new Date()));
+  const [statusFilter, setStatusFilter] = useState<ApptStatus | 'all'>('all');
+  const [items, setItems] = useState<AppointmentItem[]>([]);
+  const [customers, setCustomers] = useState<CustomerOption[]>([]);
+  const [team, setTeam] = useState<TeamOption[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
+
+  // Modal state
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<AppointmentItem | null>(null);
+  const [customerId, setCustomerId] = useState('');
+  const [inlineNewCust, setInlineNewCust] = useState(false);
+  const [newCustName, setNewCustName] = useState('');
+  const [newCustPhone, setNewCustPhone] = useState('');
+  const [service, setService] = useState('');
+  const [dateInput, setDateInput] = useState(() => toDateKey(new Date()));
+  const [timeInput, setTimeInput] = useState('10:00');
+  const [practitionerId, setPractitionerId] = useState('');
+  const [chargeRupees, setChargeRupees] = useState('0');
+  const [statusInput, setStatusInput] = useState<ApptStatus>('booked');
+  const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const [composer, setComposer] = useState<{
+    open: boolean;
+    refId: string;
+    templateKey: TemplateKey;
+    phoneE164: string;
+  }>({ open: false, refId: '', templateKey: 'confirm', phoneE164: '' });
+
+  const weekDays = useMemo(() => {
+    const anchor = new Date(`${selectedDay}T00:00:00`);
+    const days: Date[] = [];
+    for (let offset = -3; offset <= 3; offset += 1) {
+      const d = new Date(anchor);
+      d.setDate(anchor.getDate() + offset);
+      days.push(d);
+    }
+    return days;
+  }, [selectedDay]);
+
+  const loadBookings = useCallback(async () => {
+    if (!me) {
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const from = new Date(`${weekDays[0] ? toDateKey(weekDays[0]) : selectedDay}T00:00:00`).toISOString();
+      const lastDay = weekDays[weekDays.length - 1];
+      const to = new Date(`${lastDay ? toDateKey(lastDay) : selectedDay}T23:59:59`).toISOString();
+      const res = await authedFetch<{ items: AppointmentItem[] }>(
+        `/api/v1/appointments?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=100`,
+      );
+      setItems(res.items);
+
+      if (canTenant(me.role, 'customers.view')) {
+        const custRes = await authedFetch<{ items: CustomerOption[] }>('/api/v1/customers?limit=100');
+        setCustomers(custRes.items);
+      }
+      if (canTenant(me.role, 'team.view')) {
+        const teamRes = await authedFetch<{ items: TeamOption[] }>('/api/v1/team');
+        setTeam(teamRes.items.filter((m) => m.status === 'active'));
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to load appointments');
+    } finally {
+      setLoading(false);
+    }
+  }, [me, weekDays, selectedDay, authedFetch]);
+
+  useEffect(() => {
+    void loadBookings();
+  }, [loadBookings]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('new') === '1') {
+      setModalOpen(true);
+    }
+  }, []);
+
+  const countsByDay = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of items) {
+      const key = toDateKey(new Date(item.starts_at));
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    return map;
+  }, [items]);
+
+  const visibleItems = useMemo(() => {
+    return items.filter((item) => {
+      if (toDateKey(new Date(item.starts_at)) !== selectedDay) {
+        return false;
+      }
+      if (statusFilter !== 'all' && item.status !== statusFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [items, selectedDay, statusFilter]);
+
+  function openCreateModal() {
+    setEditing(null);
+    setCustomerId(customers[0]?.id ?? '');
+    setInlineNewCust(false);
+    setNewCustName('');
+    setNewCustPhone('');
+    setService(me?.preset?.services[0] ?? '');
+    setDateInput(selectedDay);
+    setTimeInput('10:00');
+    setPractitionerId('');
+    setChargeRupees('0');
+    setStatusInput('booked');
+    setNotes('');
+    setModalOpen(true);
+  }
+
+  function openEditModal(item: AppointmentItem) {
+    const dt = new Date(item.starts_at);
+    setEditing(item);
+    setCustomerId(item.customer_id);
+    setInlineNewCust(false);
+    setService(item.service);
+    setDateInput(toDateKey(dt));
+    setTimeInput(`${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`);
+    setPractitionerId(item.practitioner_user_id ?? '');
+    setChargeRupees(String(Math.round(item.price_minor / 100)));
+    setStatusInput(item.status);
+    setNotes(item.notes ?? '');
+    setModalOpen(true);
+  }
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    setWarning(null);
+    try {
+      let targetCustomerId = customerId;
+      if (!editing && inlineNewCust) {
+        const createdCust = await authedFetch<{ id: string }>('/api/v1/customers', {
+          method: 'POST',
+          idempotencyKey: `inline-cust-${Date.now()}`,
+          body: { name: newCustName, phone: newCustPhone },
+        });
+        targetCustomerId = createdCust.id;
+      }
+
+      const startsAt = new Date(`${dateInput}T${timeInput}:00`).toISOString();
+      const priceMinor = Math.max(0, Math.round(Number(chargeRupees || '0') * 100));
+
+      if (editing) {
+        const res = await authedFetch<{ double_booking_warning?: boolean }>(
+          `/api/v1/appointments/${editing.id}`,
+          {
+            method: 'PATCH',
+            ifMatch: editing.version,
+            body: {
+              service,
+              starts_at: startsAt,
+              practitioner_user_id: practitionerId || null,
+              price_minor: priceMinor,
+              status: statusInput,
+              notes: notes || null,
+            },
+          },
+        );
+        if (res.double_booking_warning) {
+          setWarning('Double-booking warning: practitioner already has an appointment at this time.');
+        }
+      } else {
+        const res = await authedFetch<{ double_booking_warning?: boolean }>(
+          '/api/v1/appointments',
+          {
+            method: 'POST',
+            idempotencyKey: `appt-${Date.now()}`,
+            body: {
+              customer_id: targetCustomerId,
+              service,
+              starts_at: startsAt,
+              practitioner_user_id: practitionerId || null,
+              price_minor: priceMinor,
+              status: statusInput,
+              notes: notes || undefined,
+            },
+          },
+        );
+        if (res.double_booking_warning) {
+          setWarning('Double-booking warning: practitioner already has an appointment at this time.');
+        }
+      }
+
+      setModalOpen(false);
+      await loadBookings();
+    } catch (err: unknown) {
+      if (err instanceof ApiClientError && err.code === 'plan_limit_reached') {
+        setError(`${err.message} Go to Billing to upgrade.`);
+      } else {
+        setError(err instanceof Error ? err.message : 'Failed to save appointment');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const markDone = async (item: AppointmentItem) => {
+    try {
+      await authedFetch(`/api/v1/appointments/${item.id}`, {
+        method: 'PATCH',
+        ifMatch: item.version,
+        body: { status: 'done' },
+      });
+      await loadBookings();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not update status');
+    }
+  };
+
+  if (!me) {
+    return null;
+  }
+
+  const role = me.role;
+  const tz = me.active_tenant?.timezone ?? 'Asia/Kolkata';
+  const currency = me.active_tenant?.currency ?? 'INR';
+  const practitionerLabel = me.preset?.practitioner_label ?? 'Practitioner';
+
+  const shiftDay = (delta: number) => {
+    const d = new Date(`${selectedDay}T00:00:00`);
+    d.setDate(d.getDate() + delta);
+    setSelectedDay(toDateKey(d));
+  };
+
+  return (
+    <AppShell
+      title="Bookings"
+      primaryAction={
+        canTenant(role, 'appointments.create') ? (
+          <Button variant="primary" onClick={openCreateModal}>
+            <Plus className="h-4 w-4" />
+            New appointment
+          </Button>
+        ) : null
+      }
+    >
+      {warning ? (
+        <div className="mb-4 rounded-lg border border-[var(--cd-status-amber-fg)] bg-[var(--cd-status-amber-bg)] px-4 py-3 text-sm text-[var(--cd-status-amber-fg)]">
+          {warning}
+        </div>
+      ) : null}
+
+      {error ? (
+        <div className="mb-4">
+          <ErrorBanner message={error} onRetry={() => void loadBookings()} />
+        </div>
+      ) : null}
+
+      {/* Day navigator + 7-day strip */}
+      <div className="mb-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1">
+            <Button variant="secondary" aria-label="Previous day" onClick={() => shiftDay(-1)}>
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button variant="secondary" onClick={() => setSelectedDay(toDateKey(new Date()))}>
+              Today
+            </Button>
+            <Button variant="secondary" aria-label="Next day" onClick={() => shiftDay(1)}>
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+          <span className="text-sm font-medium text-[var(--cd-text)]">{selectedDay}</span>
+        </div>
+
+        <div className="grid grid-cols-7 gap-1.5">
+          {weekDays.map((day) => {
+            const key = toDateKey(day);
+            const active = key === selectedDay;
+            const count = countsByDay.get(key) ?? 0;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setSelectedDay(key)}
+                className={`flex min-h-[56px] flex-col items-center justify-center rounded-md border px-1 py-1.5 text-xs transition-colors ${
+                  active
+                    ? 'border-[var(--cd-accent)] bg-[var(--cd-accent)] text-[var(--cd-accent-fg)]'
+                    : 'border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text)]'
+                }`}
+              >
+                <span
+                  className={`text-[10px] uppercase ${
+                    active ? 'text-[var(--cd-accent-fg)]' : 'text-[var(--cd-text-muted)]'
+                  }`}
+                >
+                  {day.toLocaleDateString('en-US', { weekday: 'short' })}
+                </span>
+                <span className="font-mono text-sm font-semibold">{day.getDate()}</span>
+                <span
+                  className={`text-[10px] ${
+                    active ? 'text-[var(--cd-accent-fg)]' : 'text-[var(--cd-text-muted)]'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {(['all', 'booked', 'confirmed', 'done', 'cancelled', 'no_show'] as const).map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setStatusFilter(st)}
+              className={`min-h-[36px] rounded-full border px-3 text-xs font-medium ${
+                statusFilter === st
+                  ? 'border-[var(--cd-accent)] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent)]'
+                  : 'border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text-muted)]'
+              }`}
+            >
+              {st === 'all' ? 'All' : STATUS_LABELS[st]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {loading ? (
+        <LoadingRows count={4} />
+      ) : visibleItems.length === 0 ? (
+        <EmptyState
+          title="No appointments on this day"
+          description="Select another date in the 7-day strip or create a new appointment."
+          action={
+            canTenant(role, 'appointments.create') ? (
+              <Button variant="primary" onClick={openCreateModal}>
+                + New appointment
+              </Button>
+            ) : null
+          }
+        />
+      ) : (
+        <SurfaceCard className="p-0">
+          <ul className="divide-y divide-[var(--cd-border)]">
+            {visibleItems.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-medium text-[var(--cd-text-muted)]">
+                      {formatTimeInZone(item.starts_at, tz)}
+                    </span>
+                    <StatusPill tone={STATUS_TONE[item.status]}>
+                      {STATUS_LABELS[item.status]}
+                    </StatusPill>
+                  </div>
+                  <p className="mt-1 truncate text-sm font-medium text-[var(--cd-text)]">
+                    {item.customer_name}
+                  </p>
+                  <p className="truncate text-xs text-[var(--cd-text-muted)]">
+                    {item.service}
+                    {item.practitioner_name ? ` · ${item.practitioner_name}` : ''}
+                    {item.price_minor > 0 ? ` · ${formatMoney(item.price_minor, currency)}` : ''}
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  {canTenant(role, 'messages.open_whatsapp') ? (
+                    <Button
+                      variant="secondary"
+                      className="min-h-[40px] px-3 text-xs"
+                      onClick={() =>
+                        setComposer({
+                          open: true,
+                          refId: item.id,
+                          templateKey: item.status === 'done' ? 'thanks' : 'confirm',
+                          phoneE164: item.customer_phone_e164,
+                        })
+                      }
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      {item.status === 'done' ? 'Say thanks' : 'Message'}
+                    </Button>
+                  ) : null}
+                  {item.status !== 'done' && canTenant(role, 'appointments.edit') ? (
+                    <Button
+                      variant="secondary"
+                      className="min-h-[40px] px-3 text-xs"
+                      onClick={() => void markDone(item)}
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      Done
+                    </Button>
+                  ) : null}
+                  {canTenant(role, 'appointments.edit') ? (
+                    <Button
+                      variant="ghost"
+                      className="min-h-[40px] px-2.5 text-xs"
+                      onClick={() => openEditModal(item)}
+                    >
+                      Edit
+                    </Button>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </SurfaceCard>
+      )}
+
+      <ModalDialog
+        open={modalOpen}
+        title={editing ? 'Edit appointment' : 'New appointment'}
+        onClose={() => setModalOpen(false)}
+      >
+        <form onSubmit={handleSave} className="flex flex-col gap-3.5">
+          {!editing ? (
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label className="text-xs font-medium text-[var(--cd-text-muted)]">Customer</label>
+                {canTenant(role, 'customers.create') ? (
+                  <button
+                    type="button"
+                    onClick={() => setInlineNewCust((v) => !v)}
+                    className="text-xs font-medium text-[var(--cd-accent)] underline"
+                  >
+                    {inlineNewCust ? 'Pick existing' : '+ New customer'}
+                  </button>
+                ) : null}
+              </div>
+              {inlineNewCust ? (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input
+                    required
+                    placeholder="Customer name"
+                    value={newCustName}
+                    onChange={(e) => setNewCustName(e.target.value)}
+                    className="min-h-[44px] rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
+                  />
+                  <input
+                    required
+                    type="tel"
+                    placeholder="Phone number"
+                    value={newCustPhone}
+                    onChange={(e) => setNewCustPhone(e.target.value)}
+                    className="min-h-[44px] rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
+                  />
+                </div>
+              ) : (
+                <select
+                  required
+                  value={customerId}
+                  onChange={(e) => setCustomerId(e.target.value)}
+                  className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
+                >
+                  <option value="">Select customer...</option>
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.phone_e164})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          ) : null}
+
+          <div>
+            <label
+              htmlFor="appt-service"
+              className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
+            >
+              Service
+            </label>
+            <input
+              id="appt-service"
+              list="preset-services"
+              required
+              value={service}
+              onChange={(e) => setService(e.target.value)}
+              className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
+            />
+            <datalist id="preset-services">
+              {me.preset?.services.map((s) => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="appt-date"
+                className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
+              >
+                Date
+              </label>
+              <input
+                id="appt-date"
+                type="date"
+                required
+                value={dateInput}
+                onChange={(e) => setDateInput(e.target.value)}
+                className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="appt-time"
+                className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
+              >
+                Time
+              </label>
+              <input
+                id="appt-time"
+                type="time"
+                required
+                value={timeInput}
+                onChange={(e) => setTimeInput(e.target.value)}
+                className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            {team.length > 0 ? (
+              <div>
+                <label
+                  htmlFor="appt-prac"
+                  className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
+                >
+                  {practitionerLabel}
+                </label>
+                <select
+                  id="appt-prac"
+                  value={practitionerId}
+                  onChange={(e) => setPractitionerId(e.target.value)}
+                  className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
+                >
+                  <option value="">Unassigned</option>
+                  {team.map((m) => (
+                    <option key={m.user_id} value={m.user_id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+            <div>
+              <label
+                htmlFor="appt-charge"
+                className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
+              >
+                Expected charge ({currency})
+              </label>
+              <input
+                id="appt-charge"
+                type="number"
+                min={0}
+                value={chargeRupees}
+                onChange={(e) => setChargeRupees(e.target.value)}
+                className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono text-sm"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="appt-status"
+              className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
+            >
+              Status
+            </label>
+            <select
+              id="appt-status"
+              value={statusInput}
+              onChange={(e) => setStatusInput(e.target.value as ApptStatus)}
+              className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
+            >
+              {(['booked', 'confirmed', 'done', 'cancelled', 'no_show'] as const).map((st) => (
+                <option key={st} value={st}>
+                  {STATUS_LABELS[st]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="appt-notes"
+              className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
+            >
+              Notes
+            </label>
+            <textarea
+              id="appt-notes"
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] p-2.5 text-sm"
+            />
+          </div>
+
+          {error && error.includes('Billing') ? (
+            <Link href="/billing" className="text-xs font-medium text-[var(--cd-accent)] underline">
+              Open Billing to upgrade plan
+            </Link>
+          ) : null}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={saving}>
+              {saving ? 'Saving...' : 'Save appointment'}
+            </Button>
+          </div>
+        </form>
+      </ModalDialog>
+
+      <WhatsAppComposerModal
+        open={composer.open}
+        onClose={() => setComposer((c) => ({ ...c, open: false }))}
+        refType="appointment"
+        refId={composer.refId}
+        templateKey={composer.templateKey}
+        phoneE164={composer.phoneE164}
+        onLogged={() => void loadBookings()}
+      />
+    </AppShell>
+  );
+}

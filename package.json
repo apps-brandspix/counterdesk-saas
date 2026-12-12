@@ -1,0 +1,37 @@
+{
+  "name": "counterdesk-saas",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "start": "node scripts/start.mjs",
+    "dev": "node scripts/start.mjs --dev",
+    "dev:api": "pnpm --filter @counterdesk/api dev",
+    "dev:tenant": "pnpm --filter @counterdesk/tenant dev",
+    "dev:master": "pnpm --filter @counterdesk/master dev",
+    "build": "pnpm -r --workspace-concurrency=2 build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,css,yaml,yml}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,md,css,yaml,yml}\"",
+    "openapi:generate": "pnpm --filter @counterdesk/contracts generate",
+    "openapi:check": "pnpm --filter @counterdesk/contracts check",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.2",
+    "@eslint/js": "^9.16.0",
+    "@playwright/test": "^1.50.1",
+    "eslint": "^9.16.0",
+    "eslint-config-prettier": "^9.1.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.1",
+    "vitest": "^2.1.8"
+  }
+}
