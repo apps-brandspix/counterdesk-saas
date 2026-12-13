@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { SurfaceCard } from '@counterdesk/ui';
+import { Button, Select, SurfaceCard } from '@counterdesk/ui';
 import { MasterShell } from '../../../components/master-shell';
 import { useMasterAuth } from '../../../lib/master-auth-context';
 import { getMasterWorkspaceLinks } from '../../../lib/master-routing';
@@ -124,18 +124,17 @@ export default function SupportNotesPage() {
               >
                 Business
               </label>
-              <select
+              <Select
                 id="support-note-tenant"
                 value={selectedId}
                 onChange={(e) => setSelectedId(e.target.value)}
-                className="min-h-[40px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
               >
                 {businesses.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name} ({b.status})
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div>
               <label
@@ -151,16 +150,18 @@ export default function SupportNotesPage() {
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
                 placeholder="Record troubleshooting steps, ticket context, or access follow-up..."
-                className="w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] p-3 text-sm"
+                className="w-full rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface)] p-3.5 text-sm focus:border-[var(--cd-accent)] focus:outline-none"
               />
             </div>
-            <button
+            <Button
               type="submit"
+              variant="primary"
+              withArrow
               disabled={saving || !selectedId || !body.trim()}
-              className="min-h-[42px] self-start rounded-md bg-[var(--cd-accent)] px-4 text-sm font-medium text-white hover:bg-[var(--cd-accent-hover)] disabled:opacity-60"
+              className="self-start"
             >
               {saving ? 'Saving...' : 'Save note'}
-            </button>
+            </Button>
           </form>
         </SurfaceCard>
 

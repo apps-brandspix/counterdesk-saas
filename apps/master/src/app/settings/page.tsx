@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { canPlatform } from '@counterdesk/contracts/permissions';
+import { Button, FilterChipRail, Input, StatusPill, SurfaceCard } from '@counterdesk/ui';
 import { MasterShell } from '../../components/master-shell';
 import { useMasterAuth } from '../../lib/master-auth-context';
 
@@ -101,38 +102,31 @@ export default function MasterSettingsPage() {
         </div>
       ) : null}
 
-      <div className="mb-4 flex gap-2 border-b border-[var(--cd-border)] pb-2">
-        {(['presets', 'flags', 'announcements'] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setTab(t)}
-            className={`min-h-[38px] rounded-md px-3 text-xs font-medium capitalize ${
-              tab === t
-                ? 'bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]'
-                : 'text-[var(--cd-text-muted)]'
-            }`}
-          >
-            {t === 'presets' ? 'Business types' : t === 'flags' ? 'Feature flags' : 'Announcements'}
-          </button>
-        ))}
+      <div className="mb-5">
+        <FilterChipRail
+          ariaLabel="Platform settings section"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { key: 'presets', label: 'Business types' },
+            { key: 'flags', label: 'Feature flags' },
+            { key: 'announcements', label: 'Announcements' },
+          ]}
+        />
       </div>
 
       {tab === 'presets' ? (
         <div className="grid gap-4 md:grid-cols-2">
           {presets.map((p) => (
-            <div
-              key={p.id}
-              className="flex flex-col gap-3 rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 text-xs"
-            >
+            <SurfaceCard key={p.id} className="flex flex-col gap-3.5 text-xs">
               <div className="flex items-center justify-between">
-                <span className="font-mono font-semibold">{p.key}</span>
-                <span className="font-mono text-[var(--cd-text-muted)]">{p.card_prefix}</span>
+                <span className="font-mono text-sm font-bold text-[var(--cd-text)]">{p.key}</span>
+                <StatusPill tone="green">{p.card_prefix}</StatusPill>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-[var(--cd-text-muted)]">Type label</label>
-                  <input
+                  <Input
                     aria-label={`${p.key} type label`}
                     value={p.label}
                     onChange={(e) =>
@@ -140,14 +134,13 @@ export default function MasterSettingsPage() {
                         prev.map((x) => (x.id === p.id ? { ...x, label: e.target.value } : x)),
                       )
                     }
-                    className="min-h-[36px] w-full rounded border border-[var(--cd-border)] bg-[var(--cd-surface)] px-2"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-[var(--cd-text-muted)]">
                     Practitioner label
                   </label>
-                  <input
+                  <Input
                     aria-label={`${p.key} practitioner label`}
                     value={p.practitioner_label}
                     onChange={(e) =>
@@ -157,12 +150,11 @@ export default function MasterSettingsPage() {
                         ),
                       )
                     }
-                    className="min-h-[36px] w-full rounded border border-[var(--cd-border)] bg-[var(--cd-surface)] px-2"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-[var(--cd-text-muted)]">Card label</label>
-                  <input
+                  <Input
                     aria-label={`${p.key} card label`}
                     value={p.card_label}
                     onChange={(e) =>
@@ -170,12 +162,11 @@ export default function MasterSettingsPage() {
                         prev.map((x) => (x.id === p.id ? { ...x, card_label: e.target.value } : x)),
                       )
                     }
-                    className="min-h-[36px] w-full rounded border border-[var(--cd-border)] bg-[var(--cd-surface)] px-2"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-[var(--cd-text-muted)]">Search hint</label>
-                  <input
+                  <Input
                     aria-label={`${p.key} search hint`}
                     value={p.search_hint}
                     onChange={(e) =>
@@ -183,26 +174,26 @@ export default function MasterSettingsPage() {
                         prev.map((x) => (x.id === p.id ? { ...x, search_hint: e.target.value } : x)),
                       )
                     }
-                    className="min-h-[36px] w-full rounded border border-[var(--cd-border)] bg-[var(--cd-surface)] px-2"
                   />
                 </div>
               </div>
               {role && canPlatform(role, 'presets.manage') ? (
-                <button
+                <Button
                   type="button"
+                  variant="primary"
                   onClick={() => void savePreset(p)}
-                  className="min-h-[36px] self-start rounded-md bg-[var(--cd-accent)] px-3 font-medium text-white"
+                  className="self-start"
                 >
                   Save preset
-                </button>
+                </Button>
               ) : null}
-            </div>
+            </SurfaceCard>
           ))}
         </div>
       ) : null}
 
       {tab === 'flags' ? (
-        <div className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 text-xs">
+        <SurfaceCard className="text-xs">
           {role && canPlatform(role, 'feature_flags.manage') ? (
             <form
               onSubmit={(e) => {
@@ -220,38 +211,40 @@ export default function MasterSettingsPage() {
                     setError(err instanceof Error ? err.message : 'Failed to update feature flag');
                   });
               }}
-              className="mb-3 flex gap-2"
+              className="mb-4 flex flex-wrap gap-2"
             >
-              <input
+              <Input
                 required
                 value={flagKey}
                 onChange={(e) => setFlagKey(e.target.value)}
                 placeholder="Flag key (e.g. whatsapp_cloud_api)"
-                className="min-h-[38px] flex-1 rounded border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3"
+                className="flex-1"
               />
-              <button
-                type="submit"
-                className="min-h-[38px] rounded bg-[var(--cd-accent)] px-3 font-medium text-white"
-              >
+              <Button type="submit" variant="primary" withArrow>
                 Enable globally
-              </button>
+              </Button>
             </form>
           ) : null}
-          <ul className="divide-y divide-[var(--cd-border)]">
+          <ul className="flex flex-col gap-2">
             {flags.map((f) => (
-              <li key={f.id} className="flex items-center justify-between py-2">
-                <span className="font-mono">
+              <li
+                key={f.id}
+                className="flex items-center justify-between rounded-[16px] bg-[var(--cd-surface-muted)] px-3.5 py-2.5"
+              >
+                <span className="font-mono font-medium">
                   {f.key} ({f.scope})
                 </span>
-                <span>{f.enabled ? 'Enabled' : 'Disabled'}</span>
+                <StatusPill tone={f.enabled ? 'green' : 'grey'}>
+                  {f.enabled ? 'Enabled' : 'Disabled'}
+                </StatusPill>
               </li>
             ))}
           </ul>
-        </div>
+        </SurfaceCard>
       ) : null}
 
       {tab === 'announcements' ? (
-        <div className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 text-xs">
+        <SurfaceCard className="text-xs">
           {role && canPlatform(role, 'announcements.manage') ? (
             <form
               onSubmit={(e) => {
@@ -278,14 +271,13 @@ export default function MasterSettingsPage() {
                     setError(err instanceof Error ? err.message : 'Failed to publish announcement');
                   });
               }}
-              className="mb-4 flex flex-col gap-2"
+              className="mb-4 flex flex-col gap-2.5"
             >
-              <input
+              <Input
                 required
                 value={annTitle}
                 onChange={(e) => setAnnTitle(e.target.value)}
                 placeholder="Announcement title"
-                className="min-h-[38px] rounded border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3"
               />
               <textarea
                 required
@@ -293,25 +285,22 @@ export default function MasterSettingsPage() {
                 value={annBody}
                 onChange={(e) => setAnnBody(e.target.value)}
                 placeholder="Announcement message"
-                className="rounded border border-[var(--cd-border)] bg-[var(--cd-surface)] p-2"
+                className="rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface)] p-3 text-sm"
               />
-              <button
-                type="submit"
-                className="min-h-[38px] self-start rounded bg-[var(--cd-accent)] px-4 font-medium text-white"
-              >
+              <Button type="submit" variant="primary" withArrow className="self-start">
                 Publish announcement
-              </button>
+              </Button>
             </form>
           ) : null}
-          <ul className="divide-y divide-[var(--cd-border)]">
+          <ul className="flex flex-col gap-2">
             {announcements.map((a) => (
-              <li key={a.id} className="py-2">
-                <p className="font-semibold">{a.title}</p>
-                <p className="text-[var(--cd-text-muted)]">{a.body}</p>
+              <li key={a.id} className="rounded-[16px] bg-[var(--cd-surface-muted)] p-3.5">
+                <p className="font-semibold text-[var(--cd-text)]">{a.title}</p>
+                <p className="mt-0.5 text-[var(--cd-text-muted)]">{a.body}</p>
               </li>
             ))}
           </ul>
-        </div>
+        </SurfaceCard>
       ) : null}
     </MasterShell>
   );

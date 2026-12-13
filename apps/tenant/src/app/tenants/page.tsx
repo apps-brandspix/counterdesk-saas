@@ -50,6 +50,7 @@ export default function TenantsPickerPage() {
             </div>
             <Button
               variant={m.tenant_id === me.active_tenant?.id ? 'secondary' : 'primary'}
+              withArrow={m.tenant_id !== me.active_tenant?.id}
               disabled={switchingId === m.tenant_id}
               onClick={() => void handleSelect(m.tenant_id)}
             >

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { canPlatform } from '@counterdesk/contracts/permissions';
-import { StatusPill, type PillTone } from '@counterdesk/ui';
+import { Button, FilterChipRail, Select, StatusPill, SurfaceCard, type PillTone } from '@counterdesk/ui';
 import { MasterShell } from '../../components/master-shell';
 import { useMasterAuth } from '../../lib/master-auth-context';
 
@@ -127,140 +127,129 @@ export default function MasterSubscriptionsPage() {
         </div>
       ) : null}
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        {(['all', 'active', 'trial', 'past_due', 'suspended', 'cancelled'] as const).map((st) => (
-          <button
-            key={st}
-            type="button"
-            onClick={() => setStatusFilter(st)}
-            className={`min-h-[40px] rounded-full border px-3.5 text-xs font-medium capitalize ${
-              statusFilter === st
-                ? 'border-[var(--cd-accent)] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]'
-                : 'border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text-muted)]'
-            }`}
-          >
-            {st.replace('_', ' ')}
-          </button>
-        ))}
+      <div className="mb-5">
+        <FilterChipRail
+          ariaLabel="Filter subscriptions by status"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={(['all', 'active', 'trial', 'past_due', 'suspended', 'cancelled'] as const).map(
+            (st) => ({
+              key: st,
+              label: st.replace('_', ' '),
+            }),
+          )}
+        />
       </div>
 
-      <div
-        tabIndex={0}
-        role="region"
-        aria-label="Subscriptions table"
-        className="overflow-x-auto rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
-      >
-        <table className="w-full border-collapse text-left text-xs">
-          <thead>
-            <tr className="border-b border-[var(--cd-border)] text-[var(--cd-text-muted)]">
-              <th className="px-4 py-3">Business</th>
-              <th className="px-4 py-3">Plan</th>
-              <th className="px-4 py-3">Billing</th>
-              <th className="px-4 py-3">Gateway</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Period ends</th>
-              {canManage ? <th className="px-4 py-3">Action</th> : null}
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((s) => (
-              <tr key={s.id} className="border-b border-[var(--cd-border)] last:border-b-0">
-                <td className="px-4 py-3 font-medium">
-                  <Link href={`/tenants/${s.tenant_id}`} className="hover:underline">
-                    {s.tenant_name}
-                  </Link>
-                </td>
-                <td className="px-4 py-3">{s.plan_name}</td>
-                <td className="px-4 py-3 capitalize">{s.billing_period}ly</td>
-                <td className="px-4 py-3 uppercase">{s.gateway}</td>
-                <td className="px-4 py-3">
-                  <StatusPill tone={SUB_TONES[s.status] ?? 'grey'}>{s.status}</StatusPill>
-                </td>
-                <td className="px-4 py-3 font-mono text-[var(--cd-text-muted)]">
-                  {s.current_period_end ? String(s.current_period_end).slice(0, 10) : '—'}
-                </td>
-                {canManage ? (
-                  <td className="px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditing(s);
-                        setNextPlanId(s.plan_id);
-                        setNextStatus(s.status);
-                      }}
-                      className="min-h-[36px] rounded border border-[var(--cd-border)] px-3 text-xs font-medium hover:bg-[var(--cd-surface-muted)]"
-                    >
-                      Manage
-                    </button>
-                  </td>
-                ) : null}
+      <SurfaceCard className="overflow-hidden p-0">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Subscriptions table"
+          className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+        >
+          <table className="w-full border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-[var(--cd-border)] bg-[var(--cd-surface-muted)] text-[var(--cd-text-muted)]">
+                <th className="px-4 py-3.5">Business</th>
+                <th className="px-4 py-3.5">Plan</th>
+                <th className="px-4 py-3.5">Billing</th>
+                <th className="px-4 py-3.5">Gateway</th>
+                <th className="px-4 py-3.5">Status</th>
+                <th className="px-4 py-3.5">Period ends</th>
+                {canManage ? <th className="px-4 py-3.5">Action</th> : null}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {filtered.map((s) => (
+                <tr key={s.id} className="border-b border-[var(--cd-border)] last:border-b-0 hover:bg-[var(--cd-surface-muted)]">
+                  <td className="px-4 py-3 font-semibold">
+                    <Link href={`/tenants/${s.tenant_id}`} className="hover:underline">
+                      {s.tenant_name}
+                    </Link>
+                  </td>
+                  <td className="px-4 py-3">{s.plan_name}</td>
+                  <td className="px-4 py-3 capitalize">{s.billing_period}ly</td>
+                  <td className="px-4 py-3 uppercase">{s.gateway}</td>
+                  <td className="px-4 py-3">
+                    <StatusPill tone={SUB_TONES[s.status] ?? 'grey'}>{s.status}</StatusPill>
+                  </td>
+                  <td className="px-4 py-3 font-mono text-[var(--cd-text-muted)]">
+                    {s.current_period_end ? String(s.current_period_end).slice(0, 10) : '—'}
+                  </td>
+                  {canManage ? (
+                    <td className="px-4 py-3">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          setEditing(s);
+                          setNextPlanId(s.plan_id);
+                          setNextStatus(s.status);
+                        }}
+                        className="min-h-[38px] px-3.5 text-xs"
+                      >
+                        Manage
+                      </Button>
+                    </td>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </SurfaceCard>
 
       {editing && canManage ? (
-        <form
-          onSubmit={handleSave}
-          className="mt-5 max-w-md rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-5"
-        >
-          <h2 className="mb-3 text-sm font-semibold">
-            Update subscription · {editing.tenant_name}
-          </h2>
-          <div className="flex flex-col gap-3 text-xs">
-            <div>
-              <label htmlFor="sub-plan" className="mb-1 block text-[var(--cd-text-muted)]">
-                Plan
-              </label>
-              <select
-                id="sub-plan"
-                value={nextPlanId}
-                onChange={(e) => setNextPlanId(e.target.value)}
-                className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3"
-              >
-                {plans.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+        <SurfaceCard className="mt-5 max-w-md p-6">
+          <form onSubmit={handleSave}>
+            <h2 className="mb-4 font-[family-name:var(--cd-font-display)] text-base font-bold">
+              Update subscription · {editing.tenant_name}
+            </h2>
+            <div className="flex flex-col gap-3 text-xs">
+              <div>
+                <label htmlFor="sub-plan" className="mb-1 block text-[var(--cd-text-muted)]">
+                  Plan
+                </label>
+                <Select
+                  id="sub-plan"
+                  value={nextPlanId}
+                  onChange={(e) => setNextPlanId(e.target.value)}
+                >
+                  {plans.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <label htmlFor="sub-status" className="mb-1 block text-[var(--cd-text-muted)]">
+                  Status
+                </label>
+                <Select
+                  id="sub-status"
+                  value={nextStatus}
+                  onChange={(e) => setNextStatus(e.target.value as SubscriptionRow['status'])}
+                >
+                  <option value="trial">trial</option>
+                  <option value="active">active</option>
+                  <option value="past_due">past_due</option>
+                  <option value="suspended">suspended</option>
+                  <option value="cancelled">cancelled</option>
+                </Select>
+              </div>
+              <div className="flex gap-2 pt-2">
+                <Button type="submit" variant="primary" withArrow disabled={saving}>
+                  {saving ? 'Saving...' : 'Save changes'}
+                </Button>
+                <Button type="button" variant="secondary" onClick={() => setEditing(null)}>
+                  Cancel
+                </Button>
+              </div>
             </div>
-            <div>
-              <label htmlFor="sub-status" className="mb-1 block text-[var(--cd-text-muted)]">
-                Status
-              </label>
-              <select
-                id="sub-status"
-                value={nextStatus}
-                onChange={(e) => setNextStatus(e.target.value as SubscriptionRow['status'])}
-                className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3"
-              >
-                <option value="trial">trial</option>
-                <option value="active">active</option>
-                <option value="past_due">past_due</option>
-                <option value="suspended">suspended</option>
-                <option value="cancelled">cancelled</option>
-              </select>
-            </div>
-            <div className="flex gap-2 pt-1">
-              <button
-                type="submit"
-                disabled={saving}
-                className="min-h-[40px] rounded-md bg-[var(--cd-accent)] px-4 font-medium text-white"
-              >
-                {saving ? 'Saving...' : 'Save changes'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditing(null)}
-                className="min-h-[40px] rounded-md border border-[var(--cd-border)] px-4"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </form>
+          </form>
+        </SurfaceCard>
       ) : null}
     </MasterShell>
   );

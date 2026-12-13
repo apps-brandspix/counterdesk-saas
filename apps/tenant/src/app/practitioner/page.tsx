@@ -8,6 +8,7 @@ import { canTenant } from '@counterdesk/contracts/permissions';
 import { SegmentedProgress } from '@counterdesk/ui';
 import { AppShell } from '../../components/ui/app-shell';
 import {
+  Avatar,
   ErrorBanner,
   LoadingRows,
   StatusPill,
@@ -106,15 +107,15 @@ export default function PractitionerDashboardPage() {
     list: OwnCardRow[],
     emptyText: string,
   ) => (
-    <div className="flex flex-col gap-3 rounded-[8px] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3">
+    <SurfaceCard className="flex flex-col gap-3 p-4">
       <div className="flex items-center justify-between px-1">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--cd-text)]">
+        <h2 className="font-[family-name:var(--cd-font-display)] text-sm font-semibold text-[var(--cd-text)]">
           {heading}
         </h2>
         <StatusPill tone={badgeTone}>{list.length}</StatusPill>
       </div>
       {list.length === 0 ? (
-        <p className="rounded-md border border-dashed border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 text-xs text-[var(--cd-text-muted)]">
+        <p className="rounded-[18px] bg-[var(--cd-surface-muted)] p-4 text-xs text-[var(--cd-text-muted)]">
           {emptyText}
         </p>
       ) : (
@@ -125,7 +126,7 @@ export default function PractitionerDashboardPage() {
               <Link
                 key={card.id}
                 href={`${links.cards}/${card.id}`}
-                className="block rounded-[8px] border border-[var(--cd-border)] bg-[var(--cd-surface)] p-3 transition-colors hover:border-[var(--cd-accent)]"
+                className="block rounded-[18px] bg-[var(--cd-surface-muted)] p-3.5 transition-all hover:-translate-y-0.5 hover:bg-[var(--cd-surface-tinted)]"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-xs font-semibold text-[var(--cd-accent-text)]">
@@ -153,7 +154,7 @@ export default function PractitionerDashboardPage() {
           })}
         </div>
       )}
-    </div>
+    </SurfaceCard>
   );
 
   return (
@@ -164,7 +165,7 @@ export default function PractitionerDashboardPage() {
           {canTenant(me.role, 'appointments.create') ? (
             <Link
               href={`${links.appointments}?new=1`}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[var(--cd-accent)] px-4 text-sm font-medium text-[var(--cd-accent-fg)] hover:bg-[var(--cd-accent-hover)]"
+              className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--cd-accent)] px-5 text-sm font-medium text-[var(--cd-accent-fg)] transition-colors hover:bg-[var(--cd-accent-hover)]"
             >
               <Plus className="h-4 w-4" />
               My appointment
@@ -172,7 +173,7 @@ export default function PractitionerDashboardPage() {
           ) : null}
           <Link
             href={links.updates}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
+            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] px-4 text-sm font-medium text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-colors hover:bg-[var(--cd-surface-muted)]"
           >
             <ClipboardCheck className="h-4 w-4" />
             Work updates
@@ -190,17 +191,17 @@ export default function PractitionerDashboardPage() {
         <LoadingRows count={4} />
       ) : (
         <div className="flex flex-col gap-5">
-          {/* Personal Shift Strip (NO KPI grid or executive cards) */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[var(--cd-border)] bg-[var(--cd-surface)] px-4 py-3">
+          {/* Personal Shift Dark-Emerald Header Card */}
+          <SurfaceCard tone="dark" className="flex flex-wrap items-center justify-between gap-3 p-5">
             <div className="flex items-center gap-3">
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#10241C] text-white">
-                <Wrench className="h-4 w-4" />
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-[16px] bg-white/10 text-[#6ee7b7]">
+                <Wrench className="h-5 w-5" />
               </span>
               <div className="text-xs">
-                <p className="font-semibold text-[var(--cd-text)]">
+                <p className="font-[family-name:var(--cd-font-display)] text-base font-semibold text-white">
                   {me.user.name} · Personal Job Pipeline
                 </p>
-                <p className="text-[var(--cd-text-muted)]">
+                <p className="text-white/70">
                   Own {cardLabel.toLowerCase()}s &amp; assigned slots only
                 </p>
               </div>
@@ -214,7 +215,7 @@ export default function PractitionerDashboardPage() {
               </StatusPill>
               <StatusPill tone="green">{finishedColumn.length} ready / done</StatusPill>
             </div>
-          </div>
+          </SurfaceCard>
 
           {/* 3-Column Job Execution Pipeline */}
           <section
@@ -260,14 +261,20 @@ export default function PractitionerDashboardPage() {
                 No appointments assigned to you today.
               </p>
             ) : (
-              <ul className="divide-y divide-[var(--cd-border)]">
+              <ul className="flex flex-col gap-2">
                 {today.today_schedule.map((row) => (
-                  <li key={row.id} className="flex items-center justify-between gap-2 py-2.5">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-[var(--cd-text)]">
-                        {formatTimeInZone(row.starts_at, tz)} · {row.customer_name}
-                      </p>
-                      <p className="truncate text-xs text-[var(--cd-text-muted)]">{row.service}</p>
+                  <li
+                    key={row.id}
+                    className="flex items-center justify-between gap-2 rounded-[18px] bg-[var(--cd-surface-muted)] p-3"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <Avatar name={row.customer_name} />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-[var(--cd-text)]">
+                          {formatTimeInZone(row.starts_at, tz)} · {row.customer_name}
+                        </p>
+                        <p className="truncate text-xs text-[var(--cd-text-muted)]">{row.service}</p>
+                      </div>
                     </div>
                     <StatusPill tone={APPT_TONES[row.status] ?? 'grey'}>{row.status}</StatusPill>
                   </li>

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { canPlatform } from '@counterdesk/contracts/permissions';
+import { Button, Input, StatusPill, SurfaceCard } from '@counterdesk/ui';
 import { ConfirmDialog } from '../../components/confirm-dialog';
 import { MasterShell } from '../../components/master-shell';
 import { formatMasterMoney, minorToInput, parseMoneyToMinor } from '../../lib/admin-api';
@@ -98,8 +99,10 @@ export default function MasterBillingPage() {
       ) : null}
 
       <div className="flex flex-col gap-5">
-        <section className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4">
-          <h2 className="mb-3 text-sm font-semibold">Invoices ({invoices.length})</h2>
+        <SurfaceCard className="overflow-hidden p-0">
+          <h2 className="px-5 pt-4 pb-3 font-[family-name:var(--cd-font-display)] text-base font-semibold">
+            Invoices ({invoices.length})
+          </h2>
           <div
             tabIndex={0}
             role="region"
@@ -108,36 +111,41 @@ export default function MasterBillingPage() {
           >
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-[var(--cd-border)] text-[var(--cd-text-muted)]">
-                  <th className="py-2 pr-4">Number</th>
-                  <th className="py-2 pr-4">Tenant</th>
-                  <th className="py-2 pr-4">Total</th>
-                  <th className="py-2 pr-4">Status</th>
-                  <th className="py-2">Action</th>
+                <tr className="border-b border-[var(--cd-border)] bg-[var(--cd-surface-muted)] text-[var(--cd-text-muted)]">
+                  <th className="px-4 py-3">Number</th>
+                  <th className="px-4 py-3">Tenant</th>
+                  <th className="px-4 py-3">Total</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {invoices.map((inv) => (
-                  <tr key={inv.id} className="border-b border-[var(--cd-border)] last:border-b-0">
-                    <td className="py-2 pr-4 font-mono">{inv.number}</td>
-                    <td className="py-2 pr-4">{inv.tenant_name}</td>
-                    <td className="py-2 pr-4 font-mono">
+                  <tr key={inv.id} className="border-b border-[var(--cd-border)] last:border-b-0 hover:bg-[var(--cd-surface-muted)]">
+                    <td className="px-4 py-3 font-mono font-semibold">{inv.number}</td>
+                    <td className="px-4 py-3">{inv.tenant_name}</td>
+                    <td className="px-4 py-3 font-mono">
                       {formatMasterMoney(inv.total_minor, inv.currency)}
                     </td>
-                    <td className="py-2 pr-4 capitalize">{inv.status}</td>
-                    <td className="py-2">
+                    <td className="px-4 py-3 capitalize">
+                      <StatusPill tone={inv.status === 'paid' ? 'green' : 'grey'}>
+                        {inv.status}
+                      </StatusPill>
+                    </td>
+                    <td className="px-4 py-3">
                       {role && canPlatform(role, 'billing.refund') && inv.status === 'paid' ? (
-                        <button
+                        <Button
                           type="button"
+                          variant="secondary"
                           onClick={() => {
                             setRefundInvoice(inv);
                             setRefundAmount(minorToInput(inv.total_minor, inv.currency));
                             setRefundReason('');
                           }}
-                          className="rounded border border-[var(--cd-border)] px-2 py-1"
+                          className="min-h-[38px] px-3 text-xs"
                         >
                           Refund
-                        </button>
+                        </Button>
                       ) : null}
                     </td>
                   </tr>
@@ -145,11 +153,11 @@ export default function MasterBillingPage() {
               </tbody>
             </table>
           </div>
-        </section>
+        </SurfaceCard>
 
         <div className="grid gap-4 lg:grid-cols-2">
-          <section className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4">
-            <h2 className="mb-3 text-sm font-semibold">Coupons</h2>
+          <SurfaceCard>
+            <h2 className="mb-3 font-[family-name:var(--cd-font-display)] text-base font-semibold">Coupons</h2>
             {role && canPlatform(role, 'billing.coupons') ? (
               <form
                 onSubmit={(e) => {
@@ -166,37 +174,37 @@ export default function MasterBillingPage() {
                     return load();
                   });
                 }}
-                className="mb-3 flex gap-2"
+                className="mb-4 flex gap-2"
               >
-                <input
+                <Input
                   required
                   aria-label="Coupon code"
                   value={couponCode}
                   onChange={(e) => setCouponCode(e.target.value)}
                   placeholder="Code (e.g. LAUNCH20)"
-                  className="min-h-[38px] flex-1 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-xs uppercase"
+                  className="flex-1 uppercase"
                 />
-                <input
+                <Input
                   type="number"
                   aria-label="Coupon discount percentage"
                   min={1}
                   max={100}
                   value={couponPct}
                   onChange={(e) => setCouponPct(e.target.value)}
-                  className="min-h-[38px] w-20 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-2 text-xs"
+                  className="w-24 font-mono"
                 />
-                <button
-                  type="submit"
-                  className="min-h-[38px] rounded-md bg-[var(--cd-accent)] px-3 text-xs font-medium text-white"
-                >
+                <Button type="submit" variant="primary" className="shrink-0">
                   Add
-                </button>
+                </Button>
               </form>
             ) : null}
-            <ul className="divide-y divide-[var(--cd-border)] text-xs">
+            <ul className="flex flex-col gap-2 text-xs">
               {coupons.map((c) => (
-                <li key={c.id} className="flex justify-between py-2">
-                  <span className="font-mono font-medium">{c.code}</span>
+                <li
+                  key={c.id}
+                  className="flex justify-between rounded-[16px] bg-[var(--cd-surface-muted)] px-3.5 py-2.5"
+                >
+                  <span className="font-mono font-semibold">{c.code}</span>
                   <span>
                     {c.discount_value}
                     {c.discount_type === 'percent' ? '%' : ' minor'} · {c.redemptions_count} used
@@ -204,15 +212,20 @@ export default function MasterBillingPage() {
                 </li>
               ))}
             </ul>
-          </section>
+          </SurfaceCard>
 
-          <section className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4">
-            <h2 className="mb-3 text-sm font-semibold">Webhook events ({webhooks.length})</h2>
-            <ul className="divide-y divide-[var(--cd-border)] text-xs">
+          <SurfaceCard>
+            <h2 className="mb-3 font-[family-name:var(--cd-font-display)] text-base font-semibold">
+              Webhook events ({webhooks.length})
+            </h2>
+            <ul className="flex flex-col gap-2 text-xs">
               {webhooks.map((w) => (
-                <li key={w.id} className="flex items-center justify-between gap-2 py-2">
+                <li
+                  key={w.id}
+                  className="flex items-center justify-between gap-2 rounded-[16px] bg-[var(--cd-surface-muted)] px-3.5 py-2.5"
+                >
                   <div className="min-w-0">
-                    <p className="truncate font-mono">
+                    <p className="truncate font-mono font-medium">
                       {w.provider} · {w.event_type}
                     </p>
                     <p className="truncate text-[var(--cd-text-muted)]">
@@ -223,8 +236,9 @@ export default function MasterBillingPage() {
                   {role &&
                   canPlatform(role, 'billing.webhooks_replay') &&
                   w.status === 'failed' ? (
-                    <button
+                    <Button
                       type="button"
+                      variant="secondary"
                       onClick={() =>
                         void authedFetch(`/admin/v1/webhooks/${w.id}/replay`, {
                           method: 'POST',
@@ -234,30 +248,35 @@ export default function MasterBillingPage() {
                             setError(err instanceof Error ? err.message : 'Failed to replay webhook'),
                           )
                       }
-                      className="shrink-0 rounded border border-[var(--cd-border)] px-2 py-1"
+                      className="min-h-[36px] shrink-0 px-3 text-xs"
                     >
                       Replay
-                    </button>
+                    </Button>
                   ) : null}
                 </li>
               ))}
             </ul>
-          </section>
+          </SurfaceCard>
         </div>
 
-        <section className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4">
-          <h2 className="mb-3 text-sm font-semibold">Active subscriptions ({subs.length})</h2>
-          <ul className="divide-y divide-[var(--cd-border)] text-xs">
+        <SurfaceCard>
+          <h2 className="mb-3 font-[family-name:var(--cd-font-display)] text-base font-semibold">
+            Active subscriptions ({subs.length})
+          </h2>
+          <ul className="grid gap-2 text-xs sm:grid-cols-2">
             {subs.map((s) => (
-              <li key={s.id} className="flex justify-between py-2">
-                <span>
+              <li
+                key={s.id}
+                className="flex items-center justify-between rounded-[16px] bg-[var(--cd-surface-muted)] px-3.5 py-2.5"
+              >
+                <span className="font-medium">
                   {s.tenant_name} · {s.plan_name} ({s.billing_period})
                 </span>
-                <span className="capitalize text-[var(--cd-text-muted)]">{s.status}</span>
+                <StatusPill tone={s.status === 'active' ? 'green' : 'blue'}>{s.status}</StatusPill>
               </li>
             ))}
           </ul>
-        </section>
+        </SurfaceCard>
       </div>
       {refundInvoice ? (
         <ConfirmDialog
@@ -314,13 +333,13 @@ export default function MasterBillingPage() {
               >
                 Refund amount ({refundInvoice.currency})
               </label>
-              <input
+              <Input
                 id="refund-amount"
                 type="text"
                 inputMode="decimal"
                 value={refundAmount}
                 onChange={(e) => setRefundAmount(e.target.value)}
-                className="min-h-[40px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono text-sm"
+                className="font-mono"
               />
             </div>
             <div>
@@ -330,14 +349,13 @@ export default function MasterBillingPage() {
               >
                 Reason (required)
               </label>
-              <input
+              <Input
                 id="refund-reason"
                 type="text"
                 required
                 placeholder="Reason for refund"
                 value={refundReason}
                 onChange={(e) => setRefundReason(e.target.value)}
-                className="min-h-[40px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
               />
             </div>
           </div>

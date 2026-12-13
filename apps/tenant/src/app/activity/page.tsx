@@ -144,24 +144,24 @@ export default function EmployeeActivityPage() {
           description="Updates to your assigned appointments and service cards will appear here."
         />
       ) : (
-        <SurfaceCard className="p-0">
-          <ul className="divide-y divide-[var(--cd-border)]">
-            {entries.map((entry) => (
-              <li key={entry.id} className="flex items-center justify-between gap-3 px-4 py-3">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {entries.map((entry) => (
+            <li key={entry.id}>
+              <SurfaceCard className="flex h-full items-center justify-between gap-3 p-4 transition-transform hover:-translate-y-0.5">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[var(--cd-surface-muted)] text-[var(--cd-accent-text)]">
+                  <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[16px] bg-[var(--cd-surface-tinted)] text-[var(--cd-accent-text)]">
                     {entry.kind === 'card' ? (
-                      <CreditCard className="h-4 w-4" />
+                      <CreditCard className="h-5 w-5" />
                     ) : entry.kind === 'appointment' ? (
-                      <Calendar className="h-4 w-4" />
+                      <Calendar className="h-5 w-5" />
                     ) : (
-                      <Activity className="h-4 w-4" />
+                      <Activity className="h-5 w-5" />
                     )}
                   </span>
                   <div className="min-w-0">
                     <Link
                       href={entry.href}
-                      className="block truncate text-sm font-medium text-[var(--cd-text)] hover:underline"
+                      className="block truncate text-sm font-semibold text-[var(--cd-text)] hover:underline"
                     >
                       {entry.title}
                     </Link>
@@ -171,10 +171,10 @@ export default function EmployeeActivityPage() {
                   </div>
                 </div>
                 <StatusPill tone={entry.tone}>{entry.status}</StatusPill>
-              </li>
-            ))}
-          </ul>
-        </SurfaceCard>
+              </SurfaceCard>
+            </li>
+          ))}
+        </ul>
       )}
     </AppShell>
   );

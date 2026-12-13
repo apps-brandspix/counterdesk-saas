@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { SurfaceCard } from '@counterdesk/ui';
 import { useAuth } from '../../lib/auth-context';
 
 export default function ImpersonateLandingPage() {
@@ -32,8 +33,15 @@ export default function ImpersonateLandingPage() {
   }, [router, startImpersonation]);
 
   return (
-    <main className="flex min-h-[100dvh] items-center justify-center bg-[var(--cd-bg)] p-6 text-sm text-[var(--cd-text-muted)]">
-      {error ?? 'Starting read-only support impersonation session...'}
+    <main className="flex min-h-[100dvh] items-center justify-center p-6">
+      <SurfaceCard className="w-full max-w-md p-8 text-center">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--cd-text-muted)]">
+          Support Session
+        </p>
+        <p className="mt-2 text-sm font-medium text-[var(--cd-text)]">
+          {error ?? 'Starting read-only support impersonation session...'}
+        </p>
+      </SurfaceCard>
     </main>
   );
 }

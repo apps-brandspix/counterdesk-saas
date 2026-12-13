@@ -6,12 +6,15 @@ import { Plus } from 'lucide-react';
 import { canTenant, type TenantRole } from '@counterdesk/contracts/permissions';
 import { AppShell } from '../../components/ui/app-shell';
 import {
+  Avatar,
   Button,
   ConfirmDialog,
   ErrorBanner,
   ForbiddenState,
+  Input,
   LoadingRows,
   ModalDialog,
+  Select,
   StatusPill,
   SurfaceCard,
 } from '../../components/ui/primitives';
@@ -165,7 +168,7 @@ export default function TeamPage() {
       title="Team & alerts"
       primaryAction={
         canTenant(me.role, 'team.invite') ? (
-          <Button variant="primary" onClick={() => setInviteOpen(true)}>
+          <Button variant="primary" withArrow onClick={() => setInviteOpen(true)}>
             <Plus className="h-4 w-4" />
             Invite member
           </Button>
@@ -200,30 +203,30 @@ export default function TeamPage() {
           {loading ? (
             <LoadingRows count={4} />
           ) : (
-            <SurfaceCard className="p-0">
-              <ul className="divide-y divide-[var(--cd-border)]">
-                {members.map((m) => (
-                  <li
-                    key={m.membership_id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="truncate text-sm font-medium text-[var(--cd-text)]">
-                          {m.name}
+            <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {members.map((m) => (
+                <li key={m.membership_id}>
+                  <SurfaceCard className="flex flex-wrap items-center justify-between gap-3 p-4">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar name={m.name} />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="truncate text-sm font-semibold text-[var(--cd-text)]">
+                            {m.name}
+                          </p>
+                          <StatusPill tone={m.status === 'active' ? 'green' : 'grey'}>
+                            {m.status}
+                          </StatusPill>
+                        </div>
+                        <p className="truncate font-mono text-xs text-[var(--cd-text-muted)]">
+                          {m.phone_e164 ?? m.email}
                         </p>
-                        <StatusPill tone={m.status === 'active' ? 'green' : 'grey'}>
-                          {m.status}
-                        </StatusPill>
                       </div>
-                      <p className="truncate font-mono text-xs text-[var(--cd-text-muted)]">
-                        {m.phone_e164 ?? m.email}
-                      </p>
                     </div>
 
                     <div className="flex items-center gap-2">
                       {canTenant(me.role, 'team.manage_roles') && m.user_id !== me.user.id ? (
-                        <select
+                        <Select
                           aria-label={`Role for ${m.name}`}
                           value={m.role}
                           onChange={(e) => {
@@ -232,13 +235,13 @@ export default function TeamPage() {
                               setPendingAction({ type: 'role', member: m, nextRole });
                             }
                           }}
-                          className="min-h-[40px] rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-2.5 text-xs capitalize"
+                          className="w-36 capitalize"
                         >
                           <option value="owner">owner</option>
                           <option value="manager">manager</option>
                           <option value="staff">staff</option>
                           <option value="practitioner">practitioner</option>
-                        </select>
+                        </Select>
                       ) : (
                         <StatusPill tone="blue">{m.role}</StatusPill>
                       )}
@@ -248,21 +251,21 @@ export default function TeamPage() {
                       m.status !== 'deactivated' ? (
                         <Button
                           variant="danger"
-                          className="min-h-[40px] px-3 text-xs"
+                          className="min-h-[42px] px-3.5 text-xs"
                           onClick={() => setPendingAction({ type: 'deactivate', member: m })}
                         >
                           Deactivate
                         </Button>
                       ) : null}
                     </div>
-                  </li>
-                ))}
-              </ul>
-            </SurfaceCard>
+                  </SurfaceCard>
+                </li>
+              ))}
+            </ul>
           )}
 
-          <SurfaceCard>
-            <h2 className="mb-3 text-sm font-semibold text-[var(--cd-text)]">
+          <SurfaceCard tone="warm">
+            <h2 className="mb-3 font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
               Reminder digest preferences
             </h2>
             <div className="flex flex-wrap items-center gap-4">
@@ -271,22 +274,22 @@ export default function TeamPage() {
                   type="checkbox"
                   checked={digestEnabled}
                   onChange={(e) => setDigestEnabled(e.target.checked)}
-                  className="h-4 w-4"
+                  className="h-4 w-4 accent-[var(--cd-accent)]"
                 />
                 Daily reminder digest
               </label>
-              <select
+              <Select
                 aria-label="Digest hour"
                 value={digestHour}
                 onChange={(e) => setDigestHour(Number(e.target.value))}
-                className="min-h-[40px] rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
+                className="w-28"
               >
                 {[8, 9, 10, 17, 18, 19, 20].map((hr) => (
                   <option key={hr} value={hr}>
                     {String(hr).padStart(2, '0')}:00
                   </option>
                 ))}
-              </select>
+              </Select>
               <Button variant="secondary" onClick={() => void handleSavePrefs()}>
                 Save alert prefs
               </Button>
@@ -296,65 +299,60 @@ export default function TeamPage() {
       )}
 
       <ModalDialog open={inviteOpen} title="Invite team member" onClose={() => setInviteOpen(false)}>
-        <form onSubmit={handleInvite} className="flex flex-col gap-3">
+        <form onSubmit={handleInvite} className="flex flex-col gap-3.5">
           <div>
-            <label className="mb-1 block text-xs text-[var(--cd-text-muted)]">Name</label>
-            <input
+            <label className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]">Name</label>
+            <Input
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs text-[var(--cd-text-muted)]">Phone</label>
-            <input
+            <label className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]">Phone</label>
+            <Input
               type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+91 98765 43210"
-              className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs text-[var(--cd-text-muted)]">Email</label>
-            <input
+            <label className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]">Email</label>
+            <Input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="staff@shop.in"
-              className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs text-[var(--cd-text-muted)]">Role</label>
-            <select
+            <label className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]">Role</label>
+            <Select
               value={role}
               onChange={(e) => setRole(e.target.value as 'manager' | 'staff' | 'practitioner')}
-              className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
             >
               <option value="staff">Staff</option>
               <option value="practitioner">{me.preset?.practitioner_label ?? 'Practitioner'}</option>
               <option value="manager">Manager</option>
-            </select>
+            </Select>
           </div>
           <div>
-            <label className="mb-1 block text-xs text-[var(--cd-text-muted)]">
+            <label className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]">
               Initial password (optional)
             </label>
-            <input
+            <Input
               type="password"
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setInviteOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" disabled={saving}>
+            <Button type="submit" variant="primary" withArrow disabled={saving}>
               {saving ? 'Inviting...' : 'Send invite'}
             </Button>
           </div>

@@ -8,8 +8,10 @@ import { canTenant } from '@counterdesk/contracts/permissions';
 import { SegmentedProgress } from '@counterdesk/ui';
 import { AppShell } from '../../components/ui/app-shell';
 import {
+  Avatar,
   ErrorBanner,
   LoadingRows,
+  RadialSegmentedGauge,
   StatusPill,
   SurfaceCard,
   type PillTone,
@@ -118,14 +120,14 @@ export default function StaffDashboardPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href={`${links.appointments}?new=1`}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[var(--cd-accent)] px-4 text-sm font-medium text-[var(--cd-accent-fg)] hover:bg-[var(--cd-accent-hover)]"
+            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--cd-accent)] px-5 text-sm font-medium text-[var(--cd-accent-fg)] transition-colors hover:bg-[var(--cd-accent-hover)]"
           >
             <Plus className="h-4 w-4" />
             Appointment
           </Link>
           <Link
             href={`${links.cards}?new=1`}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
+            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] px-4 text-sm font-medium text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-colors hover:bg-[var(--cd-surface-muted)]"
           >
             <Plus className="h-4 w-4" />
             {cardLabel}
@@ -143,67 +145,84 @@ export default function StaffDashboardPage() {
         <LoadingRows count={4} />
       ) : (
         <div className="flex flex-col gap-5">
-          {/* Front-Desk Quick Intake Action Dock */}
-          <div className="grid gap-3 md:grid-cols-3">
-            <Link
-              href={`${links.appointments}?new=1`}
-              className="flex items-center gap-3 rounded-[8px] border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 transition-colors hover:border-[var(--cd-accent)]"
-            >
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]">
-                <CalendarPlus className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="text-sm font-semibold text-[var(--cd-text)]">Book walk-in / slot</p>
-                <p className="text-xs text-[var(--cd-text-muted)]">
-                  {today.counters.appointments_today} scheduled today ({today.counters.appointments_done} done)
-                </p>
-              </div>
-            </Link>
+          {/* Hero Gauge + Front-Desk Quick Intake Dock */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_1fr]">
+            <SurfaceCard className="flex flex-col justify-center">
+              <RadialSegmentedGauge
+                value={today.counters.appointments_done}
+                max={Math.max(1, today.counters.appointments_today)}
+                displayValue={`${today.counters.appointments_done}/${today.counters.appointments_today}`}
+                eyebrow="Front desk"
+                label="Today check-ins"
+                sublabel={`${completedWork} shift handoffs`}
+                tone="highlight"
+              />
+            </SurfaceCard>
 
-            <Link
-              href={`${links.cards}?new=1`}
-              className="flex items-center gap-3 rounded-[8px] border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 transition-colors hover:border-[var(--cd-accent)]"
-            >
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--cd-status-amber-bg)] text-[var(--cd-status-amber-fg)]">
-                <CreditCard className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="text-sm font-semibold text-[var(--cd-text)]">Open new {cardLabel.toLowerCase()}</p>
-                <p className="text-xs text-[var(--cd-text-muted)]">
-                  {pendingCards.length} in progress · {today.counters.ready_cards} ready for pickup
-                </p>
-              </div>
-            </Link>
-
-            {canTenant(me.role, 'customers.view') ? (
-              <Link
-                href={links.customers}
-                className="flex items-center gap-3 rounded-[8px] border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 transition-colors hover:border-[var(--cd-accent)]"
-              >
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--cd-status-blue-bg)] text-[var(--cd-status-blue-fg)]">
-                  <Users className="h-5 w-5" />
-                </span>
-                <div>
-                  <p className="text-sm font-semibold text-[var(--cd-text)]">Customer intake lookup</p>
-                  <p className="text-xs text-[var(--cd-text-muted)]">
-                    {completedWork} shift handoffs completed
-                  </p>
-                </div>
+            <div className="grid gap-3 md:grid-cols-3">
+              <Link href={`${links.appointments}?new=1`} className="block">
+                <SurfaceCard className="flex h-full flex-col justify-between gap-3 transition-transform hover:-translate-y-0.5">
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-[16px] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]">
+                    <CalendarPlus className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <p className="font-[family-name:var(--cd-font-display)] text-base font-bold text-[var(--cd-text)]">
+                      Book walk-in / slot
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
+                      {today.counters.appointments_today} scheduled today ({today.counters.appointments_done} done)
+                    </p>
+                  </div>
+                </SurfaceCard>
               </Link>
-            ) : null}
+
+              <Link href={`${links.cards}?new=1`} className="block">
+                <SurfaceCard tone="warm" className="flex h-full flex-col justify-between gap-3 transition-transform hover:-translate-y-0.5">
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-[16px] bg-[var(--cd-highlight-subtle)] text-[var(--cd-highlight-text)]">
+                    <CreditCard className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <p className="font-[family-name:var(--cd-font-display)] text-base font-bold text-[var(--cd-text)]">
+                      Open new {cardLabel.toLowerCase()}
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
+                      {pendingCards.length} in progress · {today.counters.ready_cards} ready for pickup
+                    </p>
+                  </div>
+                </SurfaceCard>
+              </Link>
+
+              {canTenant(me.role, 'customers.view') ? (
+                <Link href={links.customers} className="block">
+                  <SurfaceCard tone="sage" className="flex h-full flex-col justify-between gap-3 transition-transform hover:-translate-y-0.5">
+                    <span className="inline-flex h-12 w-12 items-center justify-center rounded-[16px] bg-white/80 text-[#083825]">
+                      <Users className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="font-[family-name:var(--cd-font-display)] text-base font-bold text-[#083825] dark:text-white">
+                        Customer intake lookup
+                      </p>
+                      <p className="mt-1 text-xs text-[#0b5c43] dark:text-[#a7f3d0]">
+                        {completedWork} shift handoffs completed
+                      </p>
+                    </div>
+                  </SurfaceCard>
+                </Link>
+              ) : null}
+            </div>
           </div>
 
           {/* 7/12 Reception Check-In Table + 5/12 Service Card Handoff Queue */}
           <div className="grid gap-4 lg:grid-cols-12">
-            <SurfaceCard className="p-0 lg:col-span-7">
-              <div className="flex items-center justify-between border-b border-[var(--cd-border)] px-4 py-3">
-                <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--cd-text)]">
-                  <UserCheck className="h-4 w-4 text-[var(--cd-text-muted)]" />
+            <SurfaceCard className="overflow-hidden p-0 lg:col-span-7">
+              <div className="flex items-center justify-between px-5 py-4">
+                <h2 className="flex items-center gap-2 font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
+                  <UserCheck className="h-4 w-4 text-[var(--cd-accent-text)]" />
                   Reception check-in queue (Today)
                 </h2>
                 <Link
                   href={links.today}
-                  className="text-xs font-medium text-[var(--cd-accent-text)]"
+                  className="rounded-full bg-[var(--cd-surface-tinted)] px-3 py-1 text-xs font-medium text-[var(--cd-accent-text)]"
                 >
                   Open Today desk
                 </Link>
@@ -270,27 +289,33 @@ export default function StaffDashboardPage() {
                 {activeCards.length === 0 ? (
                   <p className="text-sm text-[var(--cd-text-muted)]">No active cards in queue.</p>
                 ) : (
-                  <ul className="divide-y divide-[var(--cd-border)]">
+                  <ul className="flex flex-col gap-2.5">
                     {activeCards.slice(0, 6).map((card) => {
                       const stepIdx = CARD_STATUS_KEYS.indexOf(card.status);
                       return (
-                        <li key={card.id} className="py-2.5">
+                        <li
+                          key={card.id}
+                          className="rounded-[18px] bg-[var(--cd-surface-muted)] p-3.5 transition-colors hover:bg-[var(--cd-surface-tinted)]"
+                        >
                           <Link href={`${links.cards}/${card.id}`} className="block">
                             <div className="flex items-center justify-between gap-2">
-                              <p className="truncate text-sm font-medium text-[var(--cd-text)]">
-                                <span className="font-mono text-xs text-[var(--cd-text-muted)]">
-                                  {card.number}
-                                </span>{' '}
-                                {card.customer_name}
-                              </p>
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <Avatar name={card.customer_name} />
+                                <p className="truncate text-sm font-semibold text-[var(--cd-text)]">
+                                  <span className="font-mono text-xs text-[var(--cd-accent-text)]">
+                                    {card.number}
+                                  </span>{' '}
+                                  {card.customer_name}
+                                </p>
+                              </div>
                               <StatusPill tone={CARD_TONES[card.status]}>
                                 {statusLabels.get(card.status) ?? card.status}
                               </StatusPill>
                             </div>
-                            <p className="mt-0.5 truncate text-xs text-[var(--cd-text-muted)]">
+                            <p className="mt-1 truncate text-xs text-[var(--cd-text-muted)]">
                               {card.item} · {formatDateInZone(card.updated_at, tz)}
                             </p>
-                            <div className="mt-2">
+                            <div className="mt-2.5">
                               <SegmentedProgress
                                 currentStep={stepIdx + 1}
                                 totalSteps={CARD_STATUS_KEYS.length}

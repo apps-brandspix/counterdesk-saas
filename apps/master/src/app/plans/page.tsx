@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { canPlatform } from '@counterdesk/contracts/permissions';
+import { Button, Input, SurfaceCard } from '@counterdesk/ui';
 import { MasterShell } from '../../components/master-shell';
 import { formatMasterMoney, minorToInput, parseMoneyToMinor } from '../../lib/admin-api';
 import { useMasterAuth } from '../../lib/master-auth-context';
@@ -106,13 +107,15 @@ export default function MasterPlansPage() {
 
       <div className="grid gap-4 md:grid-cols-3">
         {plans.map((p) => (
-          <div
+          <SurfaceCard
             key={p.id}
-            className="flex flex-col justify-between gap-4 rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-5"
+            className="flex flex-col justify-between gap-4 p-6"
           >
             <div>
-              <h2 className="text-base font-semibold">{p.name}</h2>
-              <p className="mt-1 font-mono text-xl font-semibold">
+              <h2 className="font-[family-name:var(--cd-font-display)] text-lg font-bold text-[var(--cd-text)]">
+                {p.name}
+              </h2>
+              <p className="mt-1 font-[family-name:var(--cd-font-display)] text-2xl font-bold tabular-nums text-[var(--cd-text)]">
                 {p.price_monthly_minor > 0 ? (
                   <>
                     {formatMasterMoney(p.price_monthly_minor, p.currency)}{' '}
@@ -122,112 +125,107 @@ export default function MasterPlansPage() {
                   <span className="text-sm text-[var(--cd-text-muted)]">Price not set</span>
                 )}
               </p>
-              <dl className="mt-4 space-y-2 text-xs">
+              <dl className="mt-4 space-y-2 rounded-[16px] bg-[var(--cd-surface-muted)] p-3.5 text-xs">
                 <div className="flex justify-between">
                   <dt className="text-[var(--cd-text-muted)]">Staff users</dt>
-                  <dd className="font-mono">{p.limits.max_users ?? 'Unlimited'}</dd>
+                  <dd className="font-mono font-semibold">{p.limits.max_users ?? 'Unlimited'}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-[var(--cd-text-muted)]">Appointments / month</dt>
-                  <dd className="font-mono">
+                  <dd className="font-mono font-semibold">
                     {p.limits.max_appointments_per_month ?? 'Unlimited'}
                   </dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-[var(--cd-text-muted)]">Open service cards</dt>
-                  <dd className="font-mono">{p.limits.max_open_cards ?? 'Unlimited'}</dd>
+                  <dd className="font-mono font-semibold">{p.limits.max_open_cards ?? 'Unlimited'}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-[var(--cd-text-muted)]">Trial</dt>
-                  <dd className="font-mono">{p.trial_days} days</dd>
+                  <dd className="font-mono font-semibold">{p.trial_days} days</dd>
                 </div>
               </dl>
             </div>
             {canManage ? (
-              <button
+              <Button
                 type="button"
+                variant="secondary"
                 onClick={() => startEdit(p)}
-                className="min-h-[38px] rounded-md border border-[var(--cd-border)] px-3 text-xs font-medium hover:bg-[var(--cd-surface-muted)]"
+                className="w-full"
               >
                 Edit limits &amp; price
-              </button>
+              </Button>
             ) : null}
-          </div>
+          </SurfaceCard>
         ))}
       </div>
 
       {editing ? (
-        <form
-          onSubmit={handleSave}
-          className="mt-6 max-w-lg rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-5"
-        >
-          <h3 className="mb-3 text-sm font-semibold">Edit {editing.name}</h3>
-          <div className="grid grid-cols-2 gap-3 text-xs">
-            <div>
-              <label htmlFor="plan-monthly-price" className="mb-1 block text-[var(--cd-text-muted)]">
-                Monthly price ({editing.currency})
-              </label>
-              <input
-                id="plan-monthly-price"
-                type="text"
-                inputMode="decimal"
-                value={monthlyRupees}
-                onChange={(e) => setMonthlyRupees(e.target.value)}
-                className="min-h-[48px] w-full rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono"
-              />
+        <SurfaceCard className="mt-6 max-w-lg p-6">
+          <form onSubmit={handleSave}>
+            <h3 className="mb-4 font-[family-name:var(--cd-font-display)] text-base font-bold">
+              Edit {editing.name}
+            </h3>
+            <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+              <div>
+                <label htmlFor="plan-monthly-price" className="mb-1 block text-[var(--cd-text-muted)]">
+                  Monthly price ({editing.currency})
+                </label>
+                <Input
+                  id="plan-monthly-price"
+                  type="text"
+                  inputMode="decimal"
+                  value={monthlyRupees}
+                  onChange={(e) => setMonthlyRupees(e.target.value)}
+                  className="font-mono"
+                />
+              </div>
+              <div>
+                <label htmlFor="plan-max-users" className="mb-1 block text-[var(--cd-text-muted)]">
+                  Max users (blank = unlimited)
+                </label>
+                <Input
+                  id="plan-max-users"
+                  type="number"
+                  min={1}
+                  value={maxUsers}
+                  onChange={(e) => setMaxUsers(e.target.value)}
+                  className="font-mono"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[var(--cd-text-muted)]">
+                  Max appointments/mo
+                </label>
+                <Input
+                  type="number"
+                  min={1}
+                  value={maxAppts}
+                  onChange={(e) => setMaxAppts(e.target.value)}
+                  className="font-mono"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[var(--cd-text-muted)]">Max open cards</label>
+                <Input
+                  type="number"
+                  min={1}
+                  value={maxCards}
+                  onChange={(e) => setMaxCards(e.target.value)}
+                  className="font-mono"
+                />
+              </div>
             </div>
-            <div>
-              <label htmlFor="plan-max-users" className="mb-1 block text-[var(--cd-text-muted)]">
-                Max users (blank = unlimited)
-              </label>
-              <input
-                id="plan-max-users"
-                type="number"
-                min={1}
-                value={maxUsers}
-                onChange={(e) => setMaxUsers(e.target.value)}
-                className="min-h-[38px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono"
-              />
+            <div className="mt-5 flex gap-2">
+              <Button type="submit" variant="primary" withArrow>
+                Save changes
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => setEditing(null)}>
+                Cancel
+              </Button>
             </div>
-            <div>
-              <label className="mb-1 block text-[var(--cd-text-muted)]">
-                Max appointments/mo
-              </label>
-              <input
-                type="number"
-                min={1}
-                value={maxAppts}
-                onChange={(e) => setMaxAppts(e.target.value)}
-                className="min-h-[38px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[var(--cd-text-muted)]">Max open cards</label>
-              <input
-                type="number"
-                min={1}
-                value={maxCards}
-                onChange={(e) => setMaxCards(e.target.value)}
-                className="min-h-[38px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono"
-              />
-            </div>
-          </div>
-          <div className="mt-4 flex gap-2">
-            <button
-              type="submit"
-              className="min-h-[38px] rounded-md bg-[var(--cd-accent)] px-4 text-xs font-medium text-white"
-            >
-              Save changes
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditing(null)}
-              className="min-h-[38px] rounded-md border border-[var(--cd-border)] px-4 text-xs"
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
+          </form>
+        </SurfaceCard>
       ) : null}
     </MasterShell>
   );

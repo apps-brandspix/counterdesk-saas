@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { StatusPill, SurfaceCard } from '@counterdesk/ui';
+import { Button, Input, Select, StatusPill, SurfaceCard } from '@counterdesk/ui';
 import { MasterShell } from '../../../components/master-shell';
 import { useMasterAuth } from '../../../lib/master-auth-context';
 
@@ -90,13 +90,13 @@ export default function FinanceCouponsPage() {
               <label htmlFor="coupon-code" className="mb-1 block text-[var(--cd-text-muted)]">
                 Code
               </label>
-              <input
+              <Input
                 id="coupon-code"
                 required
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="FESTIVE25"
-                className="min-h-[40px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 uppercase"
+                className="uppercase"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -104,28 +104,26 @@ export default function FinanceCouponsPage() {
                 <label htmlFor="coupon-type" className="mb-1 block text-[var(--cd-text-muted)]">
                   Type
                 </label>
-                <select
+                <Select
                   id="coupon-type"
                   value={discountType}
                   onChange={(e) => setDiscountType(e.target.value as 'percent' | 'fixed_minor')}
-                  className="min-h-[40px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3"
                 >
                   <option value="percent">Percentage (%)</option>
                   <option value="fixed_minor">Fixed minor units (paise)</option>
-                </select>
+                </Select>
               </div>
               <div>
                 <label htmlFor="coupon-val" className="mb-1 block text-[var(--cd-text-muted)]">
                   Value
                 </label>
-                <input
+                <Input
                   id="coupon-val"
                   type="number"
                   min={1}
                   required
                   value={discountValue}
                   onChange={(e) => setDiscountValue(e.target.value)}
-                  className="min-h-[40px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3"
                 />
               </div>
             </div>
@@ -133,22 +131,17 @@ export default function FinanceCouponsPage() {
               <label htmlFor="coupon-max" className="mb-1 block text-[var(--cd-text-muted)]">
                 Max redemptions
               </label>
-              <input
+              <Input
                 id="coupon-max"
                 type="number"
                 min={1}
                 value={maxRedemptions}
                 onChange={(e) => setMaxRedemptions(e.target.value)}
-                className="min-h-[40px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3"
               />
             </div>
-            <button
-              type="submit"
-              disabled={saving}
-              className="min-h-[40px] self-start rounded-md bg-[var(--cd-accent)] px-4 font-medium text-white hover:bg-[var(--cd-accent-hover)] disabled:opacity-60"
-            >
+            <Button type="submit" variant="primary" withArrow disabled={saving} className="self-start">
               {saving ? 'Saving...' : 'Create coupon'}
-            </button>
+            </Button>
           </form>
         </SurfaceCard>
 

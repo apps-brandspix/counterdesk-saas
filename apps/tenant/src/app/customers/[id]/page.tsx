@@ -3,14 +3,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import { ArrowLeft } from 'lucide-react';
 import { canTenant } from '@counterdesk/contracts/permissions';
 import { AppShell } from '../../../components/ui/app-shell';
 import {
+  Avatar,
   Button,
   ErrorBanner,
   ForbiddenState,
+  Input,
   LoadingRows,
   ModalDialog,
+  SplitSpecPanel,
   StatusPill,
   SurfaceCard,
 } from '../../../components/ui/primitives';
@@ -133,8 +137,9 @@ export default function CustomerDetailPage() {
       primaryAction={
         <Link
           href={getWorkspaceLinks(me.role).customers}
-          className="text-sm font-medium text-[var(--cd-text-muted)]"
+          className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] px-4 text-sm font-medium text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] hover:bg-[var(--cd-surface-muted)]"
         >
+          <ArrowLeft className="h-4 w-4" />
           Back to list
         </Link>
       }
@@ -148,99 +153,125 @@ export default function CustomerDetailPage() {
       {loading || !customer ? (
         <LoadingRows count={3} />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-3">
-          <SurfaceCard>
-            <h2 className="mb-3 text-sm font-semibold text-[var(--cd-text)]">Details</h2>
-            <form onSubmit={handleSave} className="flex flex-col gap-3">
-              <div>
-                <label className="mb-1 block text-xs text-[var(--cd-text-muted)]">Name</label>
-                <input
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  disabled={!canTenant(me.role, 'customers.edit')}
-                  className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
-                />
+        <SplitSpecPanel
+          spec={
+            <SurfaceCard tone="dark" className="flex flex-col gap-5 p-6">
+              <div className="flex items-center gap-3">
+                <Avatar name={customer.name} />
+                <div className="min-w-0">
+                  <h2 className="truncate font-[family-name:var(--cd-font-display)] text-lg font-bold text-white">
+                    {customer.name}
+                  </h2>
+                  <p className="truncate font-mono text-xs text-[#6ee7b7]">{customer.phone_e164}</p>
+                </div>
               </div>
-              <div>
-                <label className="mb-1 block text-xs text-[var(--cd-text-muted)]">Phone</label>
-                <input
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  disabled={!canTenant(me.role, 'customers.edit')}
-                  className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs text-[var(--cd-text-muted)]">Notes</label>
-                <textarea
-                  rows={3}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  disabled={!canTenant(me.role, 'customers.edit')}
-                  className="w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] p-2.5 text-sm"
-                />
-              </div>
-              {canTenant(me.role, 'customers.edit') ? (
-                <Button type="submit" variant="primary" disabled={saving}>
-                  {saving ? 'Saving...' : 'Save changes'}
-                </Button>
-              ) : null}
-              {canTenant(me.role, 'customers.delete') ? (
-                <Button type="button" variant="danger" onClick={() => setConfirmDelete(true)}>
-                  Delete customer
-                </Button>
-              ) : null}
-            </form>
-          </SurfaceCard>
 
-          <SurfaceCard>
-            <h2 className="mb-3 text-sm font-semibold text-[var(--cd-text)]">
-              Appointments ({customer.appointments.length})
-            </h2>
-            {customer.appointments.length === 0 ? (
-              <p className="text-sm text-[var(--cd-text-muted)]">No appointments yet.</p>
-            ) : (
-              <ul className="divide-y divide-[var(--cd-border)]">
-                {customer.appointments.map((a) => (
-                  <li key={a.id} className="flex items-center justify-between py-2 text-sm">
-                    <div>
-                      <p className="font-medium text-[var(--cd-text)]">{a.service}</p>
-                      <p className="text-xs text-[var(--cd-text-muted)]">
-                        {formatDateInZone(a.starts_at, tz)}
-                      </p>
-                    </div>
-                    <StatusPill tone="grey">{a.status}</StatusPill>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SurfaceCard>
+              <form onSubmit={handleSave} className="flex flex-col gap-3.5">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-white/75">Name</label>
+                  <Input
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    disabled={!canTenant(me.role, 'customers.edit')}
+                    className="border-white/15 bg-white/10 text-white placeholder:text-white/50"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-white/75">Phone</label>
+                  <Input
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    disabled={!canTenant(me.role, 'customers.edit')}
+                    className="border-white/15 bg-white/10 font-mono text-white placeholder:text-white/50"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-white/75">Notes</label>
+                  <textarea
+                    rows={3}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    disabled={!canTenant(me.role, 'customers.edit')}
+                    className="w-full rounded-[var(--cd-radius-md)] border border-white/15 bg-white/10 p-3 text-sm text-white placeholder:text-white/50 focus:border-[#6ee7b7] focus:outline-none"
+                  />
+                </div>
+                {canTenant(me.role, 'customers.edit') ? (
+                  <Button type="submit" variant="primary" withArrow disabled={saving}>
+                    {saving ? 'Saving...' : 'Save changes'}
+                  </Button>
+                ) : null}
+                {canTenant(me.role, 'customers.delete') ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-red-400/35 text-xs font-medium text-red-300 transition-colors hover:bg-red-500/15"
+                  >
+                    Delete customer
+                  </button>
+                ) : null}
+              </form>
+            </SurfaceCard>
+          }
+        >
+          <div className="grid gap-4 md:grid-cols-2">
+            <SurfaceCard>
+              <h2 className="mb-3 font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
+                Appointments ({customer.appointments.length})
+              </h2>
+              {customer.appointments.length === 0 ? (
+                <p className="text-sm text-[var(--cd-text-muted)]">No appointments yet.</p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {customer.appointments.map((a) => (
+                    <li
+                      key={a.id}
+                      className="flex items-center justify-between rounded-[18px] bg-[var(--cd-surface-muted)] px-3.5 py-2.5 text-sm"
+                    >
+                      <div>
+                        <p className="font-medium text-[var(--cd-text)]">{a.service}</p>
+                        <p className="text-xs text-[var(--cd-text-muted)]">
+                          {formatDateInZone(a.starts_at, tz)}
+                        </p>
+                      </div>
+                      <StatusPill tone="grey">{a.status}</StatusPill>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </SurfaceCard>
 
-          <SurfaceCard>
-            <h2 className="mb-3 text-sm font-semibold text-[var(--cd-text)]">
-              {me.preset?.card_label ?? 'Service cards'} ({customer.service_cards.length})
-            </h2>
-            {customer.service_cards.length === 0 ? (
-              <p className="text-sm text-[var(--cd-text-muted)]">No cards yet.</p>
-            ) : (
-              <ul className="divide-y divide-[var(--cd-border)]">
-                {customer.service_cards.map((c) => (
-                  <li key={c.id} className="flex items-center justify-between py-2 text-sm">
-                    <Link href={`/cards/${c.id}`} className="hover:underline">
-                      <p className="font-mono text-xs text-[var(--cd-text-muted)]">{c.number}</p>
-                      <p className="font-medium text-[var(--cd-text)]">{c.item}</p>
-                    </Link>
-                    <span className="font-mono text-xs">
-                      {formatMoney(Math.max(0, c.amount_minor - c.advance_minor), currency)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SurfaceCard>
-        </div>
+            <SurfaceCard>
+              <h2 className="mb-3 font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
+                {me.preset?.card_label ?? 'Service cards'} ({customer.service_cards.length})
+              </h2>
+              {customer.service_cards.length === 0 ? (
+                <p className="text-sm text-[var(--cd-text-muted)]">No cards yet.</p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {customer.service_cards.map((c) => (
+                    <li
+                      key={c.id}
+                      className="flex items-center justify-between rounded-[18px] bg-[var(--cd-surface-muted)] px-3.5 py-2.5 text-sm"
+                    >
+                      <Link
+                        href={`${getWorkspaceLinks(me.role).cards}/${c.id}`}
+                        className="min-w-0 hover:underline"
+                      >
+                        <p className="font-mono text-xs text-[var(--cd-accent-text)]">{c.number}</p>
+                        <p className="truncate font-medium text-[var(--cd-text)]">{c.item}</p>
+                      </Link>
+                      <span className="font-mono text-xs font-semibold text-[var(--cd-text)]">
+                        {formatMoney(Math.max(0, c.amount_minor - c.advance_minor), currency)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </SurfaceCard>
+          </div>
+        </SplitSpecPanel>
       )}
 
       <ModalDialog

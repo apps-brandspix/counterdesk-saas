@@ -8,9 +8,11 @@ import { canTenant } from '@counterdesk/contracts/permissions';
 import { SegmentedProgress } from '@counterdesk/ui';
 import { AppShell } from '../../components/ui/app-shell';
 import {
+  Avatar,
   ErrorBanner,
   ForbiddenState,
   LoadingRows,
+  RadialSegmentedGauge,
   StatTile,
   StatusPill,
   SurfaceCard,
@@ -145,7 +147,7 @@ export default function EmployeeDashboardPage() {
           {canTenant(role, 'appointments.create') ? (
             <Link
               href="/bookings?new=1"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[var(--cd-accent)] px-4 text-sm font-medium text-[var(--cd-accent-fg)] hover:bg-[var(--cd-accent-hover)]"
+              className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--cd-accent)] px-5 text-sm font-medium text-[var(--cd-accent-fg)] hover:bg-[var(--cd-accent-hover)]"
             >
               <Plus className="h-4 w-4" />
               {isPractitioner ? 'My appointment' : 'Appointment'}
@@ -154,7 +156,7 @@ export default function EmployeeDashboardPage() {
           {canCreateCardWithPicker ? (
             <Link
               href="/cards?new=1"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
+              className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] px-4 text-sm font-medium text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] hover:bg-[var(--cd-surface-muted)]"
             >
               <Plus className="h-4 w-4" />
               {cardLabel}
@@ -173,17 +175,17 @@ export default function EmployeeDashboardPage() {
         <LoadingRows count={4} />
       ) : (
         <div className="flex flex-col gap-6">
-          {/* Workstation Welcome Strip */}
-          <SurfaceCard className="flex flex-wrap items-center justify-between gap-3 p-4">
+          {/* Workstation Welcome Hero */}
+          <SurfaceCard tone="dark" className="flex flex-wrap items-center justify-between gap-3 p-5">
             <div className="flex items-center gap-3">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[var(--cd-status-blue-bg)] text-[var(--cd-status-blue-fg)]">
+              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[16px] bg-white/10 text-[#6ee7b7]">
                 <Wrench className="h-5 w-5" />
               </span>
               <div>
-                <p className="text-sm font-semibold text-[var(--cd-text)]">
+                <p className="font-[family-name:var(--cd-font-display)] text-base font-semibold text-white">
                   {me.user.name} · {isPractitioner ? practitionerLabel : 'Front-desk Staff'}
                 </p>
-                <p className="text-xs text-[var(--cd-text-muted)]">
+                <p className="text-xs text-white/70">
                   {me.active_tenant?.name} · {formatDateInZone(todayInZone(tz), tz)}
                   {isPractitioner ? ' · Showing your assigned work only' : ' · Daily operations queue'}
                 </p>
@@ -191,35 +193,49 @@ export default function EmployeeDashboardPage() {
             </div>
             <Link
               href="/activity"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--cd-border)] px-3.5 text-xs font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-[#083825] shadow-sm transition-transform hover:-translate-y-0.5"
             >
               My activity
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </SurfaceCard>
 
-          {/* 4 Work Counters */}
-          <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatTile
-              label={isPractitioner ? 'My appointments today' : 'Appointments today'}
-              value={today.counters.appointments_today}
-              sublabel={`${today.counters.appointments_done} completed`}
-            />
-            <StatTile
-              label={isPractitioner ? 'My assigned cards' : `Open ${cardLabel.toLowerCase()}s`}
-              value={today.counters.open_cards}
-              sublabel={`${today.counters.ready_cards} ready`}
-            />
-            <StatTile
-              label="Pending tasks"
-              value={pendingTasksCount}
-              sublabel={`${formatCount(pendingAppts.length, 'appt', 'appts')} · ${formatCount(pendingCards.length, 'card', 'cards')}`}
-            />
-            <StatTile
-              label="Work completed"
-              value={workCompletedCount}
-              sublabel={`${formatCount(today.counters.appointments_done, 'appt', 'appts')} · ${formatCount(completedCardsCount, 'card', 'cards')}`}
-            />
+          {/* Hero Gauge + 4 Work Counters */}
+          <section className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_1fr]">
+            <SurfaceCard className="flex flex-col justify-center">
+              <RadialSegmentedGauge
+                value={workCompletedCount}
+                max={Math.max(1, workCompletedCount + pendingTasksCount)}
+                displayValue={`${workCompletedCount}/${workCompletedCount + pendingTasksCount}`}
+                eyebrow="Shift progress"
+                label="Tasks completed"
+                sublabel={`${pendingTasksCount} remaining`}
+                tone="highlight"
+              />
+            </SurfaceCard>
+
+            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+              <StatTile
+                label={isPractitioner ? 'My appointments today' : 'Appointments today'}
+                value={today.counters.appointments_today}
+                sublabel={`${today.counters.appointments_done} completed`}
+              />
+              <StatTile
+                label={isPractitioner ? 'My assigned cards' : `Open ${cardLabel.toLowerCase()}s`}
+                value={today.counters.open_cards}
+                sublabel={`${today.counters.ready_cards} ready`}
+              />
+              <StatTile
+                label="Pending tasks"
+                value={pendingTasksCount}
+                sublabel={`${formatCount(pendingAppts.length, 'appt', 'appts')} · ${formatCount(pendingCards.length, 'card', 'cards')}`}
+              />
+              <StatTile
+                label="Work completed"
+                value={workCompletedCount}
+                sublabel={`${formatCount(today.counters.appointments_done, 'appt', 'appts')} · ${formatCount(completedCardsCount, 'card', 'cards')}`}
+              />
+            </div>
           </section>
 
           {/* Two-column Workstation Layout */}
@@ -251,20 +267,23 @@ export default function EmployeeDashboardPage() {
                         <Link
                           key={card.id}
                           href={`/cards/${card.id}`}
-                          className="block rounded-md border border-[var(--cd-border)] p-3 transition-colors hover:border-[var(--cd-border-strong)]"
+                          className="block rounded-[18px] bg-[var(--cd-surface-muted)] p-3.5 transition-all hover:-translate-y-0.5 hover:bg-[var(--cd-surface-tinted)]"
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="font-mono text-xs text-[var(--cd-text-muted)]">
-                                {card.number}
-                              </p>
-                              <p className="truncate text-sm font-semibold text-[var(--cd-text)]">
-                                {card.item}
-                              </p>
-                              <p className="truncate text-xs text-[var(--cd-text-muted)]">
-                                {card.customer_name}
-                                {card.issue ? ` · ${card.issue}` : ''}
-                              </p>
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <Avatar name={card.customer_name} />
+                              <div className="min-w-0">
+                                <p className="font-mono text-xs font-semibold text-[var(--cd-accent-text)]">
+                                  {card.number}
+                                </p>
+                                <p className="truncate text-sm font-semibold text-[var(--cd-text)]">
+                                  {card.item}
+                                </p>
+                                <p className="truncate text-xs text-[var(--cd-text-muted)]">
+                                  {card.customer_name}
+                                  {card.issue ? ` · ${card.issue}` : ''}
+                                </p>
+                              </div>
                             </div>
                             <div className="flex shrink-0 flex-col items-end gap-1">
                               <StatusPill tone={CARD_TONES[card.status]}>

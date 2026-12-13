@@ -8,6 +8,7 @@ import {
   Button,
   ErrorBanner,
   ForbiddenState,
+  Input,
   LoadingRows,
   StatusPill,
   SurfaceCard,
@@ -235,76 +236,86 @@ export default function BillingPage() {
         <LoadingRows count={4} />
       ) : (
         <div className="flex flex-col gap-5">
-          <SurfaceCard className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-xs text-[var(--cd-text-muted)]">Current subscription</p>
-              <h2 className="text-lg font-semibold text-[var(--cd-text)]">
-                {overview.subscription.plan_name} ({overview.subscription.billing_period})
-              </h2>
-              <p className="text-xs text-[var(--cd-text-muted)]">
-                Period ends {formatDateInZone(String(overview.subscription.current_period_end), me.active_tenant?.timezone ?? 'UTC')}
-              </p>
-            </div>
-            <StatusPill tone={overview.subscription.status === 'active' ? 'green' : 'blue'}>
-              {overview.subscription.status}
-            </StatusPill>
-          </SurfaceCard>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <SurfaceCard tone="dark" className="flex flex-wrap items-center justify-between gap-4 p-6">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wider text-white/70">
+                  Current subscription
+                </p>
+                <h2 className="mt-1 font-[family-name:var(--cd-font-display)] text-2xl font-bold text-white">
+                  {overview.subscription.plan_name} ({overview.subscription.billing_period})
+                </h2>
+                <p className="mt-1 text-xs text-[#6ee7b7]">
+                  Period ends {formatDateInZone(String(overview.subscription.current_period_end), me.active_tenant?.timezone ?? 'UTC')}
+                </p>
+              </div>
+              <StatusPill tone={overview.subscription.status === 'active' ? 'green' : 'blue'}>
+                {overview.subscription.status}
+              </StatusPill>
+            </SurfaceCard>
 
-          <SurfaceCard className="flex flex-col gap-4">
-            <h2 className="text-sm font-semibold text-[var(--cd-text)]">Usage against limits</h2>
-            <UsageRow
-              label="Team users"
-              current={overview.usage.users}
-              max={overview.limits.max_users}
-            />
-            <UsageRow
-              label="Appointments this month"
-              current={overview.usage.appointments_this_month}
-              max={overview.limits.max_appointments_per_month}
-            />
-            <UsageRow
-              label="Open service cards"
-              current={overview.usage.open_cards}
-              max={overview.limits.max_open_cards}
-            />
-          </SurfaceCard>
+            <SurfaceCard className="flex flex-col justify-center gap-4">
+              <h2 className="font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
+                Usage against limits
+              </h2>
+              <UsageRow
+                label="Team users"
+                current={overview.usage.users}
+                max={overview.limits.max_users}
+              />
+              <UsageRow
+                label="Appointments this month"
+                current={overview.usage.appointments_this_month}
+                max={overview.limits.max_appointments_per_month}
+              />
+              <UsageRow
+                label="Open service cards"
+                current={overview.usage.open_cards}
+                max={overview.limits.max_open_cards}
+              />
+            </SurfaceCard>
+          </div>
 
           <SurfaceCard>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-sm font-semibold text-[var(--cd-text)]">Choose a plan</h2>
-              <div className="flex items-center gap-2">
-                <input
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-[family-name:var(--cd-font-display)] text-lg font-bold text-[var(--cd-text)]">
+                Choose a plan
+              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
                   placeholder="Coupon code"
                   value={couponCode}
                   onChange={(e) => setCouponCode(e.target.value)}
-                  className="min-h-[38px] w-32 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-2.5 text-xs uppercase"
+                  className="w-36 uppercase"
                 />
-                <button
-                  type="button"
-                  onClick={() => setPeriod('month')}
-                  className={`min-h-[38px] rounded-md border px-3 text-xs font-medium ${
-                    period === 'month'
-                      ? 'border-[var(--cd-accent)] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]'
-                      : 'border-[var(--cd-border)] text-[var(--cd-text-muted)]'
-                  }`}
-                >
-                  Monthly
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPeriod('year')}
-                  className={`min-h-[38px] rounded-md border px-3 text-xs font-medium ${
-                    period === 'year'
-                      ? 'border-[var(--cd-accent)] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]'
-                      : 'border-[var(--cd-border)] text-[var(--cd-text-muted)]'
-                  }`}
-                >
-                  Yearly
-                </button>
+                <div className="inline-flex rounded-full bg-[var(--cd-surface-muted)] p-1">
+                  <button
+                    type="button"
+                    onClick={() => setPeriod('month')}
+                    className={`min-h-[40px] rounded-full px-4 text-xs font-semibold transition-colors ${
+                      period === 'month'
+                        ? 'bg-[var(--cd-accent)] text-white shadow-sm'
+                        : 'text-[var(--cd-text-muted)]'
+                    }`}
+                  >
+                    Monthly
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPeriod('year')}
+                    className={`min-h-[40px] rounded-full px-4 text-xs font-semibold transition-colors ${
+                      period === 'year'
+                        ? 'bg-[var(--cd-accent)] text-white shadow-sm'
+                        : 'text-[var(--cd-text-muted)]'
+                    }`}
+                  >
+                    Yearly
+                  </button>
+                </div>
               </div>
             </div>
 
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-3">
               {plans.map((plan) => {
                 const isCurrent = plan.code === overview.subscription.plan_code;
                 const priceMinor =
@@ -312,22 +323,26 @@ export default function BillingPage() {
                 return (
                   <div
                     key={plan.id}
-                    className={`flex flex-col justify-between gap-3 rounded-lg border p-4 ${
-                      isCurrent ? 'border-[var(--cd-accent)]' : 'border-[var(--cd-border)]'
+                    className={`flex flex-col justify-between gap-4 rounded-[20px] p-5 transition-all ${
+                      isCurrent
+                        ? 'border-2 border-[var(--cd-accent)] bg-[var(--cd-surface-tinted)] shadow-[var(--cd-shadow-card)]'
+                        : 'bg-[var(--cd-surface-muted)]'
                     }`}
                   >
                     <div>
                       <div className="flex items-center justify-between">
-                        <h3 className="text-sm font-semibold text-[var(--cd-text)]">{plan.name}</h3>
+                        <h3 className="font-[family-name:var(--cd-font-display)] text-base font-bold text-[var(--cd-text)]">
+                          {plan.name}
+                        </h3>
                         {isCurrent ? <StatusPill tone="green">Current</StatusPill> : null}
                       </div>
-                      <p className="mt-1 font-mono text-lg font-semibold text-[var(--cd-text)]">
+                      <p className="mt-2 font-[family-name:var(--cd-font-display)] text-2xl font-bold tabular-nums text-[var(--cd-text)]">
                         {formatMoney(priceMinor, plan.currency)}{' '}
                         <span className="text-xs font-normal text-[var(--cd-text-muted)]">
                           / {period}
                         </span>
                       </p>
-                      <ul className="mt-3 space-y-1 text-xs text-[var(--cd-text-muted)]">
+                      <ul className="mt-4 space-y-1.5 text-xs text-[var(--cd-text-muted)]">
                         <li>Users: {plan.limits.max_users ?? 'Unlimited'}</li>
                         <li>
                           Appointments / mo: {plan.limits.max_appointments_per_month ?? 'Unlimited'}
@@ -339,6 +354,7 @@ export default function BillingPage() {
                     {canTenant(me.role, 'billing.manage') ? (
                       <Button
                         variant={isCurrent ? 'secondary' : 'primary'}
+                        withArrow={!isCurrent}
                         onClick={() => void handleCheckout(plan.code)}
                       >
                         {isCurrent ? 'Renew plan' : 'Select plan'}
@@ -351,28 +367,31 @@ export default function BillingPage() {
           </SurfaceCard>
 
           <SurfaceCard>
-            <h2 className="mb-3 text-sm font-semibold text-[var(--cd-text)]">
+            <h2 className="mb-3 font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
               GST subscription invoices ({invoices.length})
             </h2>
             {invoices.length === 0 ? (
               <p className="text-sm text-[var(--cd-text-muted)]">No invoices issued yet.</p>
             ) : (
-              <ul className="divide-y divide-[var(--cd-border)]">
+              <ul className="flex flex-col gap-2">
                 {invoices.map((inv) => (
-                  <li key={inv.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <li
+                    key={inv.id}
+                    className="flex items-center justify-between gap-3 rounded-[18px] bg-[var(--cd-surface-muted)] px-4 py-3"
+                  >
                     <div>
-                      <p className="font-mono text-sm font-medium text-[var(--cd-text)]">
+                      <p className="font-mono text-sm font-semibold text-[var(--cd-text)]">
                         {inv.number}
                       </p>
                       <p className="text-xs text-[var(--cd-text-muted)]">
-                        {formatDateInZone(String(inv.issued_at), me.active_tenant?.timezone ?? 'UTC')} Â· Tax{' '}
-                        {formatMoney(inv.tax_minor, inv.currency)} Â· Total{' '}
+                        {formatDateInZone(String(inv.issued_at), me.active_tenant?.timezone ?? 'UTC')} · Tax{' '}
+                        {formatMoney(inv.tax_minor, inv.currency)} · Total{' '}
                         {formatMoney(inv.total_minor, inv.currency)}
                       </p>
                     </div>
                     <Button
                       variant="secondary"
-                      className="min-h-[38px] px-3 text-xs"
+                      className="min-h-[42px] px-3.5 text-xs"
                       onClick={() => void handleDownloadInvoice(inv.id, inv.number)}
                     >
                       <Download className="h-3.5 w-3.5" />
@@ -386,16 +405,21 @@ export default function BillingPage() {
 
           {overview.payments.length > 0 ? (
             <SurfaceCard>
-              <h2 className="mb-3 text-sm font-semibold text-[var(--cd-text)]">Payment history</h2>
-              <ul className="divide-y divide-[var(--cd-border)]">
+              <h2 className="mb-3 font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
+                Payment history
+              </h2>
+              <ul className="flex flex-col gap-2">
                 {overview.payments.map((p) => (
-                  <li key={p.id} className="flex items-center justify-between py-2 text-xs">
+                  <li
+                    key={p.id}
+                    className="flex items-center justify-between rounded-[18px] bg-[var(--cd-surface-muted)] px-4 py-2.5 text-xs"
+                  >
                     <span>
-                      {formatDateInZone(String(p.created_at), me.active_tenant?.timezone ?? 'UTC')} Â· {p.gateway.toUpperCase()} Â·{' '}
+                      {formatDateInZone(String(p.created_at), me.active_tenant?.timezone ?? 'UTC')} · {p.gateway.toUpperCase()} ·{' '}
                       {p.status}
                       {p.failure_reason ? ` (${p.failure_reason})` : ''}
                     </span>
-                    <span className="font-mono font-medium">
+                    <span className="font-mono font-semibold">
                       {formatMoney(p.amount_minor, currency)}
                     </span>
                   </li>

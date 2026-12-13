@@ -9,7 +9,9 @@ import {
   Button,
   EmptyState,
   ErrorBanner,
+  FilterChipRail,
   ForbiddenState,
+  Input,
   LoadingRows,
   SurfaceCard,
 } from '../../components/ui/primitives';
@@ -160,7 +162,7 @@ export default function ReportsPage() {
       title="Reports"
       primaryAction={
         canTenant(me.role, 'reports.export_csv') ? (
-          <Button variant="primary" onClick={() => void handleExportCsv()}>
+          <Button variant="primary" withArrow onClick={() => void handleExportCsv()}>
             <Download className="h-4 w-4" />
             Export CSV
           </Button>
@@ -170,52 +172,42 @@ export default function ReportsPage() {
       {!allowed ? (
         <ForbiddenState />
       ) : (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="flex flex-wrap gap-1.5">
-              {REPORT_TYPES.map((rt) => (
-                <button
-                  key={rt.key}
-                  type="button"
-                  onClick={() => setReportName(rt.key)}
-                  className={`min-h-[48px] rounded-full border px-4 text-xs font-medium ${
-                    reportName === rt.key
-                      ? 'border-[var(--cd-accent)] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]'
-                      : 'border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text-muted)]'
-                  }`}
-                >
-                  {rt.label}
-                </button>
-              ))}
-            </div>
+        <div className="flex flex-col gap-5">
+          <SurfaceCard className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-5">
+            <FilterChipRail
+              ariaLabel="Report type"
+              value={reportName}
+              onChange={setReportName}
+              options={REPORT_TYPES.map((rt) => ({ key: rt.key, label: rt.label }))}
+            />
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <div>
                 <label htmlFor="report-from" className="mb-1 block text-[var(--cd-text-muted)]">
                   From
                 </label>
-                <input
+                <Input
                   id="report-from"
                   type="date"
                   value={fromDate}
                   onChange={(e) => setFromDate(e.target.value)}
-                  className="min-h-[48px] rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3"
+                  className="w-40"
                 />
               </div>
               <div>
                 <label htmlFor="report-to" className="mb-1 block text-[var(--cd-text-muted)]">
                   To
                 </label>
-                <input
+                <Input
                   id="report-to"
                   type="date"
                   value={toDate}
                   onChange={(e) => setToDate(e.target.value)}
-                  className="min-h-[48px] rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3"
+                  className="w-40"
                 />
               </div>
             </div>
-          </div>
+          </SurfaceCard>
 
           {error ? <ErrorBanner message={error} onRetry={() => void loadReport()} /> : null}
 

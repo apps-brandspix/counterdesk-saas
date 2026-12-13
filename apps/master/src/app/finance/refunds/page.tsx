@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { StatusPill, SurfaceCard, type PillTone } from '@counterdesk/ui';
+import { Button, Input, StatusPill, SurfaceCard, type PillTone } from '@counterdesk/ui';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { MasterShell } from '../../../components/master-shell';
 import { formatMasterMoney, minorToInput, parseMoneyToMinor } from '../../../lib/admin-api';
@@ -101,17 +101,18 @@ export default function FinanceRefundsPage() {
                     </td>
                     <td className="px-4 py-3">
                       {inv.status === 'paid' ? (
-                        <button
+                        <Button
                           type="button"
+                          variant="secondary"
                           onClick={() => {
                             setTarget(inv);
                             setAmount(minorToInput(inv.total_minor, inv.currency));
                             setReason('');
                           }}
-                          className="min-h-[34px] rounded border border-[var(--cd-border)] px-3 text-xs font-medium hover:bg-[var(--cd-surface-muted)]"
+                          className="min-h-[38px] px-3.5 text-xs"
                         >
                           Process refund
-                        </button>
+                        </Button>
                       ) : (
                         <span className="text-[var(--cd-text-muted)]">Completed</span>
                       )}
@@ -171,13 +172,13 @@ export default function FinanceRefundsPage() {
               >
                 Refund amount ({target.currency})
               </label>
-              <input
+              <Input
                 id="fin-refund-amt"
                 type="text"
                 inputMode="decimal"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="min-h-[40px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono text-sm"
+                className="font-mono"
               />
             </div>
             <div>
@@ -187,14 +188,13 @@ export default function FinanceRefundsPage() {
               >
                 Reason (required)
               </label>
-              <input
+              <Input
                 id="fin-refund-reason"
                 type="text"
                 required
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Reason for refund"
-                className="min-h-[40px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
               />
             </div>
           </div>

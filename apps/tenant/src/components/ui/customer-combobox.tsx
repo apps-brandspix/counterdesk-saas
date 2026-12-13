@@ -92,7 +92,7 @@ export function CustomerCombobox({
           setSearch(e.target.value);
           setOpen(true);
         }}
-        className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm text-[var(--cd-text)]"
+        className="min-h-[48px] w-full rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3.5 text-sm text-[var(--cd-text)] focus:border-[var(--cd-accent)] focus:outline-none"
       />
       {required ? (
         <input
@@ -113,7 +113,7 @@ export function CustomerCombobox({
         <ul
           id={listId}
           role="listbox"
-          className="mt-1 max-h-48 overflow-y-auto rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] shadow-sm"
+          className="mt-1.5 max-h-52 overflow-y-auto rounded-[var(--cd-radius-md)] border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] p-1 shadow-[var(--cd-shadow-card)]"
         >
           {loading ? (
             <li className="px-3 py-2 text-xs text-[var(--cd-text-muted)]">Searching...</li>

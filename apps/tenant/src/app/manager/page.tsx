@@ -5,8 +5,10 @@ import Link from 'next/link';
 import { BarChart3, Calendar, Plus, UsersRound } from 'lucide-react';
 import { AppShell } from '../../components/ui/app-shell';
 import {
+  Avatar,
   ErrorBanner,
   LoadingRows,
+  RadialSegmentedGauge,
   StatusPill,
   SurfaceCard,
   type PillTone,
@@ -146,14 +148,14 @@ export default function ManagerOverviewPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href={`${links.appointments}?new=1`}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[var(--cd-accent)] px-4 text-sm font-medium text-[var(--cd-accent-fg)] hover:bg-[var(--cd-accent-hover)]"
+            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--cd-accent)] px-5 text-sm font-medium text-[var(--cd-accent-fg)] transition-colors hover:bg-[var(--cd-accent-hover)]"
           >
             <Plus className="h-4 w-4" />
             Appointment
           </Link>
           <Link
             href={`${links.cards}?new=1`}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
+            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] px-4 text-sm font-medium text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-colors hover:bg-[var(--cd-surface-muted)]"
           >
             <Plus className="h-4 w-4" />
             {cardLabel}
@@ -171,73 +173,95 @@ export default function ManagerOverviewPage() {
         <LoadingRows count={4} />
       ) : (
         <div className="flex flex-col gap-5">
-          {/* Compact Floor Operations Strip (distinct from Owner executive dashboard) */}
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[8px] border border-[var(--cd-border)] bg-[var(--cd-surface)] px-4 py-3">
-            <div className="flex flex-wrap items-center gap-5 text-xs">
-              <div>
-                <span className="text-[var(--cd-text-muted)]">Today slots</span>
-                <p className="font-mono text-base font-semibold text-[var(--cd-text)]">
-                  {today.counters.appointments_today}{' '}
-                  <span className="text-xs font-normal text-[var(--cd-text-muted)]">
-                    ({today.counters.appointments_done} done)
+          {/* Hero Gauge + Floor Operations Bento Strip */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_1fr]">
+            <SurfaceCard className="flex flex-col justify-center">
+              <RadialSegmentedGauge
+                value={today.counters.appointments_done}
+                max={Math.max(1, today.counters.appointments_today)}
+                displayValue={`${today.counters.appointments_done}/${today.counters.appointments_today}`}
+                eyebrow="Floor shift"
+                label="Appointments done"
+                sublabel={`${today.counters.ready_cards} cards ready`}
+                tone="highlight"
+              />
+            </SurfaceCard>
+
+            <SurfaceCard tone="sage" className="flex flex-col justify-between gap-4 p-5">
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <div className="rounded-[18px] bg-[var(--cd-surface)] p-3.5 shadow-[var(--cd-shadow-card)]">
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--cd-text-muted)]">
+                    Today slots
                   </span>
-                </p>
-              </div>
-              <div className="h-8 w-px bg-[var(--cd-border)]" aria-hidden="true" />
-              <div>
-                <span className="text-[var(--cd-text-muted)]">Active cards</span>
-                <p className="font-mono text-base font-semibold text-[var(--cd-text)]">
-                  {today.counters.open_cards}{' '}
-                  <span className="text-xs font-normal text-[var(--cd-text-muted)]">
-                    ({today.counters.ready_cards} ready)
+                  <p className="mt-1 font-mono text-2xl font-bold text-[var(--cd-text)]">
+                    {today.counters.appointments_today}
+                  </p>
+                  <p className="text-xs text-[var(--cd-text-muted)]">
+                    {today.counters.appointments_done} done
+                  </p>
+                </div>
+                <div className="rounded-[18px] bg-[var(--cd-surface)] p-3.5 shadow-[var(--cd-shadow-card)]">
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--cd-text-muted)]">
+                    Active cards
                   </span>
-                </p>
+                  <p className="mt-1 font-mono text-2xl font-bold text-[var(--cd-text)]">
+                    {today.counters.open_cards}
+                  </p>
+                  <p className="text-xs text-[var(--cd-text-muted)]">
+                    {today.counters.ready_cards} ready
+                  </p>
+                </div>
+                <div className="rounded-[18px] bg-[var(--cd-surface)] p-3.5 shadow-[var(--cd-shadow-card)]">
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--cd-text-muted)]">
+                    Staff on roster
+                  </span>
+                  <p className="mt-1 font-mono text-2xl font-bold text-[var(--cd-text)]">
+                    {team.length}
+                  </p>
+                  <p className="text-xs text-[var(--cd-text-muted)]">active today</p>
+                </div>
+                <div className="rounded-[18px] bg-[var(--cd-surface)] p-3.5 shadow-[var(--cd-shadow-card)]">
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--cd-text-muted)]">
+                    Directory
+                  </span>
+                  <p className="mt-1 font-mono text-2xl font-bold text-[var(--cd-text)]">
+                    {customerCount}
+                  </p>
+                  <p className="text-xs text-[var(--cd-text-muted)]">customers</p>
+                </div>
               </div>
-              <div className="h-8 w-px bg-[var(--cd-border)]" aria-hidden="true" />
-              <div>
-                <span className="text-[var(--cd-text-muted)]">Staff on roster</span>
-                <p className="font-mono text-base font-semibold text-[var(--cd-text)]">
-                  {team.length}
-                </p>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href={links.team}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--cd-surface)] px-4 text-xs font-semibold text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-transform hover:-translate-y-0.5"
+                >
+                  <UsersRound className="h-3.5 w-3.5" />
+                  Team roster
+                </Link>
+                <Link
+                  href={links.reports}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--cd-surface)] px-4 text-xs font-semibold text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-transform hover:-translate-y-0.5"
+                >
+                  <BarChart3 className="h-3.5 w-3.5" />
+                  Ops reports
+                </Link>
               </div>
-              <div className="h-8 w-px bg-[var(--cd-border)]" aria-hidden="true" />
-              <div>
-                <span className="text-[var(--cd-text-muted)]">Directory</span>
-                <p className="font-mono text-base font-semibold text-[var(--cd-text)]">
-                  {customerCount} customers
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href={links.team}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] px-3 text-xs font-medium text-[var(--cd-text)] hover:border-[var(--cd-accent)]"
-              >
-                <UsersRound className="h-3.5 w-3.5" />
-                Team roster
-              </Link>
-              <Link
-                href={links.reports}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] px-3 text-xs font-medium text-[var(--cd-text)] hover:border-[var(--cd-accent)]"
-              >
-                <BarChart3 className="h-3.5 w-3.5" />
-                Ops reports
-              </Link>
-            </div>
+            </SurfaceCard>
           </div>
 
           {/* Asymmetric 7/12 + 5/12 Floor Operations Matrix */}
           <div className="grid gap-4 lg:grid-cols-12">
             <div className="flex flex-col gap-4 lg:col-span-7">
-              <SurfaceCard className="p-0">
-                <div className="flex items-center justify-between border-b border-[var(--cd-border)] px-4 py-3">
-                  <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--cd-text)]">
-                    <Calendar className="h-4 w-4 text-[var(--cd-text-muted)]" />
+              <SurfaceCard className="overflow-hidden p-0">
+                <div className="flex items-center justify-between px-5 py-4">
+                  <h2 className="flex items-center gap-2 font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
+                    <Calendar className="h-4 w-4 text-[var(--cd-accent-text)]" />
                     Today&apos;s floor schedule
                   </h2>
                   <Link
                     href={links.appointments}
-                    className="text-xs font-medium text-[var(--cd-accent-text)]"
+                    className="rounded-full bg-[var(--cd-surface-tinted)] px-3 py-1 text-xs font-medium text-[var(--cd-accent-text)]"
                   >
                     Open calendar
                   </Link>
@@ -353,22 +377,28 @@ export default function ManagerOverviewPage() {
                 {attentionCards.length === 0 ? (
                   <p className="text-sm text-[var(--cd-text-muted)]">No open cards in queue.</p>
                 ) : (
-                  <ul className="divide-y divide-[var(--cd-border)]">
+                  <ul className="flex flex-col gap-2">
                     {attentionCards.slice(0, 7).map((card) => (
-                      <li key={card.id} className="flex items-center justify-between gap-2 py-2.5">
-                        <div className="min-w-0">
-                          <Link
-                            href={`${links.cards}/${card.id}`}
-                            className="block truncate text-sm font-medium text-[var(--cd-text)] hover:underline"
-                          >
-                            <span className="font-mono text-xs text-[var(--cd-text-muted)]">
-                              {card.number}
-                            </span>{' '}
-                            {card.customer_name}
-                          </Link>
-                          <p className="truncate text-xs text-[var(--cd-text-muted)]">
-                            {card.item} · {formatDateInZone(card.updated_at, tz)}
-                          </p>
+                      <li
+                        key={card.id}
+                        className="flex items-center justify-between gap-2 rounded-[18px] bg-[var(--cd-surface-muted)] p-3"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <Avatar name={card.customer_name} />
+                          <div className="min-w-0">
+                            <Link
+                              href={`${links.cards}/${card.id}`}
+                              className="block truncate text-sm font-medium text-[var(--cd-text)] hover:underline"
+                            >
+                              <span className="font-mono text-xs text-[var(--cd-accent-text)]">
+                                {card.number}
+                              </span>{' '}
+                              {card.customer_name}
+                            </Link>
+                            <p className="truncate text-xs text-[var(--cd-text-muted)]">
+                              {card.item} · {formatDateInZone(card.updated_at, tz)}
+                            </p>
+                          </div>
                         </div>
                         <StatusPill tone={CARD_TONES[card.status] ?? 'grey'}>
                           {statusLabels.get(card.status as never) ?? card.status}

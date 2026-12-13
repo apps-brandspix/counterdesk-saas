@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { PillSearchBar, SurfaceCard } from '@counterdesk/ui';
 import { MasterShell } from '../../components/master-shell';
 import { useMasterAuth } from '../../lib/master-auth-context';
 
@@ -34,57 +35,58 @@ export default function MasterAuditLogPage() {
 
   return (
     <MasterShell title="Audit log">
-      <div className="mb-4 flex gap-2">
-        <input
-          aria-label="Filter by tenant UUID"
+      <div className="mb-5 max-w-md">
+        <PillSearchBar
+          ariaLabel="Filter by tenant UUID"
           value={tenantFilter}
-          onChange={(e) => setTenantFilter(e.target.value)}
+          onChange={setTenantFilter}
           placeholder="Filter by tenant UUID"
-          className="min-h-[40px] w-full max-w-sm rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono text-xs"
         />
       </div>
 
       {error ? (
-        <div className="mb-4 rounded-md border border-[var(--cd-status-red-fg)] bg-[var(--cd-status-red-bg)] px-4 py-3 text-sm text-[var(--cd-status-red-fg)]">
+        <div className="mb-4 rounded-[var(--cd-radius-md)] border border-[var(--cd-status-red-fg)] bg-[var(--cd-status-red-bg)] px-4 py-3 text-sm text-[var(--cd-status-red-fg)]">
           {error}
         </div>
       ) : null}
 
-      <div
-        tabIndex={0}
-        role="region"
-        aria-label="Audit log table"
-        className="overflow-x-auto rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
-      >
-        <table className="w-full border-collapse text-left text-xs">
-          <thead>
-            <tr className="border-b border-[var(--cd-border)] text-[var(--cd-text-muted)]">
-              <th className="px-4 py-3">Timestamp</th>
-              <th className="px-4 py-3">Action</th>
-              <th className="px-4 py-3">Actor</th>
-              <th className="px-4 py-3">Target</th>
-              <th className="px-4 py-3">IP</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id} className="border-b border-[var(--cd-border)] last:border-b-0">
-                <td className="px-4 py-2.5 font-mono">
-                  {String(r.created_at).slice(0, 19).replace('T', ' ')}
-                </td>
-                <td className="px-4 py-2.5 font-mono font-medium">{r.action}</td>
-                <td className="px-4 py-2.5">
-                  {r.actor_type} {r.actor_id ? `(${r.actor_id.slice(0, 8)})` : ''}
-                </td>
-                <td className="px-4 py-2.5">
-                  {r.target_type} {r.target_id ? `(${r.target_id.slice(0, 8)})` : ''}
-                </td>
-                <td className="px-4 py-2.5 font-mono">{r.ip ?? '—'}</td>
+      <SurfaceCard className="overflow-hidden p-0">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Audit log table"
+          className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+        >
+          <table className="w-full border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-[var(--cd-border)] bg-[var(--cd-surface-muted)] text-[var(--cd-text-muted)]">
+                <th className="px-4 py-3.5">Timestamp</th>
+                <th className="px-4 py-3.5">Action</th>
+                <th className="px-4 py-3.5">Actor</th>
+                <th className="px-4 py-3.5">Target</th>
+                <th className="px-4 py-3.5">IP</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} className="border-b border-[var(--cd-border)] last:border-b-0 hover:bg-[var(--cd-surface-muted)]">
+                  <td className="px-4 py-3 font-mono">
+                    {String(r.created_at).slice(0, 19).replace('T', ' ')}
+                  </td>
+                  <td className="px-4 py-3 font-mono font-semibold">{r.action}</td>
+                  <td className="px-4 py-3">
+                    {r.actor_type} {r.actor_id ? `(${r.actor_id.slice(0, 8)})` : ''}
+                  </td>
+                  <td className="px-4 py-3">
+                    {r.target_type} {r.target_id ? `(${r.target_id.slice(0, 8)})` : ''}
+                  </td>
+                  <td className="px-4 py-3 font-mono">{r.ip ?? '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </SurfaceCard>
     </MasterShell>
   );
 }

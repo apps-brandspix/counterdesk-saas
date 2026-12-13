@@ -2,6 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
+import { Button, SurfaceCard } from '@counterdesk/ui';
 
 export function ConfirmDialog({
   open,
@@ -45,54 +46,46 @@ export function ConfirmDialog({
     return null;
   }
 
-  const confirmClass =
-    variant === 'danger'
-      ? 'border border-[var(--cd-status-red-fg)] bg-[var(--cd-surface)] text-[var(--cd-status-red-fg)] hover:bg-[var(--cd-status-red-bg)]'
-      : 'bg-[var(--cd-accent)] text-white hover:opacity-90';
-
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
-      <div className="max-h-[90dvh] w-full overflow-y-auto rounded-t-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-5 sm:max-w-lg sm:rounded-lg">
-        <div className="mb-3 flex items-center justify-between border-b border-[var(--cd-border)] pb-3">
-          <h2 className="text-base font-semibold text-[var(--cd-text)]">{title}</h2>
+      <SurfaceCard
+        className="max-h-[90dvh] w-full overflow-y-auto rounded-b-none rounded-t-[24px] p-6 shadow-[var(--cd-shadow-float)] sm:max-w-lg sm:rounded-[24px]"
+      >
+        <div className="mb-4 flex items-center justify-between border-b border-[var(--cd-border)] pb-3">
+          <h2 className="font-heading text-lg font-semibold text-[var(--cd-text)]">{title}</h2>
           <button
             type="button"
             disabled={loading}
             onClick={onClose}
             aria-label="Close dialog"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md text-[var(--cd-text-muted)] hover:bg-[var(--cd-surface-muted)]"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--cd-text-muted)] transition hover:bg-[var(--cd-surface-muted)]"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
         <div className="flex flex-col gap-4">
-          <p className="text-sm text-[var(--cd-text-muted)]">{description}</p>
+          <p className="text-sm leading-relaxed text-[var(--cd-text-muted)]">{description}</p>
           {children}
-          <div className="flex flex-wrap justify-end gap-2">
-            <button
-              type="button"
-              disabled={loading}
-              onClick={onClose}
-              className="min-h-[40px] rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-4 text-sm font-medium text-[var(--cd-text)]"
-            >
+          <div className="flex flex-wrap justify-end gap-2 pt-1">
+            <Button type="button" variant="secondary" disabled={loading} onClick={onClose}>
               {cancelLabel}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant={variant === 'danger' ? 'danger' : 'primary'}
               disabled={loading || disabled}
               onClick={() => void onConfirm()}
-              className={`min-h-[40px] rounded-md px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${confirmClass}`}
             >
               {loading ? 'Working...' : confirmLabel}
-            </button>
+            </Button>
           </div>
         </div>
-      </div>
+      </SurfaceCard>
     </div>
   );
 }

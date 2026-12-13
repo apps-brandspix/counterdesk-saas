@@ -4,7 +4,15 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { canPlatform } from '@counterdesk/contracts/permissions';
-import { UsageBar } from '@counterdesk/ui';
+import {
+  Avatar,
+  Button,
+  Input,
+  SplitSpecPanel,
+  StatusPill,
+  SurfaceCard,
+  UsageBar,
+} from '@counterdesk/ui';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { MasterShell } from '../../../components/master-shell';
 import { TENANT_APP_URL, formatMasterMoney } from '../../../lib/admin-api';
@@ -164,24 +172,42 @@ export default function MasterTenantDetailPage() {
       {!detail || !role ? (
         <p className="text-sm text-[var(--cd-text-muted)]">Loading tenant...</p>
       ) : (
-        <div className="flex flex-col gap-5">
-          <div className="grid gap-4 lg:grid-cols-3">
-            <div className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4">
-              <p className="text-xs uppercase text-[var(--cd-text-muted)]">Subscription</p>
-              <p className="mt-1 text-base font-semibold">
-                {detail.tenant.plan_name ?? 'Trial'} · {detail.tenant.status}
-              </p>
-              <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
-                Period ends{' '}
-                {detail.tenant.current_period_end
-                  ? String(detail.tenant.current_period_end).slice(0, 10)
-                  : '—'}
-              </p>
-            </div>
+        <SplitSpecPanel
+          spec={
+            <SurfaceCard tone="dark" className="flex flex-col gap-5 p-6">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar name={detail.tenant.name} />
+                  <div className="min-w-0">
+                    <h2 className="truncate font-[family-name:var(--cd-font-display)] text-lg font-bold text-white">
+                      {detail.tenant.name}
+                    </h2>
+                    <p className="text-xs text-[#6ee7b7]">
+                      {detail.tenant.plan_name ?? 'Trial'} · {detail.tenant.status}
+                    </p>
+                  </div>
+                </div>
+                <StatusPill tone={detail.tenant.status === 'active' ? 'green' : 'blue'}>
+                  {detail.tenant.status}
+                </StatusPill>
+              </div>
 
-            <div className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 text-xs">
-              <p className="mb-2 uppercase text-[var(--cd-text-muted)]">Usage</p>
-              <div className="flex flex-col gap-2.5">
+              <div className="rounded-[18px] border border-white/10 bg-white/5 p-3.5 text-xs">
+                <p className="text-[11px] uppercase tracking-wider text-white/60">Owner</p>
+                <p className="mt-1 text-sm font-semibold text-white">{detail.tenant.owner_name}</p>
+                <p className="font-mono text-white/75">
+                  {detail.tenant.owner_phone ?? detail.tenant.owner_email}
+                </p>
+                <p className="mt-2 text-white/60">
+                  Period ends{' '}
+                  {detail.tenant.current_period_end
+                    ? String(detail.tenant.current_period_end).slice(0, 10)
+                    : '—'}
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-2.5 rounded-[18px] border border-white/10 bg-white/5 p-3.5 text-xs">
+                <p className="text-[11px] uppercase tracking-wider text-white/60">Usage</p>
                 <UsageBar
                   label="Users"
                   used={detail.usage.users}
@@ -198,110 +224,110 @@ export default function MasterTenantDetailPage() {
                   limit={detail.tenant.plan_limits?.max_open_cards ?? null}
                 />
               </div>
-            </div>
 
-            <div className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 text-xs">
-              <p className="mb-2 uppercase text-[var(--cd-text-muted)]">Owner</p>
-              <p className="text-sm font-medium">{detail.tenant.owner_name}</p>
-              <p className="font-mono text-[var(--cd-text-muted)]">
-                {detail.tenant.owner_phone ?? detail.tenant.owner_email}
-              </p>
-            </div>
-          </div>
-
-          {/* Actions */}
-          <div className="flex flex-wrap gap-2">
-            {canPlatform(role, 'tenants.extend_trial') ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setExtendDays('7');
-                  setExtendOpen(true);
-                }}
-                className="min-h-[40px] rounded-md bg-[var(--cd-accent)] px-4 text-sm font-medium text-white"
-              >
-                Extend trial
-              </button>
-            ) : null}
-            {canPlatform(role, 'tenants.suspend') && detail.tenant.status !== 'suspended' ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setSuspendReason('');
-                  setSuspendOpen(true);
-                }}
-                className="min-h-[40px] rounded-md border border-[var(--cd-status-red-fg)] px-4 text-sm font-medium text-[var(--cd-status-red-fg)]"
-              >
-                Suspend
-              </button>
-            ) : null}
-            {canPlatform(role, 'tenants.reactivate') && detail.tenant.status === 'suspended' ? (
-              <button
-                type="button"
-                onClick={() =>
-                  void handleAction(`/admin/v1/tenants/${detail.tenant.id}/reactivate`)
-                }
-                className="min-h-[40px] rounded-md border border-[var(--cd-accent)] px-4 text-sm font-medium text-[var(--cd-accent-text)]"
-              >
-                Reactivate
-              </button>
-            ) : null}
-          </div>
-
+              <div className="flex flex-col gap-2 border-t border-white/10 pt-4">
+                {canPlatform(role, 'tenants.extend_trial') ? (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    withArrow
+                    onClick={() => {
+                      setExtendDays('7');
+                      setExtendOpen(true);
+                    }}
+                    className="w-full justify-between"
+                  >
+                    Extend trial
+                  </Button>
+                ) : null}
+                {canPlatform(role, 'tenants.suspend') && detail.tenant.status !== 'suspended' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSuspendReason('');
+                      setSuspendOpen(true);
+                    }}
+                    className="min-h-[44px] w-full rounded-full border border-red-400/40 px-4 text-sm font-medium text-red-300 hover:bg-red-500/15"
+                  >
+                    Suspend
+                  </button>
+                ) : null}
+                {canPlatform(role, 'tenants.reactivate') && detail.tenant.status === 'suspended' ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleAction(`/admin/v1/tenants/${detail.tenant.id}/reactivate`)
+                    }
+                    className="min-h-[44px] w-full rounded-full border border-[#6ee7b7]/40 px-4 text-sm font-medium text-[#6ee7b7] hover:bg-white/10"
+                  >
+                    Reactivate
+                  </button>
+                ) : null}
+              </div>
+            </SurfaceCard>
+          }
+        >
           {canPlatform(role, 'tenants.impersonate_readonly') ? (
-            <form
-              onSubmit={handleImpersonate}
-              className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4"
-            >
-              <input
-                required
-                minLength={3}
-                value={impReason}
-                onChange={(e) => setImpReason(e.target.value)}
-                placeholder="Reason for read-only support impersonation (required)"
-                className="min-h-[40px] flex-1 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
-              />
-              <button
-                type="submit"
-                className="min-h-[40px] rounded-md border border-[var(--cd-border)] px-4 text-sm font-medium hover:bg-[var(--cd-surface-muted)]"
+            <SurfaceCard tone="warm">
+              <form
+                onSubmit={handleImpersonate}
+                className="flex flex-wrap items-center gap-2.5"
               >
-                Impersonate (read-only)
-              </button>
-            </form>
+                <Input
+                  required
+                  minLength={3}
+                  value={impReason}
+                  onChange={(e) => setImpReason(e.target.value)}
+                  placeholder="Reason for read-only support impersonation (required)"
+                  className="flex-1"
+                />
+                <Button type="submit" variant="secondary">
+                  Impersonate (read-only)
+                </Button>
+              </form>
+            </SurfaceCard>
           ) : null}
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <div className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4">
-              <h2 className="mb-3 text-sm font-semibold">Team members ({detail.users.length})</h2>
-              <ul className="divide-y divide-[var(--cd-border)]">
+            <SurfaceCard>
+              <h2 className="mb-3 font-[family-name:var(--cd-font-display)] text-base font-semibold">
+                Team members ({detail.users.length})
+              </h2>
+              <ul className="flex flex-col gap-2">
                 {detail.users.map((u) => (
-                  <li key={u.user_id} className="flex items-center justify-between py-2 text-xs">
+                  <li
+                    key={u.user_id}
+                    className="flex items-center justify-between rounded-[16px] bg-[var(--cd-surface-muted)] px-3.5 py-2.5 text-xs"
+                  >
                     <div>
-                      <p className="font-medium">{u.name}</p>
+                      <p className="font-semibold text-[var(--cd-text)]">{u.name}</p>
                       <p className="text-[var(--cd-text-muted)]">
                         {u.role} · {u.status} · {u.phone_e164 ?? u.email}
                       </p>
                     </div>
                     {canPlatform(role, 'tenants.reset_user_access') ? (
-                      <button
+                      <Button
                         type="button"
+                        variant="secondary"
                         onClick={() =>
                           void handleAction(
                             `/admin/v1/tenants/${detail.tenant.id}/users/${u.user_id}/reset-access`,
                           )
                         }
-                        className="rounded border border-[var(--cd-border)] px-2 py-1"
+                        className="min-h-[38px] px-3 text-xs"
                       >
                         Reset access
-                      </button>
+                      </Button>
                     ) : null}
                   </li>
                 ))}
               </ul>
-            </div>
+            </SurfaceCard>
 
-            <div className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4">
-              <h2 className="mb-3 text-sm font-semibold">Support notes</h2>
+            <SurfaceCard>
+              <h2 className="mb-3 font-[family-name:var(--cd-font-display)] text-base font-semibold">
+                Support notes
+              </h2>
               {canPlatform(role, 'tenants.notes.write') ? (
                 <form
                   onSubmit={(e) => {
@@ -312,51 +338,55 @@ export default function MasterTenantDetailPage() {
                   }}
                   className="mb-3 flex gap-2"
                 >
-                  <input
+                  <Input
                     required
                     value={noteBody}
                     onChange={(e) => setNoteBody(e.target.value)}
                     placeholder="Add internal support note..."
-                    className="min-h-[38px] flex-1 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-xs"
+                    className="flex-1"
                   />
-                  <button
-                    type="submit"
-                    className="min-h-[38px] rounded-md bg-[var(--cd-accent)] px-3 text-xs font-medium text-white"
-                  >
+                  <Button type="submit" variant="primary" className="shrink-0">
                     Save
-                  </button>
+                  </Button>
                 </form>
               ) : null}
-              <ul className="divide-y divide-[var(--cd-border)]">
+              <ul className="flex flex-col gap-2">
                 {detail.notes.map((n) => (
-                  <li key={n.id} className="py-2 text-xs">
-                    <p>{n.body}</p>
-                    <p className="text-[var(--cd-text-muted)]">
+                  <li key={n.id} className="rounded-[16px] bg-[var(--cd-surface-muted)] p-3 text-xs">
+                    <p className="text-sm text-[var(--cd-text)]">{n.body}</p>
+                    <p className="mt-1 text-[var(--cd-text-muted)]">
                       {n.author_name} · {String(n.created_at).slice(0, 10)}
                     </p>
                   </li>
                 ))}
               </ul>
-            </div>
+            </SurfaceCard>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <div className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4">
-              <h2 className="mb-3 text-sm font-semibold">Invoices ({detail.invoices.length})</h2>
-              <ul className="divide-y divide-[var(--cd-border)]">
+            <SurfaceCard>
+              <h2 className="mb-3 font-[family-name:var(--cd-font-display)] text-base font-semibold">
+                Invoices ({detail.invoices.length})
+              </h2>
+              <ul className="flex flex-col gap-2">
                 {detail.invoices.map((inv) => (
-                  <li key={inv.id} className="flex justify-between py-2 text-xs">
-                    <span className="font-mono">{inv.number}</span>
+                  <li
+                    key={inv.id}
+                    className="flex justify-between rounded-[16px] bg-[var(--cd-surface-muted)] px-3.5 py-2.5 text-xs"
+                  >
+                    <span className="font-mono font-semibold">{inv.number}</span>
                     <span>
                       {formatMasterMoney(inv.total_minor, inv.currency)} ({inv.status})
                     </span>
                   </li>
                 ))}
               </ul>
-            </div>
+            </SurfaceCard>
 
-            <div className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4">
-              <h2 className="mb-3 text-sm font-semibold">Audit trail</h2>
+            <SurfaceCard>
+              <h2 className="mb-3 font-[family-name:var(--cd-font-display)] text-base font-semibold">
+                Audit trail
+              </h2>
               <ul className="divide-y divide-[var(--cd-border)]">
                 {detail.audit_trail.map((ev) => (
                   <li key={ev.id} className="py-2 text-xs">
@@ -365,9 +395,9 @@ export default function MasterTenantDetailPage() {
                   </li>
                 ))}
               </ul>
-            </div>
+            </SurfaceCard>
           </div>
-        </div>
+        </SplitSpecPanel>
       )}
       {detail ? (
         <>

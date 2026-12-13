@@ -15,9 +15,11 @@ import { canTenant, type TenantRole } from '@counterdesk/contracts/permissions';
 import { UsageBar } from '@counterdesk/ui';
 import { AppShell } from '../../components/ui/app-shell';
 import {
+  Avatar,
   ErrorBanner,
   ForbiddenState,
   LoadingRows,
+  RadialSegmentedGauge,
   StatTile,
   StatusPill,
   SurfaceCard,
@@ -205,14 +207,14 @@ export default function BusinessOverviewPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/bookings?new=1"
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[var(--cd-accent)] px-4 text-sm font-medium text-[var(--cd-accent-fg)] hover:bg-[var(--cd-accent-hover)]"
+            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--cd-accent)] px-5 text-sm font-medium text-[var(--cd-accent-fg)] hover:bg-[var(--cd-accent-hover)]"
           >
             <Plus className="h-4 w-4" />
             Appointment
           </Link>
           <Link
             href="/cards?new=1"
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
+            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] px-4 text-sm font-medium text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] hover:bg-[var(--cd-surface-muted)]"
           >
             <Plus className="h-4 w-4" />
             {cardLabel}
@@ -220,7 +222,7 @@ export default function BusinessOverviewPage() {
           {canTenant(role, 'billing.view') ? (
             <Link
               href="/billing"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
+              className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] px-4 text-sm font-medium text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] hover:bg-[var(--cd-surface-muted)]"
             >
               <Receipt className="h-4 w-4" />
               Billing
@@ -239,11 +241,11 @@ export default function BusinessOverviewPage() {
         <LoadingRows count={4} />
       ) : (
         <div className="flex flex-col gap-6">
-          {/* Business Identity Bar */}
-          <SurfaceCard className="flex flex-wrap items-center justify-between gap-4 p-4">
+          {/* Business Identity Sage Banner */}
+          <SurfaceCard tone="sage" className="flex flex-wrap items-center justify-between gap-4 p-5">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
+                <h2 className="font-[family-name:var(--cd-font-display)] text-lg font-bold text-[#083825] dark:text-white">
                   {tenant?.name}
                 </h2>
                 <StatusPill tone="grey">{me.preset?.label ?? 'Service business'}</StatusPill>
@@ -253,14 +255,14 @@ export default function BusinessOverviewPage() {
                   </StatusPill>
                 ) : null}
               </div>
-              <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
+              <p className="mt-1 text-xs text-[#0b5c43] dark:text-[#a7f3d0]">
                 Signed in as {me.user.name} ({role}) · {tz} · {currency}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href="/today"
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--cd-border)] px-3.5 text-xs font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--cd-surface)] px-4 text-xs font-semibold text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-transform hover:-translate-y-0.5"
               >
                 Open Today desk
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -268,7 +270,7 @@ export default function BusinessOverviewPage() {
               {canTenant(role, 'reports.view') ? (
                 <Link
                   href="/reports"
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--cd-border)] px-3.5 text-xs font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--cd-surface)] px-4 text-xs font-semibold text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-transform hover:-translate-y-0.5"
                 >
                   <BarChart3 className="h-3.5 w-3.5" />
                   Reports
@@ -277,37 +279,51 @@ export default function BusinessOverviewPage() {
             </div>
           </SurfaceCard>
 
-          {/* Executive Business Counters */}
-          <section className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-            <StatTile
-              label="Appointments today"
-              value={today.counters.appointments_today}
-              sublabel={`${today.counters.appointments_done} completed`}
-            />
-            <StatTile
-              label="Upcoming (14d)"
-              value={upcoming.length}
-              sublabel={
-                upcoming[0]
-                  ? `Next ${formatTimeInZone(upcoming[0].starts_at, tz)}`
-                  : 'No upcoming bookings'
-              }
-            />
-            <StatTile
-              label={`Active ${cardLabel.toLowerCase()}s`}
-              value={today.counters.open_cards}
-              sublabel={`${today.counters.ready_cards} ready`}
-            />
-            <StatTile
-              label="Completed cards (30d)"
-              value={completedCards30d.closed_count}
-              sublabel={formatMoney(completedCards30d.closed_revenue_minor, currency)}
-            />
-            <StatTile
-              label="Total customers"
-              value={customerCountLabel}
-              sublabel={`${formatMoney(today.counters.balance_due_minor, currency)} due`}
-            />
+          {/* Hero Gauge + Executive Counters */}
+          <section className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_1fr]">
+            <SurfaceCard className="flex flex-col justify-center">
+              <RadialSegmentedGauge
+                value={today.counters.appointments_done}
+                max={Math.max(1, today.counters.appointments_today)}
+                displayValue={`${today.counters.appointments_done}/${today.counters.appointments_today}`}
+                eyebrow="Today"
+                label="Appointments done"
+                sublabel={`${today.counters.ready_cards} ready for pickup`}
+                tone="highlight"
+              />
+            </SurfaceCard>
+
+            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-3">
+              <StatTile
+                label="Appointments today"
+                value={today.counters.appointments_today}
+                sublabel={`${today.counters.appointments_done} completed`}
+              />
+              <StatTile
+                label="Upcoming (14d)"
+                value={upcoming.length}
+                sublabel={
+                  upcoming[0]
+                    ? `Next ${formatTimeInZone(upcoming[0].starts_at, tz)}`
+                    : 'No upcoming bookings'
+                }
+              />
+              <StatTile
+                label={`Active ${cardLabel.toLowerCase()}s`}
+                value={today.counters.open_cards}
+                sublabel={`${today.counters.ready_cards} ready`}
+              />
+              <StatTile
+                label="Completed cards (30d)"
+                value={completedCards30d.closed_count}
+                sublabel={formatMoney(completedCards30d.closed_revenue_minor, currency)}
+              />
+              <StatTile
+                label="Total customers"
+                value={customerCountLabel}
+                sublabel={`${formatMoney(today.counters.balance_due_minor, currency)} due`}
+              />
+            </div>
           </section>
 
           {/* Business Activity Summary & Team Snapshot */}
@@ -354,7 +370,7 @@ export default function BusinessOverviewPage() {
                 {canTenant(role, 'team.view') ? (
                   <Link
                     href="/team"
-                    className="flex min-h-[44px] items-center gap-2 rounded-md border border-[var(--cd-border)] px-3 text-xs font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
+                    className="flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--cd-surface-muted)] px-4 text-xs font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-tinted)]"
                   >
                     <UsersRound className="h-4 w-4 text-[var(--cd-accent-text)]" />
                     <span>Manage team ({teamMembers.length})</span>
@@ -363,7 +379,7 @@ export default function BusinessOverviewPage() {
                 {canTenant(role, 'settings.view') ? (
                   <Link
                     href="/shop"
-                    className="flex min-h-[44px] items-center gap-2 rounded-md border border-[var(--cd-border)] px-3 text-xs font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
+                    className="flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--cd-surface-muted)] px-4 text-xs font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-tinted)]"
                   >
                     <Settings className="h-4 w-4 text-[var(--cd-accent-text)]" />
                     <span>{role === 'owner' ? 'Business settings' : 'Workspace settings'}</span>
@@ -387,11 +403,17 @@ export default function BusinessOverviewPage() {
               {teamMembers.length === 0 ? (
                 <p className="text-sm text-[var(--cd-text-muted)]">No active team members.</p>
               ) : (
-                <ul className="divide-y divide-[var(--cd-border)]">
+                <ul className="flex flex-col gap-2">
                   {teamMembers.slice(0, 5).map((m) => (
-                    <li key={m.membership_id} className="flex items-center justify-between py-2.5">
-                      <span className="truncate text-sm font-medium text-[var(--cd-text)]">
-                        {m.name}
+                    <li
+                      key={m.membership_id}
+                      className="flex items-center justify-between rounded-[18px] bg-[var(--cd-surface-muted)] px-3.5 py-2.5"
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <Avatar name={m.name} />
+                        <span className="truncate text-sm font-medium text-[var(--cd-text)]">
+                          {m.name}
+                        </span>
                       </span>
                       <StatusPill
                         tone={

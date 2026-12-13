@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { StatusPill, SurfaceCard, type PillTone } from '@counterdesk/ui';
+import { Button, StatusPill, SurfaceCard, type PillTone } from '@counterdesk/ui';
 import { MasterShell } from '../../../components/master-shell';
 import { formatMasterMoney } from '../../../lib/admin-api';
 import { useMasterAuth } from '../../../lib/master-auth-context';
@@ -130,13 +130,14 @@ export default function FinancePaymentsPage() {
                   <div className="flex shrink-0 items-center gap-2">
                     <StatusPill tone={WH_TONE[w.status] ?? 'grey'}>{w.status}</StatusPill>
                     {w.status === 'failed' ? (
-                      <button
+                      <Button
                         type="button"
+                        variant="secondary"
                         onClick={() => void handleReplay(w.id)}
-                        className="min-h-[34px] rounded border border-[var(--cd-border)] px-2.5 text-xs font-medium hover:bg-[var(--cd-surface-muted)]"
+                        className="min-h-[38px] px-3 text-xs"
                       >
                         Replay
-                      </button>
+                      </Button>
                     ) : null}
                   </div>
                 </li>

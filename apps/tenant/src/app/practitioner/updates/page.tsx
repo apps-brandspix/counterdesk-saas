@@ -9,6 +9,8 @@ import {
   Button,
   EmptyState,
   ErrorBanner,
+  FilterChipRail,
+  Input,
   LoadingRows,
   StatusPill,
   SurfaceCard,
@@ -128,32 +130,29 @@ export default function PractitionerWorkUpdatesPage() {
     <AppShell
       title="Work updates"
       primaryAction={
-        <Link href={links.cards} className="text-sm font-medium text-[var(--cd-text-muted)]">
+        <Link
+          href={links.cards}
+          className="inline-flex min-h-[48px] items-center rounded-full border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] px-4 text-sm font-medium text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] hover:bg-[var(--cd-surface-muted)]"
+        >
           All my cards
         </Link>
       }
     >
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap gap-1.5">
-          {(['active', ...CARD_STATUS_KEYS, 'all'] as const).map((key) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setFilter(key)}
-              className={`min-h-[38px] rounded-full border px-3.5 text-xs font-medium ${
-                filter === key
-                  ? 'border-[var(--cd-accent)] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]'
-                  : 'border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text-muted)]'
-              }`}
-            >
-              {key === 'active'
+      <div className="flex flex-col gap-5">
+        <FilterChipRail
+          ariaLabel="Filter work updates"
+          value={filter}
+          onChange={setFilter}
+          options={(['active', ...CARD_STATUS_KEYS, 'all'] as const).map((key) => ({
+            key,
+            label:
+              key === 'active'
                 ? 'Active queue'
                 : key === 'all'
                   ? 'All'
-                  : statusLabels.get(key) ?? key}
-            </button>
-          ))}
-        </div>
+                  : statusLabels.get(key) ?? key,
+          }))}
+        />
 
         {error ? <ErrorBanner message={error} onRetry={() => void loadCards()} /> : null}
         {message ? (
@@ -173,19 +172,19 @@ export default function PractitionerWorkUpdatesPage() {
             description="Assigned service cards appear here so you can log work progress and status transitions."
           />
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {filteredCards.map((card) => {
               const stepIdx = CARD_STATUS_KEYS.indexOf(card.status);
               const isBusy = busyCardId === card.id;
               return (
-                <SurfaceCard key={card.id} className="flex flex-col gap-3">
+                <SurfaceCard key={card.id} className="flex flex-col gap-3.5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <Link
                         href={`${links.cards}/${card.id}`}
                         className="text-sm font-semibold text-[var(--cd-text)] hover:underline"
                       >
-                        <span className="font-mono text-xs text-[var(--cd-text-muted)]">
+                        <span className="font-mono text-xs text-[var(--cd-accent-text)]">
                           {card.number}
                         </span>{' '}
                         · {card.item}
@@ -215,7 +214,7 @@ export default function PractitionerWorkUpdatesPage() {
                           type="button"
                           disabled={isBusy || active}
                           onClick={() => void handleStatusUpdate(card.id, key)}
-                          className={`min-h-[38px] rounded-md border px-3 text-xs font-medium disabled:opacity-60 ${
+                          className={`min-h-[42px] rounded-full border px-3.5 text-xs font-medium transition-colors disabled:opacity-60 ${
                             active
                               ? 'border-[var(--cd-accent)] bg-[var(--cd-accent)] text-[var(--cd-accent-fg)]'
                               : 'border-[var(--cd-border)] bg-[var(--cd-surface-muted)] text-[var(--cd-text)] hover:border-[var(--cd-border-strong)]'
@@ -231,20 +230,20 @@ export default function PractitionerWorkUpdatesPage() {
                     onSubmit={(e) => void handleAddWorkNote(card.id, e)}
                     className="flex flex-wrap items-center gap-2"
                   >
-                    <input
+                    <Input
                       value={noteDrafts[card.id] ?? ''}
                       onChange={(e) =>
                         setNoteDrafts((prev) => ({ ...prev, [card.id]: e.target.value }))
                       }
                       aria-label={`Work note for ${card.number}`}
                       placeholder="Log diagnostic or repair progress note..."
-                      className="min-h-[40px] flex-1 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm text-[var(--cd-text)] focus:border-[var(--cd-accent)] focus:outline-none"
+                      className="flex-1"
                     />
                     <Button
                       type="submit"
                       variant="secondary"
                       disabled={isBusy || !(noteDrafts[card.id] ?? '').trim()}
-                      className="min-h-[40px] px-3 text-xs"
+                      className="shrink-0"
                     >
                       Save note
                     </Button>

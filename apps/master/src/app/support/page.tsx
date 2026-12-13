@@ -2,8 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Building2, MessageSquareText, Search, ShieldAlert } from 'lucide-react';
-import { StatusPill, SurfaceCard, type PillTone } from '@counterdesk/ui';
+import { Building2, MessageSquareText, ShieldAlert } from 'lucide-react';
+import { Avatar, PillSearchBar, StatusPill, SurfaceCard, type PillTone } from '@counterdesk/ui';
 import { MasterShell } from '../../components/master-shell';
 import { useMasterAuth } from '../../lib/master-auth-context';
 import { getMasterWorkspaceLinks } from '../../lib/master-routing';
@@ -116,9 +116,9 @@ export default function SupportOverviewPage() {
         <p className="text-sm text-[var(--cd-text-muted)]">Loading support desk...</p>
       ) : (
         <div className="flex flex-col gap-5">
-          {/* Helpdesk Triage Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[var(--cd-border)] bg-[var(--cd-surface)] px-4 py-3 text-xs">
-            <div className="flex flex-wrap items-center gap-4">
+          {/* Helpdesk Sage Triage Strip */}
+          <SurfaceCard tone="sage" className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
+            <div className="flex flex-wrap items-center gap-4 text-[#083825] dark:text-white">
               <span>
                 <strong>{tenants.length}</strong> registered businesses
               </span>
@@ -137,34 +137,29 @@ export default function SupportOverviewPage() {
               </span>
             </div>
             <StatusPill tone="blue">Read-only 30m impersonation enabled</StatusPill>
-          </div>
+          </SurfaceCard>
 
-          {/* Split Helpdesk Console: Left 7/12 Business Directory Lookup, Right 5/12 Escalations & Log */}
+          {/* Split Helpdesk Console */}
           <div className="grid gap-4 lg:grid-cols-12">
-            <SurfaceCard className="flex flex-col gap-3 lg:col-span-7">
+            <SurfaceCard className="flex flex-col gap-4 lg:col-span-7">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--cd-text)]">
-                  <Building2 className="h-4 w-4 text-[var(--cd-text-muted)]" />
+                <h2 className="flex items-center gap-2 font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
+                  <Building2 className="h-4 w-4 text-[var(--cd-accent-text)]" />
                   Business lookup &amp; impersonation
                 </h2>
                 <Link
                   href={links.tenants}
-                  className="text-xs font-medium text-[var(--cd-accent-text)] underline"
+                  className="rounded-full bg-[var(--cd-surface-tinted)] px-3 py-1 text-xs font-medium text-[var(--cd-accent-text)]"
                 >
                   Full directory
                 </Link>
               </div>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--cd-text-muted)]" />
-                <input
-                  type="search"
-                  aria-label="Filter businesses by name, email or phone"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search business name, owner email, or phone..."
-                  className="min-h-[40px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] pl-9 pr-3 text-xs"
-                />
-              </div>
+              <PillSearchBar
+                ariaLabel="Filter businesses by name, email or phone"
+                value={search}
+                onChange={setSearch}
+                placeholder="Search business name, owner email, or phone..."
+              />
               <div
                 tabIndex={0}
                 role="region"
@@ -174,20 +169,25 @@ export default function SupportOverviewPage() {
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-[var(--cd-border)] text-[var(--cd-text-muted)]">
-                      <th className="py-2 pr-3">Business</th>
-                      <th className="py-2 pr-3">Owner contact</th>
-                      <th className="py-2 pr-3">Status</th>
-                      <th className="py-2">Inspect</th>
+                      <th className="py-2.5 pr-3">Business</th>
+                      <th className="py-2.5 pr-3">Owner contact</th>
+                      <th className="py-2.5 pr-3">Status</th>
+                      <th className="py-2.5">Inspect</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredTenants.slice(0, 8).map((t) => (
                       <tr key={t.id} className="border-b border-[var(--cd-border)] last:border-b-0">
                         <td className="py-2.5 pr-3">
-                          <p className="font-medium text-[var(--cd-text)]">{t.name}</p>
-                          <p className="text-[var(--cd-text-muted)]">
-                            {t.business_type_label} · {t.plan_name ?? 'Trial'}
-                          </p>
+                          <div className="flex items-center gap-2.5">
+                            <Avatar name={t.name} />
+                            <div>
+                              <p className="font-semibold text-[var(--cd-text)]">{t.name}</p>
+                              <p className="text-[var(--cd-text-muted)]">
+                                {t.business_type_label} · {t.plan_name ?? 'Trial'}
+                              </p>
+                            </div>
+                          </div>
                         </td>
                         <td className="py-2.5 pr-3 font-mono text-[var(--cd-text-muted)]">
                           {t.owner_phone ?? t.owner_email ?? '—'}
@@ -198,7 +198,7 @@ export default function SupportOverviewPage() {
                         <td className="py-2.5">
                           <Link
                             href={`${links.tenants}/${t.id}`}
-                            className="inline-flex min-h-[32px] items-center rounded border border-[var(--cd-border)] px-2.5 font-medium text-[var(--cd-text)] hover:border-[var(--cd-accent)]"
+                            className="inline-flex min-h-[38px] items-center rounded-full bg-[var(--cd-surface-muted)] px-3.5 font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-tinted)]"
                           >
                             Open
                           </Link>

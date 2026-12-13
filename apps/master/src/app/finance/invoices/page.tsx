@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { toCsv } from '@counterdesk/contracts/domain';
-import { StatusPill, SurfaceCard, type PillTone } from '@counterdesk/ui';
+import { Button, Input, Select, StatusPill, SurfaceCard, type PillTone } from '@counterdesk/ui';
 import { MasterShell } from '../../../components/master-shell';
 import { formatMasterMoney, parseMoneyToMinor } from '../../../lib/admin-api';
 import { useMasterAuth } from '../../../lib/master-auth-context';
@@ -112,13 +112,9 @@ export default function FinanceInvoicesPage() {
     <MasterShell
       title="Invoices"
       primaryAction={
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          className="min-h-[40px] rounded-md bg-[var(--cd-accent)] px-4 text-sm font-medium text-white hover:bg-[var(--cd-accent-hover)]"
-        >
+        <Button type="button" variant="primary" withArrow onClick={handleExportCsv}>
           Export CSV
-        </button>
+        </Button>
       }
     >
       {error ? (
@@ -141,19 +137,18 @@ export default function FinanceInvoicesPage() {
             Record offline payment / GST invoice
           </h2>
           <form onSubmit={handleOfflineInvoice} className="grid gap-3 sm:grid-cols-4">
-            <select
+            <Select
               aria-label="Select business"
               value={tenantId}
               onChange={(e) => setTenantId(e.target.value)}
-              className="min-h-[40px] rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-xs"
             >
               {tenants.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
                 </option>
               ))}
-            </select>
-            <input
+            </Select>
+            <Input
               type="text"
               inputMode="decimal"
               required
@@ -161,31 +156,26 @@ export default function FinanceInvoicesPage() {
               value={amountInput}
               onChange={(e) => setAmountInput(e.target.value)}
               placeholder="Amount (e.g. 999.00)"
-              className="min-h-[40px] rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono text-xs"
+              className="font-mono"
             />
-            <input
+            <Input
               required
               aria-label="Bank or UPI reference"
               value={reference}
               onChange={(e) => setReference(e.target.value)}
               placeholder="Bank / UPI reference"
-              className="min-h-[40px] rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-xs"
             />
             <div className="flex gap-2">
-              <input
+              <Input
                 aria-label="Plan label"
                 value={planName}
                 onChange={(e) => setPlanName(e.target.value)}
                 placeholder="Plan"
-                className="min-h-[40px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-xs"
+                className="flex-1"
               />
-              <button
-                type="submit"
-                disabled={saving}
-                className="min-h-[40px] shrink-0 rounded-md bg-[var(--cd-accent)] px-4 text-xs font-medium text-white disabled:opacity-60"
-              >
+              <Button type="submit" variant="primary" disabled={saving} className="shrink-0">
                 {saving ? 'Saving...' : 'Issue'}
-              </button>
+              </Button>
             </div>
           </form>
         </SurfaceCard>

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { SurfaceCard } from '@counterdesk/ui';
+import { Button, Input, Select, StatusPill, SurfaceCard } from '@counterdesk/ui';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { MasterShell } from '../../../components/master-shell';
 import { formatMasterMoney, minorToInput, parseMoneyToMinor } from '../../../lib/admin-api';
@@ -125,17 +125,18 @@ export default function SuperAdminRefundsCouponsPage() {
                     <td className="py-2 pr-3 capitalize">{inv.status}</td>
                     <td className="py-2">
                       {inv.status === 'paid' ? (
-                        <button
+                        <Button
                           type="button"
+                          variant="secondary"
                           onClick={() => {
                             setRefundTarget(inv);
                             setRefundAmount(minorToInput(inv.total_minor, inv.currency));
                             setRefundReason('');
                           }}
-                          className="min-h-[34px] rounded border border-[var(--cd-border)] px-2.5 text-xs font-medium hover:bg-[var(--cd-surface-muted)]"
+                          className="min-h-[38px] px-3 text-xs"
                         >
                           Refund
-                        </button>
+                        </Button>
                       ) : null}
                     </td>
                   </tr>
@@ -148,48 +149,52 @@ export default function SuperAdminRefundsCouponsPage() {
         <SurfaceCard className="flex flex-col gap-3">
           <h2 className="text-sm font-semibold text-[var(--cd-text)]">Promotional coupons</h2>
           <form onSubmit={handleCreateCoupon} className="grid grid-cols-1 gap-2 sm:grid-cols-4">
-            <input
+            <Input
               required
               aria-label="Coupon code"
               value={couponCode}
               onChange={(e) => setCouponCode(e.target.value)}
               placeholder="LAUNCH25"
-              className="min-h-[40px] rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-xs uppercase sm:col-span-2"
+              className="uppercase sm:col-span-2"
             />
-            <select
+            <Select
               aria-label="Discount type"
               value={couponType}
               onChange={(e) => setCouponType(e.target.value as 'percent' | 'fixed_minor')}
-              className="min-h-[40px] rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-2 text-xs"
             >
               <option value="percent">% Off</option>
               <option value="fixed_minor">Minor units</option>
-            </select>
+            </Select>
             <div className="flex gap-2">
-              <input
+              <Input
                 type="number"
                 min={1}
                 aria-label="Discount value"
                 value={couponValue}
                 onChange={(e) => setCouponValue(e.target.value)}
-                className="min-h-[40px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-2 text-xs"
+                className="flex-1"
               />
-              <button
-                type="submit"
-                className="min-h-[40px] shrink-0 rounded-md bg-[var(--cd-accent)] px-3 text-xs font-medium text-white"
-              >
+              <Button type="submit" variant="primary" className="shrink-0">
                 Create
-              </button>
+              </Button>
             </div>
           </form>
-          <ul className="divide-y divide-[var(--cd-border)] text-xs">
+          <ul className="flex flex-col gap-2 text-xs">
             {coupons.map((c) => (
-              <li key={c.id} className="flex items-center justify-between py-2">
+              <li
+                key={c.id}
+                className="flex items-center justify-between rounded-[16px] bg-[var(--cd-surface-muted)] px-3.5 py-2.5"
+              >
                 <span className="font-mono font-semibold text-[var(--cd-text)]">{c.code}</span>
-                <span className="text-[var(--cd-text-muted)]">
-                  {c.discount_value}
-                  {c.discount_type === 'percent' ? '%' : ' minor'} · {c.redemptions_count} redeemed
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[var(--cd-text-muted)]">
+                    {c.discount_value}
+                    {c.discount_type === 'percent' ? '%' : ' minor'} · {c.redemptions_count} redeemed
+                  </span>
+                  <StatusPill tone={c.active ? 'green' : 'grey'}>
+                    {c.active ? 'Active' : 'Inactive'}
+                  </StatusPill>
+                </div>
               </li>
             ))}
           </ul>
@@ -243,13 +248,13 @@ export default function SuperAdminRefundsCouponsPage() {
               >
                 Amount ({refundTarget.currency})
               </label>
-              <input
+              <Input
                 id="sa-refund-amt"
                 type="text"
                 inputMode="decimal"
                 value={refundAmount}
                 onChange={(e) => setRefundAmount(e.target.value)}
-                className="min-h-[40px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono text-sm"
+                className="font-mono"
               />
             </div>
             <div>
@@ -259,14 +264,13 @@ export default function SuperAdminRefundsCouponsPage() {
               >
                 Reason (required)
               </label>
-              <input
+              <Input
                 id="sa-refund-reason"
                 type="text"
                 required
                 value={refundReason}
                 onChange={(e) => setRefundReason(e.target.value)}
                 placeholder="Reason for refund"
-                className="min-h-[40px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
               />
             </div>
           </div>

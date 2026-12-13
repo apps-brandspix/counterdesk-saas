@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { Button, Input, StatusPill, SurfaceCard } from '@counterdesk/ui';
 import { MasterShell } from '../../../components/master-shell';
 import { useMasterAuth } from '../../../lib/master-auth-context';
 
@@ -74,15 +75,14 @@ export default function SuperAdminPresetsPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-4">
+      <div className="grid gap-4 md:grid-cols-2">
         {presets.map((p) => (
-          <div
-            key={p.id}
-            className="flex flex-col gap-3 rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 text-xs"
-          >
+          <SurfaceCard key={p.id} className="flex flex-col gap-3.5 text-xs">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-[var(--cd-text)]">{p.label}</span>
-              <span className="font-mono text-[var(--cd-text-muted)]">{p.key}</span>
+              <span className="font-[family-name:var(--cd-font-display)] text-base font-bold text-[var(--cd-text)]">
+                {p.label}
+              </span>
+              <StatusPill tone="green">{p.key}</StatusPill>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
@@ -92,7 +92,7 @@ export default function SuperAdminPresetsPage() {
                 >
                   Staff label
                 </label>
-                <input
+                <Input
                   id={`preset-staff-${p.id}`}
                   value={p.practitioner_label}
                   onChange={(e) =>
@@ -102,7 +102,6 @@ export default function SuperAdminPresetsPage() {
                       ),
                     )
                   }
-                  className="min-h-[38px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-2.5"
                 />
               </div>
               <div>
@@ -112,7 +111,7 @@ export default function SuperAdminPresetsPage() {
                 >
                   Card label
                 </label>
-                <input
+                <Input
                   id={`preset-card-${p.id}`}
                   value={p.card_label}
                   onChange={(e) =>
@@ -120,7 +119,6 @@ export default function SuperAdminPresetsPage() {
                       prev.map((x) => (x.id === p.id ? { ...x, card_label: e.target.value } : x)),
                     )
                   }
-                  className="min-h-[38px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-2.5"
                 />
               </div>
               <div>
@@ -130,7 +128,7 @@ export default function SuperAdminPresetsPage() {
                 >
                   Card prefix
                 </label>
-                <input
+                <Input
                   id={`preset-prefix-${p.id}`}
                   value={p.card_prefix}
                   onChange={(e) =>
@@ -138,18 +136,20 @@ export default function SuperAdminPresetsPage() {
                       prev.map((x) => (x.id === p.id ? { ...x, card_prefix: e.target.value } : x)),
                     )
                   }
-                  className="min-h-[38px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-2.5 font-mono"
+                  className="font-mono"
                 />
               </div>
             </div>
-            <button
+            <Button
               type="button"
+              variant="primary"
+              withArrow
               onClick={() => void handleSave(p)}
-              className="min-h-[38px] self-start rounded-md bg-[var(--cd-accent)] px-4 font-medium text-white hover:bg-[var(--cd-accent-hover)]"
+              className="self-start"
             >
               Save preset
-            </button>
-          </div>
+            </Button>
+          </SurfaceCard>
         ))}
       </div>
     </MasterShell>

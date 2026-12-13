@@ -12,7 +12,9 @@ import {
   ConfirmDialog,
   ErrorBanner,
   ForbiddenState,
+  Input,
   LoadingRows,
+  Select,
   SurfaceCard,
 } from '../../components/ui/primitives';
 import { useAuth } from '../../lib/auth-context';
@@ -204,33 +206,39 @@ export default function ShopPage() {
         </div>
       ) : null}
 
-      {/* Management navigation cards gated by RBAC */}
+      {/* Management navigation Bento cards gated by RBAC */}
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         {canTenant(role, 'team.view') ? (
-          <Link href={links.team}>
-            <SurfaceCard className="hover:border-[var(--cd-accent)]">
-              <p className="text-sm font-semibold text-[var(--cd-text)]">Team &amp; alerts</p>
-              <p className="mt-0.5 text-xs text-[var(--cd-text-muted)]">
+          <Link href={links.team} className="block">
+            <SurfaceCard tone="tinted" className="h-full transition-transform hover:-translate-y-0.5">
+              <p className="font-[family-name:var(--cd-font-display)] text-base font-bold text-[var(--cd-text)]">
+                Team &amp; alerts
+              </p>
+              <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
                 Invite staff, roles, reminder digest
               </p>
             </SurfaceCard>
           </Link>
         ) : null}
         {canTenant(role, 'reports.view') ? (
-          <Link href={links.reports}>
-            <SurfaceCard className="hover:border-[var(--cd-accent)]">
-              <p className="text-sm font-semibold text-[var(--cd-text)]">Reports &amp; CSV</p>
-              <p className="mt-0.5 text-xs text-[var(--cd-text-muted)]">
+          <Link href={links.reports} className="block">
+            <SurfaceCard tone="warm" className="h-full transition-transform hover:-translate-y-0.5">
+              <p className="font-[family-name:var(--cd-font-display)] text-base font-bold text-[var(--cd-text)]">
+                Reports &amp; CSV
+              </p>
+              <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
                 Revenue, dues, no-show rates
               </p>
             </SurfaceCard>
           </Link>
         ) : null}
         {canTenant(role, 'billing.view') ? (
-          <Link href={links.billing}>
-            <SurfaceCard className="hover:border-[var(--cd-accent)]">
-              <p className="text-sm font-semibold text-[var(--cd-text)]">Plan &amp; billing</p>
-              <p className="mt-0.5 text-xs text-[var(--cd-text-muted)]">
+          <Link href={links.billing} className="block">
+            <SurfaceCard tone="sage" className="h-full transition-transform hover:-translate-y-0.5">
+              <p className="font-[family-name:var(--cd-font-display)] text-base font-bold text-[#083825] dark:text-white">
+                Plan &amp; billing
+              </p>
+              <p className="mt-1 text-xs text-[#0b5c43] dark:text-[#a7f3d0]">
                 Subscription, usage limits, invoices
               </p>
             </SurfaceCard>
@@ -244,98 +252,97 @@ export default function ShopPage() {
         <div className="flex flex-col gap-5">
           {canTenant(role, 'settings.view') ? (
             <SurfaceCard>
-              <h2 className="mb-4 text-sm font-semibold text-[var(--cd-text)]">Shop settings</h2>
+              <h2 className="mb-4 font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
+                Shop settings
+              </h2>
               <form onSubmit={handleSaveShop} className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label
                     htmlFor="shop-name"
-                    className="mb-1 block text-xs text-[var(--cd-text-muted)]"
+                    className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
                   >
                     Shop name
                   </label>
-                  <input
+                  <Input
                     id="shop-name"
                     required
                     disabled={!canTenant(role, 'settings.edit')}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="shop-business-type"
-                    className="mb-1 block text-xs text-[var(--cd-text-muted)]"
+                    className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
                   >
                     Business type
                   </label>
-                  <select
+                  <Select
                     id="shop-business-type"
                     disabled={!canTenant(role, 'settings.edit')}
                     value={presetKey}
                     onChange={(e) => setPresetKey(e.target.value)}
-                    className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
                   >
                     {presets.map((p) => (
                       <option key={p.key} value={p.key}>
                         {p.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <label
                     htmlFor="shop-card-prefix"
-                    className="mb-1 block text-xs text-[var(--cd-text-muted)]"
+                    className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
                   >
                     Card prefix
                   </label>
-                  <input
+                  <Input
                     id="shop-card-prefix"
                     disabled={!canTenant(role, 'settings.edit')}
                     value={cardPrefix}
                     onChange={(e) => setCardPrefix(e.target.value)}
-                    className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono text-sm"
+                    className="font-mono"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="shop-phone"
-                    className="mb-1 block text-xs text-[var(--cd-text-muted)]"
+                    className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
                   >
                     Country code &amp; Shop phone
                   </label>
                   <div className="flex gap-2">
-                    <input
+                    <Input
                       aria-label="Country code"
                       disabled={!canTenant(role, 'settings.edit')}
                       value={countryCode}
                       onChange={(e) => setCountryCode(e.target.value)}
-                      className="min-h-[44px] w-20 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono text-sm"
+                      className="w-20 font-mono"
                     />
-                    <input
+                    <Input
                       id="shop-phone"
                       aria-label="Shop phone"
                       disabled={!canTenant(role, 'settings.edit')}
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      className="min-h-[44px] flex-1 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono text-sm"
+                      className="flex-1 font-mono"
                     />
                   </div>
                 </div>
                 <div className="sm:col-span-2">
                   <label
                     htmlFor="shop-address"
-                    className="mb-1 block text-xs text-[var(--cd-text-muted)]"
+                    className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
                   >
                     Address
                   </label>
-                  <input
+                  <Input
                     id="shop-address"
                     disabled={!canTenant(role, 'settings.edit')}
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
                   />
                 </div>
                 {/* TODO(open-decision): F-01 WhatsApp app preference hidden on web until Joshua confirms Android intent vs hide */}
@@ -346,14 +353,14 @@ export default function ShopPage() {
                       disabled={!canTenant(role, 'settings.edit')}
                       checked={hideClinicNotes}
                       onChange={(e) => setHideClinicNotes(e.target.checked)}
-                      className="h-4 w-4"
+                      className="h-4 w-4 accent-[var(--cd-accent)]"
                     />
                     Hide issue/notes fields on clinic cards
                   </label>
                 ) : null}
                 {canTenant(role, 'settings.edit') ? (
                   <div className="sm:col-span-2">
-                    <Button type="submit" variant="primary" disabled={saving}>
+                    <Button type="submit" variant="primary" withArrow disabled={saving}>
                       {saving ? 'Saving...' : 'Save settings'}
                     </Button>
                   </div>
@@ -422,7 +429,7 @@ export default function ShopPage() {
                           prev.map((p) => (p.key === tpl.key ? { ...p, body: e.target.value } : p)),
                         )
                       }
-                      className="w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-2.5 text-sm"
+                      className="w-full rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3 text-sm focus:border-[var(--cd-accent)] focus:outline-none"
                     />
                     {canTenant(role, 'templates.edit') ? (
                       <div className="mt-2">

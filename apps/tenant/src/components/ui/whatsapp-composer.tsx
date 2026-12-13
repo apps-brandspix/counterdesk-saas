@@ -129,7 +129,7 @@ export function WhatsAppComposerModal({
             value={loading ? 'Loading template...' : text}
             disabled={loading}
             onChange={(e) => setText(e.target.value)}
-            className="w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3 text-sm text-[var(--cd-text)] focus:border-[var(--cd-accent)] focus:outline-none"
+            className="w-full rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3.5 text-sm text-[var(--cd-text)] focus:border-[var(--cd-accent)] focus:outline-none"
           />
         </div>
         <p className="text-xs text-[var(--cd-text-muted)]">
@@ -139,6 +139,7 @@ export function WhatsAppComposerModal({
           <Button
             type="button"
             variant="primary"
+            withArrow
             disabled={loading || submitting || !text.trim()}
             onClick={handleOpenWhatsApp}
             className="flex-1"

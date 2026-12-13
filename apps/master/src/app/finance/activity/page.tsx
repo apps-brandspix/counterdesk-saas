@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { StatusPill } from '@counterdesk/ui';
+import { StatusPill, SurfaceCard } from '@counterdesk/ui';
 import { MasterShell } from '../../../components/master-shell';
 import { useMasterAuth } from '../../../lib/master-auth-context';
 
@@ -73,12 +73,13 @@ export default function FinanceActivityPage() {
         </div>
       ) : null}
 
-      <div
-        tabIndex={0}
-        role="region"
-        aria-label="Finance activity log"
-        className="overflow-x-auto rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
-      >
+      <SurfaceCard className="overflow-hidden p-0">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Finance activity log"
+          className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+        >
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-[var(--cd-border)] bg-[var(--cd-bg)] text-[var(--cd-text-muted)]">
@@ -113,7 +114,8 @@ export default function FinanceActivityPage() {
             )}
           </tbody>
         </table>
-      </div>
+        </div>
+      </SurfaceCard>
     </MasterShell>
   );
 }

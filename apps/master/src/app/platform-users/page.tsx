@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { canPlatform, type PlatformRole } from '@counterdesk/contracts/permissions';
+import { Avatar, Button, Input, Select, StatusPill, SurfaceCard } from '@counterdesk/ui';
 import { MasterShell } from '../../components/master-shell';
 import { useMasterAuth } from '../../lib/master-auth-context';
 
@@ -78,81 +79,90 @@ export default function MasterPlatformUsersPage() {
       ) : null}
 
       {canManage ? (
-        <form
-          onSubmit={handleInvite}
-          className="mb-5 grid gap-2 rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 sm:grid-cols-5"
-        >
-          <input
-            required
-            placeholder="Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="min-h-[38px] rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-xs"
-          />
-          <input
-            type="email"
-            required
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="min-h-[38px] rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-xs"
-          />
-          <select
-            value={role}
-            onChange={(e) => setRole(e.target.value as PlatformRole)}
-            className="min-h-[38px] rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-xs"
-          >
-            <option value="support">Support</option>
-            <option value="finance">Finance</option>
-            <option value="super_admin">Super admin</option>
-          </select>
-          <input
-            type="password"
-            required
-            minLength={8}
-            placeholder="Temp password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="min-h-[38px] rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-xs"
-          />
-          <button
-            type="submit"
-            className="min-h-[38px] rounded-md bg-[var(--cd-accent)] px-3 text-xs font-medium text-white"
-          >
-            Add staff
-          </button>
-        </form>
+        <SurfaceCard className="mb-5">
+          <form onSubmit={handleInvite} className="grid gap-3 sm:grid-cols-5">
+            <Input
+              required
+              placeholder="Name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <Input
+              type="email"
+              required
+              placeholder="Email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <Select
+              value={role}
+              onChange={(e) => setRole(e.target.value as PlatformRole)}
+            >
+              <option value="support">Support</option>
+              <option value="finance">Finance</option>
+              <option value="super_admin">Super admin</option>
+            </Select>
+            <Input
+              type="password"
+              required
+              minLength={8}
+              placeholder="Temp password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <Button type="submit" variant="primary" withArrow>
+              Add staff
+            </Button>
+          </form>
+        </SurfaceCard>
       ) : null}
 
-      <div
-        tabIndex={0}
-        role="region"
-        aria-label="Platform users table"
-        className="overflow-x-auto rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
-      >
-        <table className="w-full text-left text-xs">
-          <thead>
-            <tr className="border-b border-[var(--cd-border)] text-[var(--cd-text-muted)]">
-              <th className="px-4 py-3">Name</th>
-              <th className="px-4 py-3">Email</th>
-              <th className="px-4 py-3">Role</th>
-              <th className="px-4 py-3">MFA</th>
-              <th className="px-4 py-3">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id} className="border-b border-[var(--cd-border)] last:border-b-0">
-                <td className="px-4 py-3 font-medium">{u.name}</td>
-                <td className="px-4 py-3 font-mono">{u.email}</td>
-                <td className="px-4 py-3">{u.role}</td>
-                <td className="px-4 py-3">{u.mfa_enabled ? 'Enabled' : 'Pending'}</td>
-                <td className="px-4 py-3 capitalize">{u.status}</td>
+      <SurfaceCard className="overflow-hidden p-0">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Platform users table"
+          className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+        >
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b border-[var(--cd-border)] bg-[var(--cd-surface-muted)] text-[var(--cd-text-muted)]">
+                <th className="px-4 py-3.5">Name</th>
+                <th className="px-4 py-3.5">Email</th>
+                <th className="px-4 py-3.5">Role</th>
+                <th className="px-4 py-3.5">MFA</th>
+                <th className="px-4 py-3.5">Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr key={u.id} className="border-b border-[var(--cd-border)] last:border-b-0 hover:bg-[var(--cd-surface-muted)]">
+                  <td className="px-4 py-3 font-medium">
+                    <span className="inline-flex items-center gap-2.5">
+                      <Avatar name={u.name} />
+                      <span>{u.name}</span>
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 font-mono">{u.email}</td>
+                  <td className="px-4 py-3">
+                    <StatusPill tone="blue">{u.role}</StatusPill>
+                  </td>
+                  <td className="px-4 py-3">
+                    <StatusPill tone={u.mfa_enabled ? 'green' : 'amber'}>
+                      {u.mfa_enabled ? 'Enabled' : 'Pending'}
+                    </StatusPill>
+                  </td>
+                  <td className="px-4 py-3 capitalize">
+                    <StatusPill tone={u.status === 'active' ? 'green' : 'grey'}>
+                      {u.status}
+                    </StatusPill>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </SurfaceCard>
     </MasterShell>
   );
 }
