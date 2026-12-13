@@ -6,6 +6,7 @@ import { Download, RotateCcw, Smartphone } from 'lucide-react';
 import { TEMPLATE_PLACEHOLDERS } from '@counterdesk/contracts/domain';
 import { canTenant } from '@counterdesk/contracts/permissions';
 import { AppShell } from '../../components/ui/app-shell';
+import { useInstall } from '../../components/install-provider';
 import {
   Button,
   ConfirmDialog,
@@ -54,27 +55,7 @@ export default function ShopPage() {
   const [clearSampleOpen, setClearSampleOpen] = useState(false);
   const [clearingSample, setClearingSample] = useState(false);
 
-  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isIosSafari, setIsIosSafari] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-    const handler = (e: Event) => {
-      e.preventDefault();
-      setInstallPrompt(e as BeforeInstallPromptEvent);
-    };
-    window.addEventListener('beforeinstallprompt', handler);
-
-    const ua = navigator.userAgent;
-    const standalone = window.matchMedia('(display-mode: standalone)').matches;
-    if (/iPhone|iPad|iPod/i.test(ua) && !standalone) {
-      setIsIosSafari(true);
-    }
-
-    return () => window.removeEventListener('beforeinstallprompt', handler);
-  }, []);
+  const { canInstall, isIosSafari, promptInstall } = useInstall();
 
   const loadShop = useCallback(async () => {
     if (!me) {
@@ -467,10 +448,10 @@ export default function ShopPage() {
               ) : null}
             </div>
             <div className="flex flex-wrap gap-2">
-              {installPrompt ? (
+              {canInstall ? (
                 <Button
                   variant="secondary"
-                  onClick={() => void installPrompt.prompt()}
+                  onClick={() => void promptInstall()}
                 >
                   <Smartphone className="h-4 w-4" />
                   Install app

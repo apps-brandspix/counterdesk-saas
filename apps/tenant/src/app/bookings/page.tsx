@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Check, ChevronLeft, ChevronRight, MessageSquare, Plus } from 'lucide-react';
 import { canTenant } from '@counterdesk/contracts/permissions';
 import { AppShell } from '../../components/ui/app-shell';
+import { useInstall } from '../../components/install-provider';
 import { CustomerCombobox } from '../../components/ui/customer-combobox';
 import {
   Button,
@@ -89,6 +90,7 @@ function BookingsPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { me, authedFetch } = useAuth();
+  const { markBookingSaved } = useInstall();
   const tz = me?.active_tenant?.timezone ?? 'UTC';
   const [selectedDay, setSelectedDay] = useState<string>(() => todayInZone(tz));
   const [statusFilter, setStatusFilter] = useState<ApptStatus | 'all'>('all');
@@ -362,6 +364,9 @@ function BookingsPageContent() {
       apptKeyRef.current = crypto.randomUUID();
       inlineCustKeyRef.current = crypto.randomUUID();
       createdInlineCustIdRef.current = null;
+      if (!editing) {
+        markBookingSaved();
+      }
       setModalOpen(false);
       await loadBookings({ force: true });
     } catch (err: unknown) {

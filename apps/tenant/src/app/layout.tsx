@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Bricolage_Grotesque, Inter, JetBrains_Mono } from 'next/font/google';
 import { headers } from 'next/headers';
 import './globals.css';
+import { InstallProvider } from '../components/install-provider';
 import { PwaRegister } from '../components/pwa-register';
 import { TenantShellProvider } from '../components/ui/app-shell';
 import { AuthProvider } from '../lib/auth-context';
@@ -51,11 +52,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body>
         <PwaRegister />
-        <QueryProvider>
-          <AuthProvider>
-            <TenantShellProvider>{children}</TenantShellProvider>
-          </AuthProvider>
-        </QueryProvider>
+        <InstallProvider>
+          <QueryProvider>
+            <AuthProvider>
+              <TenantShellProvider>{children}</TenantShellProvider>
+            </AuthProvider>
+          </QueryProvider>
+        </InstallProvider>
       </body>
     </html>
   );
