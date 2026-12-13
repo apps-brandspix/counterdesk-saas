@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, ArrowRight, ShieldCheck, Store, Wrench } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
+import { getHomeRouteForRole } from '../../lib/role-routing';
 import { Button, ErrorBanner, Input, SurfaceCard } from '../../components/ui/primitives';
 
 const OTP_LENGTH = 6;
@@ -228,11 +229,11 @@ function TenantSignInForm({ accountType }: { accountType: LoginAccountType }) {
         router.push('/setup');
         return;
       }
-      await setSessionTokens({
+      const profile = await setSessionTokens({
         accessToken: res.access_token,
         refreshToken: res.refresh_token,
       });
-      router.replace('/today');
+      router.replace(profile ? getHomeRouteForRole(profile.role) : '/overview');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Invalid OTP');
     } finally {
@@ -254,11 +255,15 @@ function TenantSignInForm({ accountType }: { accountType: LoginAccountType }) {
         body: { identifier, password },
       });
 
-      await setSessionTokens({
+      const profile = await setSessionTokens({
         accessToken: res.access_token,
         refreshToken: res.refresh_token,
       });
-      router.replace(res.memberships.length > 1 ? '/tenants' : '/today');
+      if (res.memberships.length > 1) {
+        router.replace('/tenants');
+      } else {
+        router.replace(profile ? getHomeRouteForRole(profile.role) : '/overview');
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Sign in failed');
     } finally {
@@ -560,7 +565,7 @@ function TenantLoginRouter() {
 
   useEffect(() => {
     if (me) {
-      router.replace('/today');
+      router.replace(getHomeRouteForRole(me.role));
     }
   }, [me, router]);
 

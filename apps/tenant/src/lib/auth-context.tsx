@@ -15,7 +15,7 @@ interface AuthContextValue {
   me: TenantMeResponse | null;
   theme: ThemeMode;
   setTheme: (mode: ThemeMode) => void;
-  setSessionTokens: (tokens: StoredTokens) => Promise<void>;
+  setSessionTokens: (tokens: StoredTokens) => Promise<TenantMeResponse | void>;
   startImpersonation: (token: string, expires?: string | null) => Promise<void>;
   exitImpersonation: () => void;
   refreshMe: () => Promise<void>;
@@ -105,12 +105,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [persistTokens]);
 
   const fetchMe = useCallback(
-    async (access: string) => {
+    async (access: string): Promise<TenantMeResponse> => {
       const profile = await apiRequest<TenantMeResponse>('/api/v1/me', {
         token: access,
         onUnauthorized: refreshAccessToken,
       });
       setMe(profile);
+      return profile;
     },
     [refreshAccessToken],
   );
@@ -183,9 +184,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setSessionTokens = useCallback(
-    async (next: StoredTokens) => {
+    async (next: StoredTokens): Promise<TenantMeResponse> => {
       persistTokens(next);
-      await fetchMe(next.accessToken);
+      return fetchMe(next.accessToken);
     },
     [fetchMe, persistTokens],
   );

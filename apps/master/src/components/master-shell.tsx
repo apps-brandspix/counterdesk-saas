@@ -4,21 +4,14 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  Activity,
-  Building2,
-  CreditCard,
-  Layers,
   LogOut,
   Menu,
   Moon,
-  ScrollText,
-  Settings,
-  ShieldCheck,
   Sun,
   X,
 } from 'lucide-react';
-import { canPlatform } from '@counterdesk/contracts/permissions';
 import { useMasterAuth } from '../lib/master-auth-context';
+import { getMasterWorkspaceConfig } from './workspaces/master-nav';
 
 interface MasterShellMeta {
   active: boolean;
@@ -115,61 +108,27 @@ function MasterShellFrame({
   }
 
   const role = me.platform_user.role;
-  const navItems = [
-    { href: '/', label: 'Overview', icon: Activity, visible: canPlatform(role, 'overview.view') },
-    {
-      href: '/tenants',
-      label: 'Tenants',
-      icon: Building2,
-      visible: canPlatform(role, 'tenants.view'),
-    },
-    {
-      href: '/plans',
-      label: 'Plans & pricing',
-      icon: Layers,
-      visible: canPlatform(role, 'plans.view'),
-    },
-    {
-      href: '/billing',
-      label: 'Billing',
-      icon: CreditCard,
-      visible: canPlatform(role, 'billing.view'),
-    },
-    {
-      href: '/audit-log',
-      label: 'Audit log',
-      icon: ScrollText,
-      visible: canPlatform(role, 'audit_log.view'),
-    },
-    {
-      href: '/platform-users',
-      label: 'Platform users',
-      icon: ShieldCheck,
-      visible: canPlatform(role, 'platform_users.view'),
-    },
-    {
-      href: '/settings',
-      label: 'Settings',
-      icon: Settings,
-      visible: canPlatform(role, 'presets.view'),
-    },
-  ].filter((item) => item.visible);
+  const config = getMasterWorkspaceConfig(role);
+  const roleLabel = config.roleLabel;
+  const navItems = config.nav;
 
   const sidebarBody = (
     <div className="flex h-full flex-col justify-between bg-[var(--cd-sidebar-bg)] p-4 text-[var(--cd-sidebar-fg)]">
       <div>
         <div className="mb-6 border-b border-white/10 pb-3">
-          <p className="text-sm font-semibold">Counter Desk</p>
-          <p className="text-xs text-[var(--cd-sidebar-muted)]">Master dashboard</p>
+          <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--cd-sidebar-muted)]">
+            {config.realmLabel}
+          </p>
+          <p className="mt-0.5 text-sm font-semibold">Counter Desk</p>
+          <p className="mt-0.5 text-xs text-[var(--cd-sidebar-muted)]">{roleLabel}</p>
         </div>
 
         <nav aria-label="Master navigation" className="flex flex-col gap-1">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const active =
-              item.href === '/'
-                ? pathname === '/'
-                : pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const active = item.exact
+              ? pathname === item.href
+              : pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link
                 key={item.href}
@@ -192,7 +151,7 @@ function MasterShellFrame({
       <div className="flex flex-col gap-2 border-t border-white/10 pt-3">
         <div className="px-2 text-xs">
           <p className="truncate font-medium">{me.platform_user.name}</p>
-          <p className="truncate text-[var(--cd-sidebar-muted)]">{role}</p>
+          <p className="truncate text-[var(--cd-sidebar-muted)]">{roleLabel}</p>
         </div>
         <button
           type="button"

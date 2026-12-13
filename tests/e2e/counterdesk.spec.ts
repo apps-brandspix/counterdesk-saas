@@ -84,7 +84,7 @@ async function loginTenantUi(
   await page.locator('#login-identifier').fill(identifier);
   await page.locator('#login-password').fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page).toHaveURL(/\/app\/(today|cards|bookings)/);
+  await expect(page).toHaveURL(/\/app\/(owner|manager|staff|practitioner|today|cards|bookings)/);
 }
 
 async function loginTenantApi(identifier: string, password = DEV_PASSWORD): Promise<string> {
@@ -222,9 +222,13 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
     const ownerCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const ownerPage = await ownerCtx.newPage();
 
-    // Scenario A: Owner logs in and invites a new Practitioner (Technician)
+    // Scenario A: Owner logs in -> lands on Owner Workspace (/app/owner) and invites a new Practitioner (Technician)
     await loginTenantUi(ownerPage, 'owner@srimobile.local');
-    await ownerPage.goto(`${TENANT_URL}/team`);
+    await expect(ownerPage).toHaveURL(/\/app\/owner$/);
+    await expect(ownerPage.getByRole('heading', { name: 'Owner overview' })).toBeVisible();
+    await expect(ownerPage.locator('aside').getByRole('link', { name: 'Billing & Subscription' })).toBeVisible();
+    await expect(ownerPage.locator('aside').getByRole('link', { name: 'Reports' })).toBeVisible();
+    await ownerPage.goto(`${TENANT_URL}/owner/team`);
     await ownerPage.getByRole('button', { name: 'Invite member' }).click();
 
     const modal = ownerPage.locator('form').filter({ hasText: 'Send invite' });
@@ -238,17 +242,33 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
     await expect(ownerPage.getByText('Kiran Tech E2E')).toBeVisible();
     await ownerCtx.close();
 
-    // Invited practitioner logs in -> only permitted nav/routes appear (no Customers tab, no Team/Billing on /shop)
+    // Invited practitioner logs in -> lands on /app/practitioner with dedicated nav and cannot bypass restricted workspaces
     const empCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const empPage = await empCtx.newPage();
     await loginTenantUi(empPage, invitedEmpEmail, invitedEmpPass, 'employee');
+    await expect(empPage).toHaveURL(/\/app\/practitioner$/);
+    await expect(empPage.getByRole('heading', { name: 'My dashboard' })).toBeVisible();
 
-    await expect(empPage.locator('aside').getByRole('link', { name: 'Today' })).toBeVisible();
-    await expect(empPage.locator('aside').getByRole('link', { name: 'Bookings' })).toBeVisible();
-    await expect(empPage.locator('aside').getByRole('link', { name: 'Cards' })).toBeVisible();
+    await expect(empPage.locator('aside').getByRole('link', { name: 'My Dashboard' })).toBeVisible();
+    await expect(empPage.locator('aside').getByRole('link', { name: 'My Appointments' })).toBeVisible();
+    await expect(empPage.locator('aside').getByRole('link', { name: 'My Service Cards' })).toBeVisible();
+    await expect(empPage.locator('aside').getByRole('link', { name: 'Work Updates' })).toBeVisible();
+    await expect(empPage.locator('aside').getByRole('link', { name: 'My Activity' })).toBeVisible();
+    await expect(empPage.locator('aside').getByRole('link', { name: 'Profile' })).toBeVisible();
     await expect(empPage.locator('aside').getByRole('link', { name: 'Customers' })).toHaveCount(0);
+    await expect(empPage.locator('aside').getByRole('link', { name: 'Billing & Subscription' })).toHaveCount(0);
+    await expect(empPage.locator('aside').getByRole('link', { name: 'Team Management' })).toHaveCount(0);
 
+    await empPage.goto(`${TENANT_URL}/owner`);
+    await expect(empPage.getByRole('heading', { name: 'Access restricted' })).toBeVisible();
+    await empPage.goto(`${TENANT_URL}/manager`);
+    await expect(empPage.getByRole('heading', { name: 'Access restricted' })).toBeVisible();
+    await empPage.goto(`${TENANT_URL}/staff`);
+    await expect(empPage.getByRole('heading', { name: 'Access restricted' })).toBeVisible();
+    await empPage.goto(`${TENANT_URL}/billing`);
+    await expect(empPage.getByRole('heading', { name: 'Access restricted' })).toBeVisible();
     await empPage.goto(`${TENANT_URL}/shop`);
+    await expect(empPage.getByRole('heading', { name: 'Access restricted' })).toBeVisible();
     await expect(empPage.getByText('Team & alerts')).toHaveCount(0);
     await expect(empPage.getByText('Plan & billing')).toHaveCount(0);
     await expect(empPage.getByText('Reports & CSV')).toHaveCount(0);
@@ -387,11 +407,12 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
     await expect(masterPage.getByText(supportEmail)).toBeVisible();
     await masterCtx.close();
 
-    // Scenario H: Support logs in with TOTP MFA, impersonates tenant -> banner + audit log
+    // Scenario H: Support logs in with TOTP MFA -> lands on /admin/support, impersonates tenant -> banner + audit log
     const supportCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const supportPage = await supportCtx.newPage();
     supportSecret = await loginMasterUi(supportPage, supportEmail, supportSecret);
-    await supportPage.goto(`${MASTER_URL}/tenants/${SEED_IDS.tenants.mobileShop}`);
+    await expect(supportPage).toHaveURL(/\/admin\/support$/);
+    await supportPage.goto(`${MASTER_URL}/support/businesses/${SEED_IDS.tenants.mobileShop}`);
     await supportPage
       .getByPlaceholder('Reason for read-only support impersonation (required)')
       .fill('E2E Verification ticket #88');
@@ -515,6 +536,7 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
   test('Responsive (360px-1440px) & WCAG 2.1 AA Accessibility across Tenant and Master apps', async ({
     browser,
   }) => {
+    test.slow();
     const viewports = [
       { width: 360, height: 800 },
       { width: 768, height: 1024 },
@@ -547,14 +569,15 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
     for (const vp of viewports) {
       await tPage.setViewportSize(vp);
       for (const route of [
-        '/today',
-        '/bookings',
-        '/customers',
-        '/cards',
-        '/shop',
-        '/team',
-        '/billing',
-        '/reports',
+        '/owner',
+        '/owner/today',
+        '/owner/appointments',
+        '/owner/customers',
+        '/owner/cards',
+        '/owner/settings',
+        '/owner/team',
+        '/owner/billing',
+        '/owner/reports',
         '/dev/components',
       ]) {
         await tPage.goto(`${TENANT_URL}${route}`);
@@ -592,7 +615,17 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
     const mCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const mPage = await mCtx.newPage();
     await loginMasterUi(mPage, 'admin@counterdesk.local', superAdminSecret);
-    for (const route of ['/', '/tenants', '/plans', '/billing', '/settings', '/audit-log']) {
+    for (const route of [
+      '/super-admin',
+      '/super-admin/tenants',
+      '/super-admin/plans',
+      '/super-admin/subscriptions',
+      '/super-admin/billing',
+      '/super-admin/refunds-coupons',
+      '/super-admin/presets',
+      '/super-admin/settings',
+      '/super-admin/audit-log',
+    ]) {
       await mPage.goto(`${MASTER_URL}${route}`);
       await mPage.waitForLoadState('networkidle');
       await assertNoHorizontalOverflow(mPage, `master:${route}`);

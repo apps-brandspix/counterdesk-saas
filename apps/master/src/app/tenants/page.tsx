@@ -12,6 +12,7 @@ import {
 import { StatusPill, type PillTone } from '@counterdesk/ui';
 import { MasterShell } from '../../components/master-shell';
 import { useMasterAuth } from '../../lib/master-auth-context';
+import { getMasterWorkspaceLinks } from '../../lib/master-routing';
 
 interface TenantRow {
   id: string;
@@ -53,12 +54,16 @@ export default function MasterTenantsPage() {
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
+  const tenantsBasePath = me
+    ? getMasterWorkspaceLinks(me.platform_user.role).tenants
+    : '/tenants';
+
   const columns = useMemo(
     () => [
       columnHelper.accessor('name', {
         header: 'Business',
         cell: (info) => (
-          <Link href={`/tenants/${info.row.original.id}`} className="font-medium hover:underline">
+          <Link href={`${tenantsBasePath}/${info.row.original.id}`} className="font-medium hover:underline">
             <div>{info.getValue()}</div>
             <div className="font-mono text-xs text-[var(--cd-text-muted)]">
               {info.row.original.owner_phone ?? info.row.original.owner_email}
@@ -85,7 +90,7 @@ export default function MasterTenantsPage() {
         cell: (info) => String(info.getValue()).slice(0, 10),
       }),
     ],
-    [],
+    [tenantsBasePath],
   );
 
   useEffect(() => {

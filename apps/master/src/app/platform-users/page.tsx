@@ -24,7 +24,7 @@ export default function MasterPlatformUsersPage() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!me) return;
+    if (!me || !canPlatform(me.platform_user.role, 'platform_users.view')) return;
     try {
       const res = await authedFetch<{ items: PlatformUserRow[] }>('/admin/v1/platform-users');
       setUsers(res.items);
@@ -55,6 +55,19 @@ export default function MasterPlatformUsersPage() {
   };
 
   const canManage = me ? canPlatform(me.platform_user.role, 'platform_users.manage') : false;
+
+  if (me && !canPlatform(me.platform_user.role, 'platform_users.view')) {
+    return (
+      <MasterShell title="Platform users">
+        <div className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-6 text-sm">
+          <h2 className="font-semibold">Access restricted</h2>
+          <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
+            Platform user administration is restricted to Super Admins.
+          </p>
+        </div>
+      </MasterShell>
+    );
+  }
 
   return (
     <MasterShell title="Platform users">

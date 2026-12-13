@@ -17,6 +17,7 @@ import {
 } from '../../components/ui/primitives';
 import { useAuth } from '../../lib/auth-context';
 import { formatCustomerMeta, formatMoney, getInitials } from '../../lib/format';
+import { getWorkspaceLinks } from '../../lib/role-routing';
 
 interface CustomerItem {
   id: string;
@@ -179,7 +180,7 @@ export default function CustomersPage() {
                 {items.map((cust) => (
                   <li key={cust.id} className="flex items-center justify-between gap-3 px-4 py-3">
                     <Link
-                      href={`/customers/${cust.id}`}
+                      href={`${getWorkspaceLinks(me.role).customers}/${cust.id}`}
                       className="flex min-w-0 flex-1 items-center gap-3"
                     >
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--cd-accent-subtle)] text-xs font-semibold text-[var(--cd-accent-text)]">

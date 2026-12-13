@@ -25,6 +25,7 @@ import {
 } from '../../lib/appointment-actions';
 import { ApiClientError } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
+import { getWorkspaceLinks } from '../../lib/role-routing';
 import {
   addDaysToDayKey,
   dayKeyInZone,
@@ -791,8 +792,11 @@ function BookingsPageContent() {
             />
           </div>
 
-          {error && error.includes('Billing') ? (
-            <Link href="/billing" className="text-xs font-medium text-[var(--cd-accent-text)] underline">
+          {error && error.includes('Billing') && canTenant(role, 'billing.view') ? (
+            <Link
+              href={getWorkspaceLinks(role).billing}
+              className="text-xs font-medium text-[var(--cd-accent-text)] underline"
+            >
               Open Billing to upgrade plan
             </Link>
           ) : null}

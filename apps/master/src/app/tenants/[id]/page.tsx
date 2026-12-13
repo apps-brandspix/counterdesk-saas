@@ -9,6 +9,7 @@ import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { MasterShell } from '../../../components/master-shell';
 import { TENANT_APP_URL, formatMasterMoney } from '../../../lib/admin-api';
 import { useMasterAuth } from '../../../lib/master-auth-context';
+import { getMasterWorkspaceLinks } from '../../../lib/master-routing';
 
 interface TenantDetailResponse {
   tenant: {
@@ -124,7 +125,10 @@ export default function MasterTenantDetailPage() {
     <MasterShell
       title={detail?.tenant.name ?? 'Tenant detail'}
       primaryAction={
-        <Link href="/tenants" className="text-sm text-[var(--cd-text-muted)]">
+        <Link
+          href={role ? getMasterWorkspaceLinks(role).tenants : '/tenants'}
+          className="text-sm text-[var(--cd-text-muted)]"
+        >
           Back to tenants
         </Link>
       }

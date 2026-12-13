@@ -54,7 +54,7 @@ export default function SetupWorkspacePage() {
         accessToken: res.access_token,
         refreshToken: res.refresh_token,
       });
-      router.replace('/today');
+      router.replace('/owner');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to create workspace');
     } finally {

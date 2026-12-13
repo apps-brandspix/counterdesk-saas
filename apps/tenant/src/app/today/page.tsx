@@ -17,6 +17,7 @@ import {
 import { WhatsAppComposerModal, type TemplateKey } from '../../components/ui/whatsapp-composer';
 import { getAppointmentWhatsAppAction } from '../../lib/appointment-actions';
 import { useAuth } from '../../lib/auth-context';
+import { getWorkspaceLinks } from '../../lib/role-routing';
 import { formatCount, formatMoney, formatTimeInZone } from '../../lib/format';
 
 interface TodayData {
@@ -113,6 +114,7 @@ export default function TodayPage() {
   }
 
   const role = me.role;
+  const links = getWorkspaceLinks(role);
   const tz = me.active_tenant?.timezone ?? 'UTC';
   const currency = me.active_tenant?.currency ?? 'INR';
   const cardLabel = me.preset?.card_label ?? 'Service card';
@@ -133,7 +135,7 @@ export default function TodayPage() {
         <div className="flex items-center gap-2">
           {canTenant(role, 'appointments.create') ? (
             <Link
-              href="/bookings?new=1"
+              href={`${links.appointments}?new=1`}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[var(--cd-accent)] px-4 text-sm font-medium text-[var(--cd-accent-fg)] hover:bg-[var(--cd-accent-hover)]"
             >
               <Plus className="h-4 w-4" />
@@ -142,7 +144,7 @@ export default function TodayPage() {
           ) : null}
           {canTenant(role, 'cards.create') ? (
             <Link
-              href="/cards?new=1"
+              href={`${links.cards}?new=1`}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
             >
               <Plus className="h-4 w-4" />
@@ -202,7 +204,7 @@ export default function TodayPage() {
             <SurfaceCard className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-[var(--cd-text)]">Today&apos;s schedule</h2>
-                <Link href="/bookings" className="text-xs font-medium text-[var(--cd-accent-text)]">
+                <Link href={links.appointments} className="text-xs font-medium text-[var(--cd-accent-text)]">
                   View all
                 </Link>
               </div>
@@ -298,7 +300,7 @@ export default function TodayPage() {
             <SurfaceCard className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-[var(--cd-text)]">{readyLabel}</h2>
-                <Link href="/cards" className="text-xs font-medium text-[var(--cd-accent-text)]">
+                <Link href={links.cards} className="text-xs font-medium text-[var(--cd-accent-text)]">
                   {formatCount(data.counters.open_cards, 'open card', 'open cards')}
                 </Link>
               </div>
@@ -310,7 +312,7 @@ export default function TodayPage() {
                     <li key={card.id} className="flex items-center justify-between gap-2 py-2.5">
                       <div className="min-w-0">
                         <Link
-                          href={`/cards/${card.id}`}
+                          href={`${links.cards}/${card.id}`}
                           className="block truncate text-sm font-medium text-[var(--cd-text)] hover:underline"
                         >
                           <span className="font-mono text-xs text-[var(--cd-text-muted)]">

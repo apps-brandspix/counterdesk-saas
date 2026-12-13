@@ -17,6 +17,7 @@ import {
 } from '../../components/ui/primitives';
 import { ApiClientError } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
+import { getWorkspaceLinks } from '../../lib/role-routing';
 
 interface TeamMember {
   membership_id: string;
@@ -178,9 +179,11 @@ export default function TeamPage() {
           {limitReached ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--cd-status-amber-fg)] bg-[var(--cd-status-amber-bg)] px-4 py-3 text-sm text-[var(--cd-status-amber-fg)]">
               <span>Team member limit reached on your current plan.</span>
-              <Link href="/billing" className="font-semibold underline">
-                Upgrade plan
-              </Link>
+              {canTenant(me.role, 'billing.view') ? (
+                <Link href={getWorkspaceLinks(me.role).billing} className="font-semibold underline">
+                  Upgrade plan
+                </Link>
+              ) : null}
             </div>
           ) : null}
 

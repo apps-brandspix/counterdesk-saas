@@ -14,7 +14,7 @@ interface MasterAuthContextValue {
   me: MasterMeResponse | null;
   theme: ThemeMode;
   setTheme: (mode: ThemeMode) => void;
-  setSessionTokens: (tokens: StoredMasterTokens) => Promise<void>;
+  setSessionTokens: (tokens: StoredMasterTokens) => Promise<MasterMeResponse>;
   logout: () => Promise<void>;
   authedFetch: <T>(
     path: string,
@@ -90,12 +90,13 @@ export function MasterAuthProvider({ children }: { children: React.ReactNode }) 
   }, [persistTokens]);
 
   const fetchMe = useCallback(
-    async (access: string) => {
+    async (access: string): Promise<MasterMeResponse> => {
       const profile = await masterRequest<MasterMeResponse>('/admin/v1/me', {
         token: access,
         onUnauthorized: refreshAccessToken,
       });
       setMe(profile);
+      return profile;
     },
     [refreshAccessToken],
   );
@@ -148,9 +149,9 @@ export function MasterAuthProvider({ children }: { children: React.ReactNode }) 
   }, []);
 
   const setSessionTokens = useCallback(
-    async (next: StoredMasterTokens) => {
+    async (next: StoredMasterTokens): Promise<MasterMeResponse> => {
       persistTokens(next);
-      await fetchMe(next.accessToken);
+      return fetchMe(next.accessToken);
     },
     [fetchMe, persistTokens],
   );

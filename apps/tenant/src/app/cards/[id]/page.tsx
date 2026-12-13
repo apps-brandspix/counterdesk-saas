@@ -19,6 +19,7 @@ import {
 } from '../../../components/ui/primitives';
 import { WhatsAppComposerModal } from '../../../components/ui/whatsapp-composer';
 import { useAuth } from '../../../lib/auth-context';
+import { getWorkspaceLinks } from '../../../lib/role-routing';
 import { formatMoney, parseMoneyToMinor } from '../../../lib/format';
 
 interface CardDetail {
@@ -197,7 +198,7 @@ export default function CardDetailPage() {
     setError(null);
     try {
       await authedFetch(`/api/v1/cards/${card.id}`, { method: 'DELETE' });
-      router.replace('/cards');
+      router.replace(me ? getWorkspaceLinks(me.role).cards : '/cards');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not delete card');
     } finally {
@@ -224,7 +225,10 @@ export default function CardDetailPage() {
     <AppShell
       title={card ? `${card.number} · ${card.customer_name}` : 'Card detail'}
       primaryAction={
-        <Link href="/cards" className="text-sm font-medium text-[var(--cd-text-muted)]">
+        <Link
+          href={getWorkspaceLinks(me.role).cards}
+          className="text-sm font-medium text-[var(--cd-text-muted)]"
+        >
           Back to cards
         </Link>
       }

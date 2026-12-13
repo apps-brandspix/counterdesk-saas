@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { AppShell } from '../../components/ui/app-shell';
 import { Button, ErrorBanner, StatusPill, SurfaceCard } from '../../components/ui/primitives';
 import { useAuth } from '../../lib/auth-context';
+import { getHomeRouteForRole } from '../../lib/role-routing';
 
 export default function TenantsPickerPage() {
   const router = useRouter();
@@ -17,7 +18,8 @@ export default function TenantsPickerPage() {
     setError(null);
     try {
       await switchTenant(tenantId);
-      router.push('/today');
+      const nextRole = me?.memberships.find((m) => m.tenant_id === tenantId)?.role ?? me?.role;
+      router.push(nextRole ? getHomeRouteForRole(nextRole) : '/overview');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to switch workspace');
     } finally {

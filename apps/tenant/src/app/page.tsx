@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../lib/auth-context';
+import { getHomeRouteForRole } from '../lib/role-routing';
 
 export default function RootRedirectPage() {
   const router = useRouter();
@@ -12,7 +13,7 @@ export default function RootRedirectPage() {
     if (loading) {
       return;
     }
-    router.replace(me ? '/today' : '/login');
+    router.replace(me ? getHomeRouteForRole(me.role) : '/login');
   }, [loading, me, router]);
 
   return (

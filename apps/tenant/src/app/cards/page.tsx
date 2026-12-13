@@ -20,6 +20,7 @@ import {
 } from '../../components/ui/primitives';
 import { ApiClientError } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
+import { getWorkspaceLinks } from '../../lib/role-routing';
 import { formatDateInZone, formatMoney, parseMoneyToMinor } from '../../lib/format';
 
 interface ServiceCardItem {
@@ -308,7 +309,11 @@ function CardsPageContent() {
             {items.map((card) => {
               const stepIdx = CARD_STATUS_KEYS.indexOf(card.status);
               return (
-                <Link key={card.id} href={`/cards/${card.id}`} className="block min-w-0">
+                <Link
+                  key={card.id}
+                  href={`${getWorkspaceLinks(me.role).cards}/${card.id}`}
+                  className="block min-w-0"
+                >
                   <SurfaceCard className="flex min-w-0 flex-col gap-2.5 transition-colors hover:border-[var(--cd-border-strong)]">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">

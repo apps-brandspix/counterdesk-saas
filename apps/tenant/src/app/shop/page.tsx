@@ -11,11 +11,13 @@ import {
   Button,
   ConfirmDialog,
   ErrorBanner,
+  ForbiddenState,
   LoadingRows,
   SurfaceCard,
 } from '../../components/ui/primitives';
 import { useAuth } from '../../lib/auth-context';
 import i18n from '../../lib/i18n';
+import { getWorkspaceLinks } from '../../lib/role-routing';
 
 interface TemplateItem {
   key: 'confirm' | 'reminder' | 'status' | 'thanks';
@@ -179,6 +181,15 @@ export default function ShopPage() {
   }
 
   const role = me.role;
+  const links = getWorkspaceLinks(role);
+
+  if (!canTenant(role, 'settings.view')) {
+    return (
+      <AppShell title="Shop & workspace">
+        <ForbiddenState message="Business settings are only available to Shop Owners and Managers." />
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell title="Shop & workspace">
@@ -196,7 +207,7 @@ export default function ShopPage() {
       {/* Management navigation cards gated by RBAC */}
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         {canTenant(role, 'team.view') ? (
-          <Link href="/team">
+          <Link href={links.team}>
             <SurfaceCard className="hover:border-[var(--cd-accent)]">
               <p className="text-sm font-semibold text-[var(--cd-text)]">Team &amp; alerts</p>
               <p className="mt-0.5 text-xs text-[var(--cd-text-muted)]">
@@ -206,7 +217,7 @@ export default function ShopPage() {
           </Link>
         ) : null}
         {canTenant(role, 'reports.view') ? (
-          <Link href="/reports">
+          <Link href={links.reports}>
             <SurfaceCard className="hover:border-[var(--cd-accent)]">
               <p className="text-sm font-semibold text-[var(--cd-text)]">Reports &amp; CSV</p>
               <p className="mt-0.5 text-xs text-[var(--cd-text-muted)]">
@@ -216,7 +227,7 @@ export default function ShopPage() {
           </Link>
         ) : null}
         {canTenant(role, 'billing.view') ? (
-          <Link href="/billing">
+          <Link href={links.billing}>
             <SurfaceCard className="hover:border-[var(--cd-accent)]">
               <p className="text-sm font-semibold text-[var(--cd-text)]">Plan &amp; billing</p>
               <p className="mt-0.5 text-xs text-[var(--cd-text-muted)]">

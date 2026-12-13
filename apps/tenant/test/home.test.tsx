@@ -98,7 +98,7 @@ describe('Phase 5 Tenant UI formatting & RBAC AppShell', () => {
     expect(formatMoney(160000, 'INR')).toContain('1,600');
   });
 
-  it('shows all 5 tabs for Owner', () => {
+  it('shows full business navigation including Billing for Owner, and hides Billing for Manager', () => {
     mockUseAuth.mockReturnValue({
       loading: false,
       me: makeMe({ role: 'owner' }),
@@ -109,19 +109,70 @@ describe('Phase 5 Tenant UI formatting & RBAC AppShell', () => {
     });
 
     render(
-      <AppShell title="Today">
+      <AppShell title="Business overview">
         <div>Content</div>
       </AppShell>,
     );
 
+    expect(screen.getAllByText('Overview').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Today').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Bookings').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Appointments').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Customers').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Cards').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Shop').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Service Cards').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Team Management').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Reports').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Billing & Subscription').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Business Settings').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Profile').length).toBeGreaterThanOrEqual(1);
+
+    cleanup();
+    mockUseAuth.mockReturnValue({
+      loading: false,
+      me: makeMe({ role: 'manager' }),
+      theme: 'light',
+      setTheme: vi.fn(),
+      logout: vi.fn().mockResolvedValue(undefined),
+      switchTenant: vi.fn(),
+    });
+
+    render(
+      <AppShell title="Operations overview">
+        <div>Content</div>
+      </AppShell>,
+    );
+
+    expect(screen.getAllByText('Overview').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Team Management').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Reports').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('Billing & Subscription')).toBeNull();
+    expect(screen.queryByText('Business Settings')).toBeNull();
   });
 
-  it('hides Customers tab for Practitioner and displays suspended/impersonation banners', () => {
+  it('renders employee workstation nav for Staff and hides Customers/management tabs for Practitioner', () => {
+    mockUseAuth.mockReturnValue({
+      loading: false,
+      me: makeMe({ role: 'staff' }),
+      theme: 'light',
+      setTheme: vi.fn(),
+      logout: vi.fn().mockResolvedValue(undefined),
+      switchTenant: vi.fn(),
+    });
+
+    render(
+      <AppShell title="My dashboard">
+        <div>Content</div>
+      </AppShell>,
+    );
+
+    expect(screen.getAllByText('My Dashboard').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Today').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Customers').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('My Activity').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Profile').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('Billing & Subscription')).toBeNull();
+    expect(screen.queryByText('Team Management')).toBeNull();
+
+    cleanup();
     const me = makeMe({
       role: 'practitioner',
       session: { is_read_only: true, impersonated_by: 'admin-1' },
@@ -138,12 +189,18 @@ describe('Phase 5 Tenant UI formatting & RBAC AppShell', () => {
     });
 
     render(
-      <AppShell title="Today">
+      <AppShell title="My dashboard">
         <div>Content</div>
       </AppShell>,
     );
 
+    expect(screen.getAllByText('My Dashboard').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('My Appointments').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('My Service Cards').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Work Updates').length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('Customers')).toBeNull();
+    expect(screen.queryByText('Billing & Subscription')).toBeNull();
+    expect(screen.queryByText('Team Management')).toBeNull();
     expect(screen.getByText(/Support impersonation session active/i)).toBeTruthy();
     expect(screen.getByText(/Workspace suspended — read-only mode/i)).toBeTruthy();
   });

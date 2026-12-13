@@ -16,6 +16,7 @@ import {
 } from '../../../components/ui/primitives';
 import { useAuth } from '../../../lib/auth-context';
 import { formatCount, formatDateInZone, formatMoney } from '../../../lib/format';
+import { getWorkspaceLinks } from '../../../lib/role-routing';
 
 interface CustomerDetail {
   id: string;
@@ -104,7 +105,7 @@ export default function CustomerDetailPage() {
     }
     try {
       await authedFetch(`/api/v1/customers/${customer.id}`, { method: 'DELETE' });
-      router.replace('/customers');
+      router.replace(me ? getWorkspaceLinks(me.role).customers : '/customers');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to delete customer');
       setConfirmDelete(false);
@@ -130,7 +131,10 @@ export default function CustomerDetailPage() {
     <AppShell
       title={customer?.name ?? 'Customer detail'}
       primaryAction={
-        <Link href="/customers" className="text-sm font-medium text-[var(--cd-text-muted)]">
+        <Link
+          href={getWorkspaceLinks(me.role).customers}
+          className="text-sm font-medium text-[var(--cd-text-muted)]"
+        >
           Back to list
         </Link>
       }

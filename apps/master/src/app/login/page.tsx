@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { masterRequest } from '../../lib/admin-api';
 import { useMasterAuth } from '../../lib/master-auth-context';
+import { getMasterHomeRoute } from '../../lib/master-routing';
 
 export default function MasterLoginPage() {
   const router = useRouter();
@@ -21,7 +22,7 @@ export default function MasterLoginPage() {
 
   useEffect(() => {
     if (me) {
-      router.replace('/');
+      router.replace(getMasterHomeRoute(me.platform_user.role));
     }
   }, [me, router]);
 
@@ -41,11 +42,11 @@ export default function MasterLoginPage() {
       });
 
       if (!res.mfa_required && res.refresh_token) {
-        await setSessionTokens({
+        const profile = await setSessionTokens({
           accessToken: res.access_token,
           refreshToken: res.refresh_token,
         });
-        router.replace('/');
+        router.replace(getMasterHomeRoute(profile.platform_user.role));
         return;
       }
 
@@ -81,11 +82,11 @@ export default function MasterLoginPage() {
           body: { code: totpCode },
         },
       );
-      await setSessionTokens({
+      const profile = await setSessionTokens({
         accessToken: res.access_token,
         refreshToken: res.refresh_token,
       });
-      router.replace('/');
+      router.replace(getMasterHomeRoute(profile.platform_user.role));
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Invalid TOTP code');
     } finally {

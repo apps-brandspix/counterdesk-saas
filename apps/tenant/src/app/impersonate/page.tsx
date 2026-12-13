@@ -27,7 +27,7 @@ export default function ImpersonateLandingPage() {
     }
 
     startImpersonation(token, expires)
-      .then(() => router.replace('/today'))
+      .then(() => router.replace('/'))
       .catch(() => setError('Impersonation token is invalid or expired.'));
   }, [router, startImpersonation]);
 

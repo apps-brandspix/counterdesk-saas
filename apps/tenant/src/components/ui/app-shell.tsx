@@ -3,27 +3,13 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import {
-  Calendar,
-  CreditCard,
-  LayoutDashboard,
-  LogOut,
-  Moon,
-  Store,
-  Sun,
-  Users,
-} from 'lucide-react';
+import { LogOut, Moon, Sun } from 'lucide-react';
 import { canTenant } from '@counterdesk/contracts/permissions';
 import { IconButton } from '@counterdesk/ui';
 import { useAuth } from '../../lib/auth-context';
 import { formatCount } from '../../lib/format';
-
-interface NavItem {
-  href: string;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  visible: boolean;
-}
+import { getHomeRouteForRole, getWorkspaceLinks } from '../../lib/role-routing';
+import { getTenantWorkspaceConfig } from '../workspaces/workspace-nav';
 
 interface ShellMeta {
   active: boolean;
@@ -169,38 +155,14 @@ function AppShellFrame({
     limitWarnings.push(`Open cards ${usage.open_cards}/${limits.max_open_cards}`);
   }
 
-  const navItems: NavItem[] = [
-    {
-      href: '/today',
-      label: 'Today',
-      icon: LayoutDashboard,
-      visible: canTenant(role, 'today.view'),
-    },
-    {
-      href: '/bookings',
-      label: 'Bookings',
-      icon: Calendar,
-      visible: canTenant(role, 'appointments.view'),
-    },
-    {
-      href: '/customers',
-      label: 'Customers',
-      icon: Users,
-      visible: canTenant(role, 'customers.view'),
-    },
-    {
-      href: '/cards',
-      label: 'Cards',
-      icon: CreditCard,
-      visible: canTenant(role, 'cards.view'),
-    },
-    {
-      href: '/shop',
-      label: 'Shop',
-      icon: Store,
-      visible: true,
-    },
-  ].filter((item) => item.visible);
+  const workspaceConfig = getTenantWorkspaceConfig(
+    role,
+    me.preset?.label,
+    me.preset?.practitioner_label,
+  );
+  const links = getWorkspaceLinks(role);
+  const navItems = workspaceConfig.desktopNav;
+  const mobileNavItems = workspaceConfig.mobileNav;
 
   const trialDaysLeft = tenant?.trial_ends_at
     ? Math.max(
@@ -215,18 +177,23 @@ function AppShellFrame({
       <aside className="hidden w-64 shrink-0 flex-col justify-between bg-[var(--cd-sidebar-bg)] p-4 text-[var(--cd-sidebar-fg)] min-[900px]:flex">
         <div>
           <div className="mb-5 border-b border-white/10 pb-3">
-            <p className="truncate font-[family-name:var(--cd-font-display)] text-sm font-semibold text-[var(--cd-sidebar-fg)]">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--cd-sidebar-muted)]">
+              {workspaceConfig.badge}
+            </p>
+            <p className="mt-0.5 truncate font-[family-name:var(--cd-font-display)] text-sm font-semibold text-[var(--cd-sidebar-fg)]">
               {tenant?.name ?? 'Counter Desk'}
             </p>
-            <p className="text-xs capitalize text-[var(--cd-sidebar-muted)]">
-              {me.user.name} · {role}
+            <p className="mt-0.5 text-xs text-[var(--cd-sidebar-muted)]">
+              {me.user.name} · {workspaceConfig.subtitle}
             </p>
           </div>
 
           <nav aria-label="Primary navigation" className="flex flex-col gap-1">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const active = item.exact
+                ? pathname === item.href
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
                 <Link
                   key={item.href}
@@ -255,7 +222,14 @@ function AppShellFrame({
               <select
                 id="workspace-switcher"
                 value={tenant?.id ?? ''}
-                onChange={(e) => void switchTenant(e.target.value)}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  const targetRole =
+                    me.memberships.find((m) => m.tenant_id === nextId)?.role ?? role;
+                  void switchTenant(nextId).then(() =>
+                    router.replace(getHomeRouteForRole(targetRole)),
+                  );
+                }}
                 className="min-h-[48px] w-full rounded-[var(--cd-radius-md)] border border-white/15 bg-white/5 px-3 text-xs text-[var(--cd-sidebar-fg)]"
               >
                 {me.memberships.map((m) => (
@@ -315,7 +289,7 @@ function AppShellFrame({
               Workspace suspended — read-only mode. Owner can export data or reactivate billing.
             </span>
             {canTenant(role, 'billing.manage') ? (
-              <Link href="/billing" className="underline">
+              <Link href={links.billing} className="underline">
                 Go to Billing
               </Link>
             ) : null}
@@ -326,7 +300,7 @@ function AppShellFrame({
           <div className="flex items-center justify-between border-b border-[var(--cd-status-amber-fg)] bg-[var(--cd-status-amber-bg)] px-4 py-2 text-xs font-medium text-[var(--cd-status-amber-fg)]">
             <span>Payment failed — retrying. Update payment method to avoid suspension.</span>
             {canTenant(role, 'billing.manage') ? (
-              <Link href="/billing" className="underline">
+              <Link href={links.billing} className="underline">
                 Billing
               </Link>
             ) : null}
@@ -339,7 +313,7 @@ function AppShellFrame({
               Growth trial: {formatCount(trialDaysLeft, 'day', 'days')} left
             </span>
             {canTenant(role, 'billing.view') ? (
-              <Link href="/billing" className="font-medium underline">
+              <Link href={links.billing} className="font-medium underline">
                 Choose plan
               </Link>
             ) : null}
@@ -350,7 +324,7 @@ function AppShellFrame({
           <div className="flex items-center justify-between border-b border-[var(--cd-border)] bg-[var(--cd-status-amber-bg)] px-4 py-1.5 text-xs text-[var(--cd-status-amber-fg)]">
             <span>Approaching plan limits: {limitWarnings.join(', ')}</span>
             {canTenant(role, 'billing.view') ? (
-              <Link href="/billing" className="font-medium underline">
+              <Link href={links.billing} className="font-medium underline">
                 Upgrade
               </Link>
             ) : null}
@@ -373,7 +347,7 @@ function AppShellFrame({
                 {title}
               </h1>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {primaryAction}
               <IconButton
                 label="Toggle theme"
@@ -394,9 +368,11 @@ function AppShellFrame({
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-40 flex bg-[var(--cd-sidebar-bg)] px-2 py-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] text-[var(--cd-sidebar-fg)] shadow-lg min-[900px]:hidden"
       >
-        {navItems.map((item) => {
+        {mobileNavItems.map((item) => {
           const Icon = item.icon;
-          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const active = item.exact
+            ? pathname === item.href
+            : pathname === item.href || pathname.startsWith(`${item.href}/`);
           return (
             <Link
               key={item.href}

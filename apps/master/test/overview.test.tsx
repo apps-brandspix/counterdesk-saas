@@ -49,13 +49,19 @@ describe('MasterShell RBAC navigation', () => {
       </MasterShell>,
     );
 
-    expect(screen.getAllByText('Overview').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Tenants')).toBeTruthy();
-    expect(screen.getByText('Plans & pricing')).toBeTruthy();
-    expect(screen.getByText('Platform users')).toBeTruthy();
+    expect(screen.getAllByText('Platform Overview').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Businesses / Tenants')).toBeTruthy();
+    expect(screen.getByText('Platform Users')).toBeTruthy();
+    expect(screen.getByText('Plans & Pricing')).toBeTruthy();
+    expect(screen.getByText('Subscriptions')).toBeTruthy();
+    expect(screen.getByText('Billing & Invoices')).toBeTruthy();
+    expect(screen.getByText('Refunds & Coupons')).toBeTruthy();
+    expect(screen.getByText('Business Presets')).toBeTruthy();
+    expect(screen.getByText('Platform Settings')).toBeTruthy();
+    expect(screen.getByText('Audit Logs')).toBeTruthy();
   });
 
-  it('hides Platform users from support role', () => {
+  it('shows separate role-scoped navigation for support and finance roles', () => {
     mockUseMasterAuth.mockReturnValue({
       loading: false,
       me: makeMasterMe('support'),
@@ -65,12 +71,41 @@ describe('MasterShell RBAC navigation', () => {
     });
 
     render(
-      <MasterShell title="Overview">
+      <MasterShell title="Support overview">
         <div>Metrics</div>
       </MasterShell>,
     );
 
-    expect(screen.getByText('Tenants')).toBeTruthy();
-    expect(screen.queryByText('Platform users')).toBeNull();
+    expect(screen.getByText('Support Overview')).toBeTruthy();
+    expect(screen.getByText('Businesses')).toBeTruthy();
+    expect(screen.getByText('Support Notes')).toBeTruthy();
+    expect(screen.getByText('Support Activity')).toBeTruthy();
+    expect(screen.getByText('Profile')).toBeTruthy();
+    expect(screen.queryByText('Platform Users')).toBeNull();
+    expect(screen.queryByText('Refunds')).toBeNull();
+
+    cleanup();
+    mockUseMasterAuth.mockReturnValue({
+      loading: false,
+      me: makeMasterMe('finance'),
+      theme: 'light',
+      setTheme: vi.fn(),
+      logout: vi.fn().mockResolvedValue(undefined),
+    });
+
+    render(
+      <MasterShell title="Finance overview">
+        <div>Metrics</div>
+      </MasterShell>,
+    );
+
+    expect(screen.getByText('Finance Overview')).toBeTruthy();
+    expect(screen.getByText('Subscriptions')).toBeTruthy();
+    expect(screen.getByText('Invoices')).toBeTruthy();
+    expect(screen.getByText('Payments')).toBeTruthy();
+    expect(screen.getByText('Refunds')).toBeTruthy();
+    expect(screen.getByText('Coupons')).toBeTruthy();
+    expect(screen.queryByText('Platform Users')).toBeNull();
+    expect(screen.queryByText('Businesses')).toBeNull();
   });
 });
