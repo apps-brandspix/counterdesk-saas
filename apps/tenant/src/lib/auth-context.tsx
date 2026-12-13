@@ -16,6 +16,8 @@ interface AuthContextValue {
   theme: ThemeMode;
   setTheme: (mode: ThemeMode) => void;
   setSessionTokens: (tokens: StoredTokens) => Promise<void>;
+  startImpersonation: (token: string, expires?: string | null) => Promise<void>;
+  exitImpersonation: () => void;
   refreshMe: () => Promise<void>;
   switchTenant: (tenantId: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -32,6 +34,8 @@ interface AuthContextValue {
 }
 
 const STORAGE_KEY = 'counterdesk_tenant_tokens';
+const IMPERSONATION_TOKEN_KEY = 'counterdesk_impersonation_token';
+const IMPERSONATION_EXPIRES_KEY = 'counterdesk_impersonation_expires';
 const THEME_KEY = 'counterdesk_theme';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -140,6 +144,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener('storage', onStorage);
 
+    const impToken = window.sessionStorage.getItem(IMPERSONATION_TOKEN_KEY);
+    if (impToken) {
+      const impTokens: StoredTokens = { accessToken: impToken, refreshToken: '' };
+      tokensRef.current = impTokens;
+      setTokens(impTokens);
+      fetchMe(impToken)
+        .catch(() => {
+          window.sessionStorage.removeItem(IMPERSONATION_TOKEN_KEY);
+          window.sessionStorage.removeItem(IMPERSONATION_EXPIRES_KEY);
+          tokensRef.current = null;
+          setTokens(null);
+          setMe(null);
+        })
+        .finally(() => setLoading(false));
+      return () => window.removeEventListener('storage', onStorage);
+    }
+
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       setLoading(false);
@@ -168,6 +189,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
     [fetchMe, persistTokens],
   );
+
+  const startImpersonation = useCallback(
+    async (token: string, expires?: string | null) => {
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem(IMPERSONATION_TOKEN_KEY, token);
+        if (expires) {
+          window.sessionStorage.setItem(IMPERSONATION_EXPIRES_KEY, expires);
+        } else {
+          window.sessionStorage.removeItem(IMPERSONATION_EXPIRES_KEY);
+        }
+      }
+      const impTokens: StoredTokens = { accessToken: token, refreshToken: '' };
+      tokensRef.current = impTokens;
+      setTokens(impTokens);
+      await fetchMe(token);
+    },
+    [fetchMe],
+  );
+
+  const exitImpersonation = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem(IMPERSONATION_TOKEN_KEY);
+      window.sessionStorage.removeItem(IMPERSONATION_EXPIRES_KEY);
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw) as StoredTokens;
+          tokensRef.current = parsed;
+          setTokens(parsed);
+          void fetchMe(parsed.accessToken).catch(() => undefined);
+          return;
+        } catch {
+          // ignore malformed stored tokens
+        }
+      }
+    }
+    tokensRef.current = null;
+    setTokens(null);
+    setMe(null);
+  }, [fetchMe]);
 
   const refreshMe = useCallback(async () => {
     const access = tokensRef.current?.accessToken;
@@ -232,6 +293,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         theme,
         setTheme: applyTheme,
         setSessionTokens,
+        startImpersonation,
+        exitImpersonation,
         refreshMe,
         switchTenant,
         logout,

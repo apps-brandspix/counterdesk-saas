@@ -6,7 +6,7 @@ import { useAuth } from '../../lib/auth-context';
 
 export default function ImpersonateLandingPage() {
   const router = useRouter();
-  const { setSessionTokens } = useAuth();
+  const { startImpersonation } = useAuth();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -26,14 +26,10 @@ export default function ImpersonateLandingPage() {
       return;
     }
 
-    if (expires) {
-      window.sessionStorage.setItem('counterdesk_impersonation_expires', expires);
-    }
-
-    setSessionTokens({ accessToken: token, refreshToken: '' })
+    startImpersonation(token, expires)
       .then(() => router.replace('/today'))
       .catch(() => setError('Impersonation token is invalid or expired.'));
-  }, [router, setSessionTokens]);
+  }, [router, startImpersonation]);
 
   return (
     <main className="flex min-h-[100dvh] items-center justify-center bg-[var(--cd-bg)] p-6 text-sm text-[var(--cd-text-muted)]">

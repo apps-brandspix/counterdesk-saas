@@ -36,7 +36,7 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { loading, me, theme, setTheme, logout, switchTenant } = useAuth();
+  const { loading, me, theme, setTheme, logout, exitImpersonation, switchTenant } = useAuth();
   const [online, setOnline] = useState(true);
   const [impRemaining, setImpRemaining] = useState<string | null>(null);
 
@@ -241,8 +241,8 @@ export function AppShell({
             <button
               type="button"
               onClick={() => {
-                window.sessionStorage.removeItem('counterdesk_impersonation_expires');
-                void logout().then(() => router.replace('/login'));
+                exitImpersonation();
+                router.replace('/login');
               }}
               className="rounded border border-[var(--cd-status-amber-fg)] px-2.5 py-1 text-xs font-semibold"
             >
