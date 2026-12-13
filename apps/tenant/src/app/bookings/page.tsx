@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Check, ChevronLeft, ChevronRight, MessageSquare, Plus } from 'lucide-react';
 import { canTenant } from '@counterdesk/contracts/permissions';
 import { AppShell } from '../../components/ui/app-shell';
@@ -82,6 +83,10 @@ const STATUS_LABELS: Record<ApptStatus, string> = {
   no_show: 'No-show',
 };
 
+function BookingsPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { me, authedFetch } = useAuth();
   const tz = me?.active_tenant?.timezone ?? 'UTC';
   const [selectedDay, setSelectedDay] = useState<string>(() => todayInZone(tz));
   const [statusFilter, setStatusFilter] = useState<ApptStatus | 'all'>('all');
@@ -93,6 +98,8 @@ const STATUS_LABELS: Record<ApptStatus, string> = {
   );
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [team, setTeam] = useState<TeamOption[]>([]);
+  const [lookupsReady, setLookupsReady] = useState(false);
+  const handledNewRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
@@ -148,6 +155,8 @@ const STATUS_LABELS: Record<ApptStatus, string> = {
       }
     } catch {
       // Lookups failure is surfaced if user opens create modal or via main error
+    } finally {
+      setLookupsReady(true);
     }
   }, [me, authedFetch]);
 
@@ -212,11 +221,35 @@ const STATUS_LABELS: Record<ApptStatus, string> = {
     void loadBookings();
   }, [loadBookings]);
 
+  const openCreateModal = useCallback(() => {
+    inlineCustKeyRef.current = crypto.randomUUID();
+    apptKeyRef.current = crypto.randomUUID();
+    createdInlineCustIdRef.current = null;
+    setEditing(null);
+    setCustomerId(customers[0]?.id ?? '');
+    setInlineNewCust(false);
+    setNewCustName('');
+    setNewCustPhone('');
+    setService(me?.preset?.services[0] ?? '');
+    setDateInput(selectedDay);
+    setTimeInput('10:00');
+    setPractitionerId('');
+    setChargeRupees('0');
+    setStatusInput('booked');
+    setNotes('');
+    setModalOpen(true);
+  }, [customers, me?.preset?.services, selectedDay]);
+
   useEffect(() => {
-    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('new') === '1') {
-      setModalOpen(true);
+    if (!me || !lookupsReady || handledNewRef.current) {
+      return;
     }
-  }, []);
+    if (searchParams.get('new') === '1') {
+      handledNewRef.current = true;
+      openCreateModal();
+      router.replace('/bookings');
+    }
+  }, [me, lookupsReady, searchParams, openCreateModal, router]);
 
   const countsByDay = useMemo(() => {
     const map = new Map<string, number>();
@@ -238,25 +271,6 @@ const STATUS_LABELS: Record<ApptStatus, string> = {
       return true;
     });
   }, [items, selectedDay, statusFilter, tz]);
-
-  function openCreateModal() {
-    inlineCustKeyRef.current = crypto.randomUUID();
-    apptKeyRef.current = crypto.randomUUID();
-    createdInlineCustIdRef.current = null;
-    setEditing(null);
-    setCustomerId(customers[0]?.id ?? '');
-    setInlineNewCust(false);
-    setNewCustName('');
-    setNewCustPhone('');
-    setService(me?.preset?.services[0] ?? '');
-    setDateInput(selectedDay);
-    setTimeInput('10:00');
-    setPractitionerId('');
-    setChargeRupees('0');
-    setStatusInput('booked');
-    setNotes('');
-    setModalOpen(true);
-  }
 
   function openEditModal(item: AppointmentItem) {
     setEditing(item);
@@ -803,5 +817,13 @@ const STATUS_LABELS: Record<ApptStatus, string> = {
         onLogged={() => void loadBookings({ force: true })}
       />
     </AppShell>
+  );
+}
+
+export default function BookingsPage() {
+  return (
+    <Suspense fallback={null}>
+      <BookingsPageContent />
+    </Suspense>
   );
 }

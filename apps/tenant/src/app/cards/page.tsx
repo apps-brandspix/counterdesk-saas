@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus, Search } from 'lucide-react';
 import { CARD_STATUS_KEYS, type CardStatusKey } from '@counterdesk/contracts/domain';
 import { canTenant } from '@counterdesk/contracts/permissions';
@@ -51,8 +52,11 @@ const CARD_TONE: Record<CardStatusKey, PillTone> = {
   closed: 'grey',
 };
 
-export default function CardsPage() {
+function CardsPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { me, authedFetch } = useAuth();
+  const handledNewRef = useRef(false);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<CardStatusKey | 'all'>('all');
   const [items, setItems] = useState<ServiceCardItem[]>([]);
@@ -109,11 +113,29 @@ export default function CardsPage() {
     void loadCards();
   }, [loadCards]);
 
+  const openCreateModal = useCallback(() => {
+    createKeyRef.current = crypto.randomUUID();
+    setCustomerId((prev) => prev || customers[0]?.id || '');
+    setItemText('');
+    setIssueText('');
+    setAmountRupees('0');
+    setAdvanceRupees('0');
+    setDueOn('');
+    setVisitsTotal('');
+    setWarrantyDays('');
+    setCreateOpen(true);
+  }, [customers]);
+
   useEffect(() => {
-    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('new') === '1') {
-      setCreateOpen(true);
+    if (!me || loading || handledNewRef.current) {
+      return;
     }
-  }, []);
+    if (searchParams.get('new') === '1') {
+      handledNewRef.current = true;
+      openCreateModal();
+      router.replace('/cards');
+    }
+  }, [me, loading, searchParams, openCreateModal, router]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -182,7 +204,7 @@ export default function CardsPage() {
       title={`${cardLabel}s`}
       primaryAction={
         canTenant(me.role, 'cards.create') ? (
-          <Button variant="primary" onClick={() => setCreateOpen(true)}>
+          <Button variant="primary" onClick={openCreateModal}>
             <Plus className="h-4 w-4" />
             New card
           </Button>
@@ -240,7 +262,7 @@ export default function CardsPage() {
             description="Create a card to track status, visits or warranty, and payments."
             action={
               canTenant(me.role, 'cards.create') ? (
-                <Button variant="primary" onClick={() => setCreateOpen(true)}>
+                <Button variant="primary" onClick={openCreateModal}>
                   + New card
                 </Button>
               ) : null
@@ -455,5 +477,13 @@ export default function CardsPage() {
         </form>
       </ModalDialog>
     </AppShell>
+  );
+}
+
+export default function CardsPage() {
+  return (
+    <Suspense fallback={null}>
+      <CardsPageContent />
+    </Suspense>
   );
 }
