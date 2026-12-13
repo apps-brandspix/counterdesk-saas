@@ -121,3 +121,27 @@ export function minorToInput(minor: number, _currency = 'INR'): string {
   }
   return `${whole}.${String(frac).padStart(2, '0')}`;
 }
+
+/**
+ * Escapes a single CSV cell: prefixes dangerous leading formula characters (=, +, -, @, tab, CR)
+ * with a single quote to prevent spreadsheet formula injection, and doubles internal quotes.
+ */
+export function escapeCsvCell(value: string | number | boolean | null | undefined): string {
+  let str = value === null || value === undefined ? '' : String(value);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  return `"${str.replace(/"/g, '""')}"`;
+}
+
+/**
+ * Serializes headers and rows into RFC 4180 CSV with formula-injection protection.
+ */
+export function toCsv(
+  headers: readonly string[],
+  rows: ReadonlyArray<ReadonlyArray<string | number | boolean | null | undefined>>,
+): string {
+  const headerLine = headers.map((h) => escapeCsvCell(h)).join(',');
+  const bodyLines = rows.map((row) => row.map((cell) => escapeCsvCell(cell)).join(','));
+  return [headerLine, ...bodyLines].join('\r\n');
+}

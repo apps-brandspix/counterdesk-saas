@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { toCsv } from '@counterdesk/contracts/domain';
 import {
   createColumnHelper,
   flexRender,
@@ -136,14 +137,19 @@ export default function MasterTenantsPage() {
   });
 
   const exportCsv = () => {
-    const header = 'Name,Type,Plan,Status,MonthlyAppts,Users,Created\n';
-    const body = rows
-      .map(
-        (r) =>
-          `"${r.name}","${r.business_type_label}","${r.plan_name ?? ''}","${r.status}",${r.monthly_appointments},${r.user_count},"${String(r.created_at).slice(0, 10)}"`,
-      )
-      .join('\n');
-    const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8' });
+    const csv = toCsv(
+      ['Name', 'Type', 'Plan', 'Status', 'MonthlyAppts', 'Users', 'Created'],
+      rows.map((r) => [
+        r.name,
+        r.business_type_label,
+        r.plan_name ?? '',
+        r.status,
+        r.monthly_appointments,
+        r.user_count,
+        String(r.created_at).slice(0, 10),
+      ]),
+    );
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
