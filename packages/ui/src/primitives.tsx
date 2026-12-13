@@ -128,7 +128,7 @@ export function Avatar({ name }: { name: string }) {
   return (
     <span
       aria-hidden="true"
-      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--cd-accent-subtle)] text-xs font-semibold text-[var(--cd-accent)]"
+      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--cd-accent-subtle)] text-xs font-semibold text-[var(--cd-accent-text)]"
     >
       {initials}
     </span>
@@ -250,7 +250,7 @@ export function ForbiddenState({ message }: { message?: string }) {
 
 export function LoadingRows({ count = 4 }: { count?: number }) {
   return (
-    <div className="flex flex-col gap-2" aria-busy="true" aria-label="Loading">
+    <div role="status" className="flex flex-col gap-2" aria-busy="true" aria-label="Loading">
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
@@ -282,7 +282,7 @@ export function UsageBar({
       <div className="flex items-center justify-between text-xs">
         <span className="font-medium text-[var(--cd-text)]">{label}</span>
         <span className="font-mono tabular-nums text-[var(--cd-text-muted)]">
-          {used} / {limit ?? '∞'}
+          {used} / {limit ?? 'âˆž'}
         </span>
       </div>
       {limit ? (
@@ -302,7 +302,14 @@ export function SegmentedProgress({
   totalSteps?: number;
 }) {
   return (
-    <div className="flex gap-1" aria-label={`Step ${currentStep} of ${totalSteps}`}>
+    <div
+      role="progressbar"
+      aria-valuenow={currentStep}
+      aria-valuemin={0}
+      aria-valuemax={totalSteps}
+      className="flex gap-1"
+      aria-label={`Step ${currentStep} of ${totalSteps}`}
+    >
       {Array.from({ length: totalSteps }).map((_, idx) => (
         <span
           key={idx}

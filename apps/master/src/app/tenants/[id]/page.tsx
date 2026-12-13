@@ -237,7 +237,7 @@ export default function MasterTenantDetailPage() {
                 onClick={() =>
                   void handleAction(`/admin/v1/tenants/${detail.tenant.id}/reactivate`)
                 }
-                className="min-h-[40px] rounded-md border border-[var(--cd-accent)] px-4 text-sm font-medium text-[var(--cd-accent)]"
+                className="min-h-[40px] rounded-md border border-[var(--cd-accent)] px-4 text-sm font-medium text-[var(--cd-accent-text)]"
               >
                 Reactivate
               </button>

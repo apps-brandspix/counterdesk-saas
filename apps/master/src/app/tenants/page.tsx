@@ -251,7 +251,12 @@ export default function MasterTenantsPage() {
         </div>
       ) : null}
 
-      <div className="hidden overflow-x-auto rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] md:block">
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Tenants table"
+        className="hidden overflow-x-auto rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)] md:block"
+      >
         <table className="w-full border-collapse text-left text-sm">
           <thead>
             {table.getHeaderGroups().map((hg) => (

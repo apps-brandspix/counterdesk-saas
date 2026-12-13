@@ -182,7 +182,7 @@ export default function CustomersPage() {
                       href={`/customers/${cust.id}`}
                       className="flex min-w-0 flex-1 items-center gap-3"
                     >
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--cd-accent-subtle)] text-xs font-semibold text-[var(--cd-accent)]">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--cd-accent-subtle)] text-xs font-semibold text-[var(--cd-accent-text)]">
                         {getInitials(cust.name)}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -197,7 +197,7 @@ export default function CustomersPage() {
                           ) : null}
                         </div>
                         <p className="truncate text-xs text-[var(--cd-text-muted)]">
-                          <span className="font-mono">{cust.phone_e164}</span> ·{' '}
+                          <span className="font-mono">{cust.phone_e164}</span> Â·{' '}
                           {formatCustomerMeta({
                             visitCount: cust.visit_count,
                             cardCount: cust.card_count,
@@ -213,7 +213,7 @@ export default function CustomersPage() {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Message ${cust.name} on WhatsApp`}
-                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-accent)] hover:bg-[var(--cd-surface-muted)]"
+                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-accent-text)] hover:bg-[var(--cd-surface-muted)]"
                     >
                       <MessageSquare className="h-4 w-4" />
                     </a>

@@ -109,7 +109,7 @@ export default function MasterSettingsPage() {
             onClick={() => setTab(t)}
             className={`min-h-[38px] rounded-md px-3 text-xs font-medium capitalize ${
               tab === t
-                ? 'bg-[var(--cd-accent-subtle)] text-[var(--cd-accent)]'
+                ? 'bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]'
                 : 'text-[var(--cd-text-muted)]'
             }`}
           >

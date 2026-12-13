@@ -202,7 +202,7 @@ export default function TodayPage() {
             <SurfaceCard className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-[var(--cd-text)]">Today&apos;s schedule</h2>
-                <Link href="/bookings" className="text-xs font-medium text-[var(--cd-accent)]">
+                <Link href="/bookings" className="text-xs font-medium text-[var(--cd-accent-text)]">
                   View all
                 </Link>
               </div>
@@ -217,7 +217,7 @@ export default function TodayPage() {
                           {row.customer_name}
                         </p>
                         <p className="truncate text-xs text-[var(--cd-text-muted)]">
-                          {formatTimeInZone(row.starts_at, tz)} · {row.service}
+                          {formatTimeInZone(row.starts_at, tz)} Â· {row.service}
                         </p>
                       </div>
                       {(() => {
@@ -265,7 +265,7 @@ export default function TodayPage() {
                           {row.customer_name}
                         </p>
                         <p className="truncate text-xs text-[var(--cd-text-muted)]">
-                          {formatTimeInZone(row.starts_at, tz)} · {row.service}
+                          {formatTimeInZone(row.starts_at, tz)} Â· {row.service}
                         </p>
                       </div>
                       {row.reminder_opened_at ? (
@@ -298,7 +298,7 @@ export default function TodayPage() {
             <SurfaceCard className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-[var(--cd-text)]">{readyLabel}</h2>
-                <Link href="/cards" className="text-xs font-medium text-[var(--cd-accent)]">
+                <Link href="/cards" className="text-xs font-medium text-[var(--cd-accent-text)]">
                   {formatCount(data.counters.open_cards, 'open card', 'open cards')}
                 </Link>
               </div>
@@ -319,7 +319,7 @@ export default function TodayPage() {
                           {card.customer_name}
                         </Link>
                         <p className="truncate text-xs text-[var(--cd-text-muted)]">
-                          {card.item} · Balance {formatMoney(card.balance_minor, currency)}
+                          {card.item} Â· Balance {formatMoney(card.balance_minor, currency)}
                         </p>
                       </div>
                       {card.notify_opened_at ? (

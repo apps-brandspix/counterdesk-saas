@@ -495,7 +495,7 @@ function BookingsPageContent() {
               onClick={() => setStatusFilter(st)}
               className={`min-h-[36px] rounded-full border px-3 text-xs font-medium ${
                 statusFilter === st
-                  ? 'border-[var(--cd-accent)] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent)]'
+                  ? 'border-[var(--cd-accent)] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]'
                   : 'border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text-muted)]'
               }`}
             >
@@ -541,8 +541,8 @@ function BookingsPageContent() {
                   </p>
                   <p className="truncate text-xs text-[var(--cd-text-muted)]">
                     {item.service}
-                    {item.practitioner_name ? ` · ${item.practitioner_name}` : ''}
-                    {item.price_minor > 0 ? ` · ${formatMoney(item.price_minor, currency)}` : ''}
+                    {item.practitioner_name ? ` Â· ${item.practitioner_name}` : ''}
+                    {item.price_minor > 0 ? ` Â· ${formatMoney(item.price_minor, currency)}` : ''}
                   </p>
                 </div>
 
@@ -619,7 +619,7 @@ function BookingsPageContent() {
                   <button
                     type="button"
                     onClick={() => setInlineNewCust((v) => !v)}
-                    className="text-xs font-medium text-[var(--cd-accent)] underline"
+                    className="text-xs font-medium text-[var(--cd-accent-text)] underline"
                   >
                     {inlineNewCust ? 'Pick existing' : '+ New customer'}
                   </button>
@@ -792,7 +792,7 @@ function BookingsPageContent() {
           </div>
 
           {error && error.includes('Billing') ? (
-            <Link href="/billing" className="text-xs font-medium text-[var(--cd-accent)] underline">
+            <Link href="/billing" className="text-xs font-medium text-[var(--cd-accent-text)] underline">
               Open Billing to upgrade plan
             </Link>
           ) : null}

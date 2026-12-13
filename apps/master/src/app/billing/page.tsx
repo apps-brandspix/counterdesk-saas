@@ -100,7 +100,12 @@ export default function MasterBillingPage() {
       <div className="flex flex-col gap-5">
         <section className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4">
           <h2 className="mb-3 text-sm font-semibold">Invoices ({invoices.length})</h2>
-          <div className="overflow-x-auto">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Invoices table"
+            className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+          >
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-[var(--cd-border)] text-[var(--cd-text-muted)]">

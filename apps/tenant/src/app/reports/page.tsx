@@ -59,7 +59,7 @@ function formatReportCell(
   tz: string,
 ): string {
   if (val === null || val === undefined) {
-    return '—';
+    return 'â€”';
   }
   const fmt =
     COLUMN_FORMATS[key] ??
@@ -180,7 +180,7 @@ export default function ReportsPage() {
                   onClick={() => setReportName(rt.key)}
                   className={`min-h-[48px] rounded-full border px-4 text-xs font-medium ${
                     reportName === rt.key
-                      ? 'border-[var(--cd-accent)] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent)]'
+                      ? 'border-[var(--cd-accent)] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]'
                       : 'border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text-muted)]'
                   }`}
                 >
@@ -246,7 +246,13 @@ export default function ReportsPage() {
                 </SurfaceCard>
               ) : null}
 
-              <SurfaceCard className="overflow-x-auto p-0">
+              <SurfaceCard className="p-0">
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Report data table"
+                  className="overflow-x-auto rounded-[var(--cd-radius-lg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+                >
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
                     <tr className="border-b border-[var(--cd-border)]">
@@ -275,6 +281,7 @@ export default function ReportsPage() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               </SurfaceCard>
             </>
           )}

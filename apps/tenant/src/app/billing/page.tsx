@@ -284,7 +284,7 @@ export default function BillingPage() {
                   onClick={() => setPeriod('month')}
                   className={`min-h-[38px] rounded-md border px-3 text-xs font-medium ${
                     period === 'month'
-                      ? 'border-[var(--cd-accent)] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent)]'
+                      ? 'border-[var(--cd-accent)] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]'
                       : 'border-[var(--cd-border)] text-[var(--cd-text-muted)]'
                   }`}
                 >
@@ -295,7 +295,7 @@ export default function BillingPage() {
                   onClick={() => setPeriod('year')}
                   className={`min-h-[38px] rounded-md border px-3 text-xs font-medium ${
                     period === 'year'
-                      ? 'border-[var(--cd-accent)] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent)]'
+                      ? 'border-[var(--cd-accent)] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]'
                       : 'border-[var(--cd-border)] text-[var(--cd-text-muted)]'
                   }`}
                 >
@@ -365,8 +365,8 @@ export default function BillingPage() {
                         {inv.number}
                       </p>
                       <p className="text-xs text-[var(--cd-text-muted)]">
-                        {formatDateInZone(String(inv.issued_at), me.active_tenant?.timezone ?? 'UTC')} · Tax{' '}
-                        {formatMoney(inv.tax_minor, inv.currency)} · Total{' '}
+                        {formatDateInZone(String(inv.issued_at), me.active_tenant?.timezone ?? 'UTC')} Â· Tax{' '}
+                        {formatMoney(inv.tax_minor, inv.currency)} Â· Total{' '}
                         {formatMoney(inv.total_minor, inv.currency)}
                       </p>
                     </div>
@@ -391,7 +391,7 @@ export default function BillingPage() {
                 {overview.payments.map((p) => (
                   <li key={p.id} className="flex items-center justify-between py-2 text-xs">
                     <span>
-                      {formatDateInZone(String(p.created_at), me.active_tenant?.timezone ?? 'UTC')} · {p.gateway.toUpperCase()} ·{' '}
+                      {formatDateInZone(String(p.created_at), me.active_tenant?.timezone ?? 'UTC')} Â· {p.gateway.toUpperCase()} Â·{' '}
                       {p.status}
                       {p.failure_reason ? ` (${p.failure_reason})` : ''}
                     </span>

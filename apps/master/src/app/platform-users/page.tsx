@@ -111,7 +111,12 @@ export default function MasterPlatformUsersPage() {
         </form>
       ) : null}
 
-      <div className="overflow-x-auto rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)]">
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Platform users table"
+        className="overflow-x-auto rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+      >
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-[var(--cd-border)] text-[var(--cd-text-muted)]">

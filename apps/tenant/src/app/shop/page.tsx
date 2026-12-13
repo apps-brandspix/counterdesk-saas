@@ -437,7 +437,7 @@ export default function ShopPage() {
                 Install as an app, manage sample data, or export workspace records.
               </p>
               {isIosSafari ? (
-                <p className="mt-1 text-xs text-[var(--cd-accent)]">
+                <p className="mt-1 text-xs text-[var(--cd-accent-text)]">
                   On iPhone/iPad: tap Share, then Add to Home Screen.
                 </p>
               ) : null}

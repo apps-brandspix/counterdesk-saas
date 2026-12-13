@@ -267,7 +267,7 @@ export default function TenantLoginPage() {
                         setChannel((c) => (c === 'sms' ? 'email' : 'sms'));
                         setError(null);
                       }}
-                      className="font-medium text-[var(--cd-accent)] underline"
+                      className="font-medium text-[var(--cd-accent-text)] underline"
                     >
                       {channel === 'sms' ? 'Use email instead' : 'Use mobile number instead'}
                     </button>
@@ -328,7 +328,7 @@ export default function TenantLoginPage() {
                       <button
                         type="button"
                         onClick={handleRequestOtp}
-                        className="font-medium text-[var(--cd-accent)] underline"
+                        className="font-medium text-[var(--cd-accent-text)] underline"
                       >
                         Resend OTP
                       </button>
@@ -377,7 +377,7 @@ export default function TenantLoginPage() {
                       setMode('otp');
                       setError(null);
                     }}
-                    className="font-medium text-[var(--cd-accent)] underline"
+                    className="font-medium text-[var(--cd-accent-text)] underline"
                   >
                     Sign in with OTP instead
                   </button>
@@ -388,7 +388,7 @@ export default function TenantLoginPage() {
 
           <p className="mt-4 text-center text-xs text-[var(--cd-text-muted)]">
             New business?{' '}
-            <Link href="/setup" className="font-medium text-[var(--cd-accent)] underline">
+            <Link href="/setup" className="font-medium text-[var(--cd-accent-text)] underline">
               Create workspace
             </Link>
           </p>

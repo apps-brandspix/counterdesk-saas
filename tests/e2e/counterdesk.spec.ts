@@ -70,7 +70,8 @@ function signStripe(body: string): string {
 async function loginTenantUi(page: Page, identifier: string, password = DEV_PASSWORD) {
   await page.goto(`${BASE_ORIGIN}/login`);
   await expect(page).toHaveURL(/\/app\/login/);
-  await page.getByRole('button', { name: 'Password', exact: true }).click();
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: 'Sign in with password', exact: true }).click();
   await page.locator('#login-identifier').fill(identifier);
   await page.locator('#login-password').fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -267,7 +268,7 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
     const growthCard = masterPage.locator('div').filter({ hasText: /^Growth/ }).first();
     await growthCard.getByRole('button', { name: 'Edit limits & price' }).click();
     const editForm = masterPage.locator('form').filter({ hasText: 'Edit Growth' });
-    const maxUsersInput = editForm.locator('input[type="number"]').nth(1);
+    const maxUsersInput = editForm.locator('#plan-max-users');
     await maxUsersInput.fill('5');
     await editForm.getByRole('button', { name: 'Save changes' }).click();
     await expect(editForm).toHaveCount(0);
@@ -295,12 +296,14 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
       .getByRole('button', { name: 'Edit limits & price' })
       .click();
     const restoreForm = masterPage.locator('form').filter({ hasText: 'Edit Growth' });
-    await restoreForm.locator('input[type="number"]').nth(1).fill('6');
+    await restoreForm.locator('#plan-max-users').fill('6');
     await restoreForm.getByRole('button', { name: 'Save changes' }).click();
 
     // Scenario E: Master suspends Sri Mobile Care -> Tenant Owner immediately gets suspended banner & writes fail with tenant_suspended
     await masterPage.goto(`${MASTER_URL}/tenants/${SEED_IDS.tenants.mobileShop}`);
     await masterPage.getByRole('button', { name: 'Suspend' }).click();
+    await masterPage.locator('#suspend-reason').fill('E2E suspension check');
+    await masterPage.getByRole('button', { name: 'Suspend tenant' }).click();
     await expect(masterPage.getByRole('button', { name: 'Reactivate' })).toBeVisible();
 
     await tenantPage.reload();

@@ -265,7 +265,7 @@ function CardsPageContent() {
             onClick={() => setStatusFilter('all')}
             className={`min-h-[36px] rounded-full border px-3 text-xs font-medium ${
               statusFilter === 'all'
-                ? 'border-[var(--cd-accent)] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent)]'
+                ? 'border-[var(--cd-accent)] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]'
                 : 'border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text-muted)]'
             }`}
           >
@@ -278,7 +278,7 @@ function CardsPageContent() {
               onClick={() => setStatusFilter(st.key)}
               className={`min-h-[36px] rounded-full border px-3 text-xs font-medium ${
                 statusFilter === st.key
-                  ? 'border-[var(--cd-accent)] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent)]'
+                  ? 'border-[var(--cd-accent)] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]'
                   : 'border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text-muted)]'
               }`}
             >
@@ -320,7 +320,7 @@ function CardsPageContent() {
                         </p>
                         <p className="truncate text-xs text-[var(--cd-text-muted)]">
                           {card.item}
-                          {!hideClinicNotes && card.issue ? ` · ${card.issue}` : ''}
+                          {!hideClinicNotes && card.issue ? ` Â· ${card.issue}` : ''}
                         </p>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">
@@ -350,7 +350,7 @@ function CardsPageContent() {
                           {formatMoney(card.balance_minor, currency)}
                         </strong>
                         {card.due_on
-                          ? ` · Due ${formatDateInZone(String(card.due_on), me.active_tenant?.timezone ?? 'UTC')}`
+                          ? ` Â· Due ${formatDateInZone(String(card.due_on), me.active_tenant?.timezone ?? 'UTC')}`
                           : ''}
                       </span>
                       {preset?.has_visits && card.visits_total !== null ? (

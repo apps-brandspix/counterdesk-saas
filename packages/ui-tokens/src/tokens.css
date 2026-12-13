@@ -5,6 +5,7 @@
   --cd-accent: #0e7a58;
   --cd-accent-hover: #0b6347;
   --cd-accent-fg: #ffffff;
+  --cd-accent-text: #0e7a58;
   --cd-accent-subtle: #e4f3ed;
 
   --cd-bg: #f2f5f3;
@@ -62,9 +63,10 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --cd-accent: #14996e;
-  --cd-accent-hover: #18b07f;
+  --cd-accent: #0e7a58;
+  --cd-accent-hover: #0b6347;
   --cd-accent-fg: #ffffff;
+  --cd-accent-text: #34d399;
   --cd-accent-subtle: #142c22;
 
   --cd-bg: #0d1511;
@@ -97,9 +99,10 @@
   :root:not([data-theme='light']) {
     color-scheme: dark;
 
-    --cd-accent: #14996e;
-    --cd-accent-hover: #18b07f;
+    --cd-accent: #0e7a58;
+    --cd-accent-hover: #0b6347;
     --cd-accent-fg: #ffffff;
+    --cd-accent-text: #34d399;
     --cd-accent-subtle: #142c22;
 
     --cd-bg: #0d1511;
