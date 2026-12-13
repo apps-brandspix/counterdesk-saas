@@ -2,7 +2,7 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   basePath: '/app',
-  transpilePackages: ['@counterdesk/contracts', '@counterdesk/ui-tokens'],
+  transpilePackages: ['@counterdesk/contracts', '@counterdesk/ui', '@counterdesk/ui-tokens'],
   poweredByHeader: false,
   async headers() {
     return [
