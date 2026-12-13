@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { MessageSquare, Plus, Search } from 'lucide-react';
 import { buildWaMeLink } from '@counterdesk/contracts/domain';
@@ -42,6 +42,7 @@ export default function CustomersPage() {
   const [notes, setNotes] = useState('');
   const [optIn, setOptIn] = useState(true);
   const [saving, setSaving] = useState(false);
+  const createKeyRef = useRef<string>(crypto.randomUUID());
 
   const loadCustomers = useCallback(async () => {
     if (!me || !canTenant(me.role, 'customers.view')) {
@@ -72,9 +73,10 @@ export default function CustomersPage() {
     try {
       await authedFetch('/api/v1/customers', {
         method: 'POST',
-        idempotencyKey: `cust-${Date.now()}`,
+        idempotencyKey: createKeyRef.current,
         body: { name, phone, notes: notes || undefined, whatsapp_opt_in: optIn },
       });
+      createKeyRef.current = crypto.randomUUID();
       setCreateOpen(false);
       setName('');
       setPhone('');
@@ -101,7 +103,13 @@ export default function CustomersPage() {
       title="Customers"
       primaryAction={
         canTenant(me.role, 'customers.create') ? (
-          <Button variant="primary" onClick={() => setCreateOpen(true)}>
+          <Button
+            variant="primary"
+            onClick={() => {
+              createKeyRef.current = crypto.randomUUID();
+              setCreateOpen(true);
+            }}
+          >
             <Plus className="h-4 w-4" />
             New customer
           </Button>

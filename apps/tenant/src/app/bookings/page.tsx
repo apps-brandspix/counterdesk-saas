@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Check, ChevronLeft, ChevronRight, MessageSquare, Plus } from 'lucide-react';
 import { canTenant } from '@counterdesk/contracts/permissions';
@@ -100,6 +100,9 @@ export default function BookingsPage() {
   const [statusInput, setStatusInput] = useState<ApptStatus>('booked');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  const inlineCustKeyRef = useRef<string>(crypto.randomUUID());
+  const apptKeyRef = useRef<string>(crypto.randomUUID());
+  const createdInlineCustIdRef = useRef<string | null>(null);
 
   const [composer, setComposer] = useState<{
     open: boolean;
@@ -181,6 +184,9 @@ export default function BookingsPage() {
   }, [items, selectedDay, statusFilter]);
 
   function openCreateModal() {
+    inlineCustKeyRef.current = crypto.randomUUID();
+    apptKeyRef.current = crypto.randomUUID();
+    createdInlineCustIdRef.current = null;
     setEditing(null);
     setCustomerId(customers[0]?.id ?? '');
     setInlineNewCust(false);
@@ -219,12 +225,17 @@ export default function BookingsPage() {
     try {
       let targetCustomerId = customerId;
       if (!editing && inlineNewCust) {
-        const createdCust = await authedFetch<{ id: string }>('/api/v1/customers', {
-          method: 'POST',
-          idempotencyKey: `inline-cust-${Date.now()}`,
-          body: { name: newCustName, phone: newCustPhone },
-        });
-        targetCustomerId = createdCust.id;
+        if (createdInlineCustIdRef.current) {
+          targetCustomerId = createdInlineCustIdRef.current;
+        } else {
+          const createdCust = await authedFetch<{ id: string }>('/api/v1/customers', {
+            method: 'POST',
+            idempotencyKey: inlineCustKeyRef.current,
+            body: { name: newCustName, phone: newCustPhone },
+          });
+          createdInlineCustIdRef.current = createdCust.id;
+          targetCustomerId = createdCust.id;
+        }
       }
 
       const startsAt = new Date(`${dateInput}T${timeInput}:00`).toISOString();
@@ -260,7 +271,7 @@ export default function BookingsPage() {
           '/api/v1/appointments',
           {
             method: 'POST',
-            idempotencyKey: `appt-${Date.now()}`,
+            idempotencyKey: apptKeyRef.current,
             body: {
               customer_id: targetCustomerId,
               service,
@@ -277,6 +288,9 @@ export default function BookingsPage() {
         }
       }
 
+      apptKeyRef.current = crypto.randomUUID();
+      inlineCustKeyRef.current = crypto.randomUUID();
+      createdInlineCustIdRef.current = null;
       setModalOpen(false);
       await loadBookings();
     } catch (err: unknown) {

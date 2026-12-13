@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { MessageSquare, Minus, Plus } from 'lucide-react';
@@ -78,6 +78,9 @@ export default function CardDetailPage() {
   const [templateKey, setTemplateKey] = useState<'status' | 'thanks'>('status');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const statusKeyRef = useRef<{ status: CardStatusKey; key: string } | null>(null);
+  const visitKeyRef = useRef<{ delta: number; key: string } | null>(null);
+  const payKeyRef = useRef<string>(crypto.randomUUID());
 
   const load = useCallback(async () => {
     if (!me || !params.id) {
@@ -103,12 +106,16 @@ export default function CardDetailPage() {
     if (!card) {
       return;
     }
+    if (!statusKeyRef.current || statusKeyRef.current.status !== nextStatus) {
+      statusKeyRef.current = { status: nextStatus, key: crypto.randomUUID() };
+    }
     try {
       await authedFetch(`/api/v1/cards/${card.id}/status`, {
         method: 'POST',
-        idempotencyKey: `status-${card.id}-${nextStatus}-${Date.now()}`,
+        idempotencyKey: statusKeyRef.current.key,
         body: { status: nextStatus },
       });
+      statusKeyRef.current = null;
       await load();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to update status');
@@ -119,12 +126,16 @@ export default function CardDetailPage() {
     if (!card) {
       return;
     }
+    if (!visitKeyRef.current || visitKeyRef.current.delta !== delta) {
+      visitKeyRef.current = { delta, key: crypto.randomUUID() };
+    }
     try {
       await authedFetch(`/api/v1/cards/${card.id}/visits`, {
         method: 'POST',
-        idempotencyKey: `visit-${card.id}-${Date.now()}`,
+        idempotencyKey: visitKeyRef.current.key,
         body: { delta },
       });
+      visitKeyRef.current = null;
       await load();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not adjust visits');
@@ -144,13 +155,14 @@ export default function CardDetailPage() {
     try {
       await authedFetch(`/api/v1/cards/${card.id}/payments`, {
         method: 'POST',
-        idempotencyKey: `pay-${card.id}-${Date.now()}`,
+        idempotencyKey: payKeyRef.current,
         body: {
           amount_minor: amountMinor,
           method: payMethod,
           note: payNote || undefined,
         },
       });
+      payKeyRef.current = crypto.randomUUID();
       setPayOpen(false);
       setPayAmountRupees('');
       setPayNote('');

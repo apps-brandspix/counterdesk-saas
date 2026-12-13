@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Plus, Search } from 'lucide-react';
 import { CARD_STATUS_KEYS, type CardStatusKey } from '@counterdesk/contracts/domain';
@@ -70,6 +70,7 @@ export default function CardsPage() {
   const [visitsTotal, setVisitsTotal] = useState('');
   const [warrantyDays, setWarrantyDays] = useState('');
   const [saving, setSaving] = useState(false);
+  const createKeyRef = useRef<string>(crypto.randomUUID());
 
   const loadCards = useCallback(async () => {
     if (!me) {
@@ -129,7 +130,7 @@ export default function CardsPage() {
       }
       await authedFetch('/api/v1/cards', {
         method: 'POST',
-        idempotencyKey: `card-${Date.now()}`,
+        idempotencyKey: createKeyRef.current,
         body: {
           customer_id: customerId,
           item: itemText,
@@ -141,6 +142,7 @@ export default function CardsPage() {
           warranty_days: warrantyDays ? Number(warrantyDays) : null,
         },
       });
+      createKeyRef.current = crypto.randomUUID();
       setCreateOpen(false);
       setItemText('');
       setIssueText('');
