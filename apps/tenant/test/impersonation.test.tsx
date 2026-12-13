@@ -66,6 +66,7 @@ describe('Impersonation session isolation (F-18)', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('user').textContent).toBe('Normal User');
+      expect(ctxRef).not.toBeNull();
     });
 
     await ctxRef!.startImpersonation('imp-token', '2026-12-13T10:00:00.000Z');

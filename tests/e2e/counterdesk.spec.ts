@@ -67,10 +67,19 @@ function signStripe(body: string): string {
   return `t=${ts},v1=${v1}`;
 }
 
-async function loginTenantUi(page: Page, identifier: string, password = DEV_PASSWORD) {
+async function loginTenantUi(
+  page: Page,
+  identifier: string,
+  password = DEV_PASSWORD,
+  accountType: 'owner' | 'employee' = 'owner',
+) {
   await page.goto(`${BASE_ORIGIN}/login`);
   await expect(page).toHaveURL(/\/app\/login/);
   await page.waitForLoadState('networkidle');
+  const ctaName =
+    accountType === 'owner' ? 'Continue as Shop Owner' : 'Continue as Employee';
+  await page.getByRole('link', { name: ctaName }).click();
+  await expect(page).toHaveURL(new RegExp(`/app/login\\?type=${accountType}`));
   await page.getByRole('button', { name: 'Sign in with password', exact: true }).click();
   await page.locator('#login-identifier').fill(identifier);
   await page.locator('#login-password').fill(password);
@@ -167,6 +176,27 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
       }
     });
 
+    await page.goto(`${BASE_ORIGIN}/login`);
+    await expect(page).toHaveURL(/\/app\/login/);
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByRole('heading', { name: 'Welcome to Counter Desk' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Shop Owner' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Employee / Technician' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Master Admin' })).toBeVisible();
+
+    await page.getByRole('link', { name: 'Continue as Shop Owner' }).click();
+    await expect(page).toHaveURL(/\/app\/login\?type=owner/);
+    await page.getByRole('link', { name: 'All sign-in options' }).click();
+    await expect(page).toHaveURL(/\/app\/login$/);
+
+    await page.getByRole('link', { name: 'Continue as Employee' }).click();
+    await expect(page).toHaveURL(/\/app\/login\?type=employee/);
+    await page.getByRole('link', { name: 'All sign-in options' }).click();
+    await expect(page).toHaveURL(/\/app\/login$/);
+
+    await page.getByRole('link', { name: 'Continue as Admin' }).click();
+    await expect(page).toHaveURL(/\/admin\/login/);
+
     await page.goto(`${BASE_ORIGIN}/app`);
     await expect(page).toHaveURL(/\/app\/login/);
     await page.reload();
@@ -211,7 +241,7 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
     // Invited practitioner logs in -> only permitted nav/routes appear (no Customers tab, no Team/Billing on /shop)
     const empCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const empPage = await empCtx.newPage();
-    await loginTenantUi(empPage, invitedEmpEmail, invitedEmpPass);
+    await loginTenantUi(empPage, invitedEmpEmail, invitedEmpPass, 'employee');
 
     await expect(empPage.locator('aside').getByRole('link', { name: 'Today' })).toBeVisible();
     await expect(empPage.locator('aside').getByRole('link', { name: 'Bookings' })).toBeVisible();
@@ -491,6 +521,24 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
       { width: 1024, height: 768 },
       { width: 1440, height: 900 },
     ];
+
+    // Unauthenticated welcome selection page checks (desktop, mobile, dark mode, WCAG AA)
+    const wCtx = await browser.newContext({ viewport: { width: 360, height: 800 } });
+    const wPage = await wCtx.newPage();
+    await wPage.goto(`${BASE_ORIGIN}/login`);
+    await wPage.waitForLoadState('networkidle');
+    await assertNoHorizontalOverflow(wPage, 'welcome:/login@360');
+    await assertWcagAA(wPage, 'welcome:/login@360');
+    await wPage.setViewportSize({ width: 1440, height: 900 });
+    await assertNoHorizontalOverflow(wPage, 'welcome:/login@1440');
+    await assertWcagAA(wPage, 'welcome:/login@1440');
+    await wPage.setViewportSize({ width: 390, height: 844 });
+    await wPage.emulateMedia({ colorScheme: 'dark' });
+    await wPage.goto(`${BASE_ORIGIN}/login`);
+    await wPage.waitForLoadState('networkidle');
+    await assertNoHorizontalOverflow(wPage, 'welcome:/login@390-dark');
+    await assertWcagAA(wPage, 'welcome:/login@390-dark');
+    await wCtx.close();
 
     // Use a single authenticated session across responsive viewports to stay under the 10/min login rate limit
     const tCtx = await browser.newContext({ viewport: viewports[0] });

@@ -1,17 +1,157 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { ArrowLeft, ArrowRight, ShieldCheck, Store, Wrench } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
 import { Button, ErrorBanner, Input, SurfaceCard } from '../../components/ui/primitives';
 
 const OTP_LENGTH = 6;
 
-export default function TenantLoginPage() {
+type LoginAccountType = 'owner' | 'employee';
+
+interface AccountCardConfig {
+  id: string;
+  title: string;
+  description: string;
+  cta: string;
+  href: string;
+  external?: boolean;
+  icon: React.ComponentType<{ className?: string }>;
+  iconContainerClass: string;
+}
+
+const ACCOUNT_CARDS: AccountCardConfig[] = [
+  {
+    id: 'owner',
+    title: 'Shop Owner',
+    description: 'Manage your business, appointments, customers, employees and payments.',
+    cta: 'Continue as Shop Owner',
+    href: '/login?type=owner',
+    icon: Store,
+    iconContainerClass: 'bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]',
+  },
+  {
+    id: 'employee',
+    title: 'Employee / Technician',
+    description: 'View assigned work, update service cards and manage your daily activities.',
+    cta: 'Continue as Employee',
+    href: '/login?type=employee',
+    icon: Wrench,
+    iconContainerClass: 'bg-[var(--cd-status-blue-bg)] text-[var(--cd-status-blue-fg)]',
+  },
+  {
+    id: 'admin',
+    title: 'Master Admin',
+    description:
+      'Manage businesses, platform users, subscriptions, plans and platform settings.',
+    cta: 'Continue as Admin',
+    href: '/admin/login',
+    external: true,
+    icon: ShieldCheck,
+    iconContainerClass: 'bg-[var(--cd-status-grey-bg)] text-[var(--cd-status-grey-fg)]',
+  },
+];
+
+function AccountSelectionWelcome() {
+  return (
+    <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-[var(--cd-bg)] px-4 py-10 sm:px-6 lg:px-8">
+      <div className="w-full max-w-5xl">
+        {/* Centered brand header */}
+        <header className="mx-auto max-w-xl text-center">
+          <div className="inline-flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] bg-[var(--cd-accent)] font-[family-name:var(--cd-font-display)] text-sm font-bold text-[var(--cd-accent-fg)]"
+            >
+              CD
+            </span>
+            <span className="font-[family-name:var(--cd-font-display)] text-lg font-bold tracking-tight text-[var(--cd-text)]">
+              Counter Desk
+            </span>
+          </div>
+          <p className="mt-1.5 text-sm text-[var(--cd-text-muted)]">
+            One platform. Everything your business needs.
+          </p>
+
+          <h1 className="mt-8 font-[family-name:var(--cd-font-display)] text-2xl font-bold tracking-tight text-[var(--cd-text)] sm:text-3xl">
+            Welcome to Counter Desk
+          </h1>
+          <p className="mt-2 text-sm text-[var(--cd-text-muted)] sm:text-base">
+            Choose how you want to sign in.
+          </p>
+        </header>
+
+        {/* Three equal-width account selection cards */}
+        <section
+          aria-label="Account sign-in options"
+          className="mt-8 grid grid-cols-1 gap-4 min-[900px]:grid-cols-3 min-[900px]:gap-5"
+        >
+          {ACCOUNT_CARDS.map((card) => {
+            const Icon = card.icon;
+            const ctaClasses =
+              'inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[8px] bg-[var(--cd-accent)] px-4 py-2.5 text-sm font-medium text-[var(--cd-accent-fg)] transition-colors hover:bg-[var(--cd-accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--cd-surface)]';
+
+            return (
+              <article
+                key={card.id}
+                className="flex h-full flex-col justify-between rounded-[8px] border border-[var(--cd-border)] bg-[var(--cd-surface)] p-6 transition-colors hover:border-[var(--cd-border-strong)]"
+              >
+                <div>
+                  <div
+                    className={`inline-flex h-11 w-11 items-center justify-center rounded-[8px] ${card.iconContainerClass}`}
+                  >
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <h2 className="mt-5 font-[family-name:var(--cd-font-display)] text-lg font-semibold text-[var(--cd-text)]">
+                    {card.title}
+                  </h2>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--cd-text-muted)]">
+                    {card.description}
+                  </p>
+                </div>
+
+                <div className="mt-6 pt-2">
+                  {card.external ? (
+                    <a href={card.href} className={ctaClasses}>
+                      <span>{card.cta}</span>
+                      <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <Link href={card.href} className={ctaClasses}>
+                      <span>{card.cta}</span>
+                      <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    </Link>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </section>
+
+        <footer className="mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center text-xs text-[var(--cd-text-muted)]">
+          <span>14-day trial, no card needed.</span>
+          <span aria-hidden="true">·</span>
+          <span>
+            New business?{' '}
+            <Link
+              href="/setup"
+              className="font-medium text-[var(--cd-accent-text)] underline underline-offset-2 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+            >
+              Create workspace
+            </Link>
+          </span>
+        </footer>
+      </div>
+    </main>
+  );
+}
+
+function TenantSignInForm({ accountType }: { accountType: LoginAccountType }) {
   const router = useRouter();
-  const { me, setSessionTokens } = useAuth();
+  const { setSessionTokens } = useAuth();
   const [mode, setMode] = useState<'otp' | 'password'>('otp');
 
   // OTP state (phone-first)
@@ -32,12 +172,6 @@ export default function TenantLoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (me) {
-      router.replace('/today');
-    }
-  }, [me, router]);
-
-  useEffect(() => {
     if (resendSec <= 0) {
       return;
     }
@@ -51,6 +185,7 @@ export default function TenantLoginPage() {
       : emailInput.trim();
 
   const otpCode = otpDigits.join('');
+  const isOwner = accountType === 'owner';
 
   const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -180,11 +315,14 @@ export default function TenantLoginPage() {
         <div>
           <p className="font-[family-name:var(--cd-font-display)] text-xl font-bold">Counter Desk</p>
           <h2 className="mt-8 max-w-md font-[family-name:var(--cd-font-display)] text-4xl font-bold leading-tight">
-            Run your front desk without missing a follow-up.
+            {isOwner
+              ? 'Run your front desk without missing a follow-up.'
+              : 'Stay on top of assigned jobs and daily cards.'}
           </h2>
           <p className="mt-4 max-w-sm text-sm text-[var(--cd-sidebar-muted)]">
-            Appointments, customers, service cards, and click-to-chat WhatsApp reminders in one
-            calm workspace.
+            {isOwner
+              ? 'Appointments, customers, service cards, and click-to-chat WhatsApp reminders in one calm workspace.'
+              : 'Update service card status, check today’s schedule, and coordinate with your shop team.'}
           </p>
         </div>
         <p className="text-xs text-[var(--cd-sidebar-muted)]">14-day trial, no card needed.</p>
@@ -192,12 +330,24 @@ export default function TenantLoginPage() {
 
       <section className="flex items-center justify-center p-4 sm:p-8">
         <div className="w-full max-w-md">
+          <div className="mb-4">
+            <Link
+              href="/login"
+              className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-medium text-[var(--cd-text-muted)] hover:text-[var(--cd-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>All sign-in options</span>
+            </Link>
+          </div>
+
           <div className="mb-6">
             <h1 className="font-[family-name:var(--cd-font-display)] text-2xl font-bold text-[var(--cd-text)]">
-              Sign in to Counter Desk
+              {isOwner ? 'Shop Owner sign in' : 'Employee & Technician sign in'}
             </h1>
             <p className="mt-1 text-sm text-[var(--cd-text-muted)]">
-              14-day trial, no card needed.
+              {isOwner
+                ? '14-day trial, no card needed.'
+                : 'Use the mobile number or email invited by your shop owner.'}
             </p>
           </div>
 
@@ -249,7 +399,7 @@ export default function TenantLoginPage() {
                         id="otp-email"
                         type="email"
                         required
-                        placeholder="owner@shop.in"
+                        placeholder={isOwner ? 'owner@shop.in' : 'staff@shop.in'}
                         value={emailInput}
                         onChange={(e) => setEmailInput(e.target.value)}
                       />
@@ -386,14 +536,45 @@ export default function TenantLoginPage() {
             )}
           </SurfaceCard>
 
-          <p className="mt-4 text-center text-xs text-[var(--cd-text-muted)]">
-            New business?{' '}
-            <Link href="/setup" className="font-medium text-[var(--cd-accent-text)] underline">
-              Create workspace
-            </Link>
-          </p>
+          {isOwner ? (
+            <p className="mt-4 text-center text-xs text-[var(--cd-text-muted)]">
+              New business?{' '}
+              <Link href="/setup" className="font-medium text-[var(--cd-accent-text)] underline">
+                Create workspace
+              </Link>
+            </p>
+          ) : null}
         </div>
       </section>
     </main>
+  );
+}
+
+function TenantLoginRouter() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { me } = useAuth();
+  const rawType = searchParams.get('type');
+  const accountType: LoginAccountType | null =
+    rawType === 'owner' ? 'owner' : rawType === 'employee' ? 'employee' : null;
+
+  useEffect(() => {
+    if (me) {
+      router.replace('/today');
+    }
+  }, [me, router]);
+
+  if (!accountType) {
+    return <AccountSelectionWelcome />;
+  }
+
+  return <TenantSignInForm accountType={accountType} />;
+}
+
+export default function TenantLoginPage() {
+  return (
+    <Suspense fallback={<AccountSelectionWelcome />}>
+      <TenantLoginRouter />
+    </Suspense>
   );
 }

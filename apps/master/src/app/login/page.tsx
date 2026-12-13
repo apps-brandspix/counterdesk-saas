@@ -204,6 +204,14 @@ export default function MasterLoginPage() {
             </button>
           </form>
         )}
+        <div className="mt-5 border-t border-[var(--cd-border)] pt-3 text-center">
+          <a
+            href="/login"
+            className="inline-flex min-h-[44px] items-center text-xs font-medium text-[var(--cd-text-muted)] hover:text-[var(--cd-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+          >
+            ← All sign-in options
+          </a>
+        </div>
       </div>
     </main>
   );

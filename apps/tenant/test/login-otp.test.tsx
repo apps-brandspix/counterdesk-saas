@@ -3,8 +3,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TenantLoginPage from '../src/app/login/page';
 
+let mockSearch = '';
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(mockSearch),
 }));
 
 const stableAuth = {
@@ -16,16 +19,54 @@ vi.mock('../src/lib/auth-context', () => ({
   useAuth: () => stableAuth,
 }));
 
-describe('TenantLoginPage C1 layout & 6-box OTP (F-13)', () => {
+describe('TenantLoginPage welcome cards & C1 OTP (F-13)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    mockSearch = '';
   });
 
   afterEach(() => {
     cleanup();
   });
 
-  it('defaults to phone OTP with +91, starts 24s countdown, and supports 6-digit paste', async () => {
+  it('renders three account selection cards by default at /login', () => {
+    render(<TenantLoginPage />);
+
+    expect(screen.getByText('Counter Desk')).toBeTruthy();
+    expect(screen.getByText('One platform. Everything your business needs.')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Welcome to Counter Desk' })).toBeTruthy();
+    expect(screen.getByText('Choose how you want to sign in.')).toBeTruthy();
+
+    expect(screen.getByRole('heading', { name: 'Shop Owner' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Employee / Technician' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Master Admin' })).toBeTruthy();
+
+    expect(screen.getByRole('link', { name: /continue as shop owner/i }).getAttribute('href')).toBe(
+      '/login?type=owner',
+    );
+    expect(screen.getByRole('link', { name: /continue as employee/i }).getAttribute('href')).toBe(
+      '/login?type=employee',
+    );
+    expect(screen.getByRole('link', { name: /continue as admin/i }).getAttribute('href')).toBe(
+      '/admin/login',
+    );
+  });
+
+  it('renders employee helper copy when ?type=employee is selected', () => {
+    mockSearch = 'type=employee';
+    render(<TenantLoginPage />);
+
+    expect(
+      screen.getByRole('heading', { name: 'Employee & Technician sign in' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Use the mobile number or email invited by your shop owner.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /create workspace/i })).toBeNull();
+  });
+
+  it('defaults to phone OTP with +91, starts 24s countdown, and supports 6-digit paste for ?type=owner', async () => {
+    mockSearch = 'type=owner';
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -38,6 +79,7 @@ describe('TenantLoginPage C1 layout & 6-box OTP (F-13)', () => {
 
     render(<TenantLoginPage />);
 
+    expect(screen.getByRole('heading', { name: 'Shop Owner sign in' })).toBeTruthy();
     expect((screen.getByLabelText('Country code') as HTMLInputElement).value).toBe('+91');
     fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '9876543210' } });
     fireEvent.click(screen.getByRole('button', { name: /send otp/i }));
