@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { masterRequest } from '../../lib/admin-api';
 import { useMasterAuth } from '../../lib/master-auth-context';
@@ -8,7 +9,7 @@ import { getMasterHomeRoute } from '../../lib/master-routing';
 
 export default function MasterLoginPage() {
   const router = useRouter();
-  const { me, setSessionTokens } = useMasterAuth();
+  const { me, logout, setSessionTokens } = useMasterAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -19,12 +20,6 @@ export default function MasterLoginPage() {
   const [otpAuthUri, setOtpAuthUri] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (me) {
-      router.replace(getMasterHomeRoute(me.platform_user.role));
-    }
-  }, [me, router]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,10 +93,40 @@ export default function MasterLoginPage() {
     <main className="flex min-h-[100dvh] items-center justify-center bg-[var(--cd-bg)] p-4">
       <div className="w-full max-w-md rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-6">
         <div className="mb-5 border-b border-[var(--cd-border)] pb-3">
+          <div className="mb-2">
+            <a
+              href="/login"
+              className="text-xs font-medium text-[var(--cd-text-muted)] underline hover:text-[var(--cd-text)]"
+            >
+              ← All sign-in options
+            </a>
+          </div>
           <h1 className="text-lg font-semibold text-[var(--cd-text)]">Counter Desk Master</h1>
           <p className="text-xs text-[var(--cd-text-muted)]">
             Platform staff sign-in · TOTP MFA required
           </p>
+          {me ? (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] px-3 py-2 text-xs">
+              <span className="text-[var(--cd-text)]">
+                Active: <strong>{me.platform_user.name}</strong> ({me.platform_user.role})
+              </span>
+              <div className="flex items-center gap-2">
+                <Link
+                  href={getMasterHomeRoute(me.platform_user.role)}
+                  className="font-medium text-[var(--cd-accent-text)] underline"
+                >
+                  Open workspace
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="font-medium text-[var(--cd-text)] underline"
+                >
+                  Sign out
+                </button>
+              </div>
+            </div>
+          ) : null}
         </div>
 
         {error ? (

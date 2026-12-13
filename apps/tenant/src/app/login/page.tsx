@@ -57,9 +57,38 @@ const ACCOUNT_CARDS: AccountCardConfig[] = [
 ];
 
 function AccountSelectionWelcome() {
+  const { me, logout } = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
+
   return (
     <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-[var(--cd-bg)] px-4 py-10 sm:px-6 lg:px-8">
       <div className="w-full max-w-5xl">
+        {me ? (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[var(--cd-border)] bg-[var(--cd-surface)] px-4 py-3 text-xs">
+            <span className="text-[var(--cd-text)]">
+              Signed in as <strong>{me.user.name}</strong> ({me.role}). Choose a card below to switch accounts or resume your workspace.
+            </span>
+            <div className="flex items-center gap-2">
+              <Link
+                href={getHomeRouteForRole(me.role)}
+                className="inline-flex min-h-[36px] items-center rounded-[6px] bg-[var(--cd-accent)] px-3 font-medium text-[var(--cd-accent-fg)] hover:bg-[var(--cd-accent-hover)]"
+              >
+                Open {me.role} workspace
+              </Link>
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={() => {
+                  setSigningOut(true);
+                  void logout().finally(() => setSigningOut(false));
+                }}
+                className="inline-flex min-h-[36px] items-center rounded-[6px] border border-[var(--cd-border)] px-3 font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
+              >
+                {signingOut ? 'Signing out...' : 'Sign out'}
+              </button>
+            </div>
+          </div>
+        ) : null}
         {/* Centered brand header */}
         <header className="mx-auto max-w-xl text-center">
           <div className="inline-flex items-center gap-2.5">
@@ -152,7 +181,7 @@ function AccountSelectionWelcome() {
 
 function TenantSignInForm({ accountType }: { accountType: LoginAccountType }) {
   const router = useRouter();
-  const { setSessionTokens } = useAuth();
+  const { me, logout, setSessionTokens } = useAuth();
   const [mode, setMode] = useState<'otp' | 'password'>('otp');
 
   // OTP state (phone-first)
@@ -354,6 +383,28 @@ function TenantSignInForm({ accountType }: { accountType: LoginAccountType }) {
                 ? '14-day trial, no card needed.'
                 : 'Use the mobile number or email invited by your shop owner.'}
             </p>
+            {me ? (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 py-2 text-xs">
+                <span className="text-[var(--cd-text-muted)]">
+                  Active session: <strong className="text-[var(--cd-text)]">{me.user.name}</strong> ({me.role})
+                </span>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href={getHomeRouteForRole(me.role)}
+                    className="font-medium text-[var(--cd-accent-text)] underline"
+                  >
+                    Open workspace
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => void logout()}
+                    className="font-medium text-[var(--cd-text)] underline"
+                  >
+                    Sign out
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
 
           <SurfaceCard>
@@ -556,18 +607,10 @@ function TenantSignInForm({ accountType }: { accountType: LoginAccountType }) {
 }
 
 function TenantLoginRouter() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const { me } = useAuth();
   const rawType = searchParams.get('type');
   const accountType: LoginAccountType | null =
     rawType === 'owner' ? 'owner' : rawType === 'employee' ? 'employee' : null;
-
-  useEffect(() => {
-    if (me) {
-      router.replace(getHomeRouteForRole(me.role));
-    }
-  }, [me, router]);
 
   if (!accountType) {
     return <AccountSelectionWelcome />;
