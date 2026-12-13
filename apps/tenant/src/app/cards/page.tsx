@@ -58,11 +58,14 @@ function CardsPageContent() {
   const { me, authedFetch } = useAuth();
   const handledNewRef = useRef(false);
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<CardStatusKey | 'all'>('all');
   const [items, setItems] = useState<ServiceCardItem[]>([]);
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [customerId, setCustomerId] = useState('');
@@ -76,10 +79,36 @@ function CardsPageContent() {
   const [saving, setSaving] = useState(false);
   const createKeyRef = useRef<string>(crypto.randomUUID());
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(query.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const loadCustomers = useCallback(async () => {
+    if (!me || !canTenant(me.role, 'customers.view')) {
+      return;
+    }
+    try {
+      const custRes = await authedFetch<{ items: CustomerOption[] }>('/api/v1/customers?limit=100');
+      setCustomers(custRes.items);
+    } catch {
+      // handled when creating a card
+    }
+  }, [me, authedFetch]);
+
+  useEffect(() => {
+    void loadCustomers();
+  }, [loadCustomers]);
+
   const loadCards = useCallback(async () => {
     if (!me) {
       return;
     }
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     setError(null);
     try {
@@ -87,30 +116,33 @@ function CardsPageContent() {
       if (statusFilter !== 'all') {
         params.set('status', statusFilter);
       }
-      if (query.trim()) {
-        params.set('q', query.trim());
+      if (debouncedQuery) {
+        params.set('q', debouncedQuery);
       }
       const res = await authedFetch<{ items: ServiceCardItem[] }>(
         `/api/v1/cards?${params.toString()}`,
+        { signal: controller.signal },
       );
-      setItems(res.items);
-
-      if (canTenant(me.role, 'customers.view')) {
-        const custRes = await authedFetch<{ items: CustomerOption[] }>('/api/v1/customers?limit=100');
-        setCustomers(custRes.items);
-        if (!customerId && custRes.items[0]) {
-          setCustomerId(custRes.items[0].id);
-        }
+      if (controller.signal.aborted) {
+        return;
       }
+      setItems(res.items);
+      setHasLoaded(true);
     } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
       setError(err instanceof Error ? err.message : 'Failed to load service cards');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
-  }, [me, statusFilter, query, authedFetch, customerId]);
+  }, [me, statusFilter, debouncedQuery, authedFetch]);
 
   useEffect(() => {
     void loadCards();
+    return () => abortRef.current?.abort();
   }, [loadCards]);
 
   const openCreateModal = useCallback(() => {
@@ -254,7 +286,7 @@ function CardsPageContent() {
 
         {error ? <ErrorBanner message={error} onRetry={() => void loadCards()} /> : null}
 
-        {loading ? (
+        {loading && !hasLoaded ? (
           <LoadingRows count={4} />
         ) : items.length === 0 ? (
           <EmptyState

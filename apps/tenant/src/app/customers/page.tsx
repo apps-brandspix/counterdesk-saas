@@ -32,9 +32,12 @@ interface CustomerItem {
 export default function CustomersPage() {
   const { me, authedFetch } = useAuth();
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [items, setItems] = useState<CustomerItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState('');
@@ -44,26 +47,48 @@ export default function CustomersPage() {
   const [saving, setSaving] = useState(false);
   const createKeyRef = useRef<string>(crypto.randomUUID());
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(query.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query]);
+
   const loadCustomers = useCallback(async () => {
     if (!me || !canTenant(me.role, 'customers.view')) {
       setLoading(false);
       return;
     }
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     setError(null);
     try {
-      const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : '';
-      const res = await authedFetch<{ items: CustomerItem[] }>(`/api/v1/customers${qs}`);
+      const qs = debouncedQuery ? `?q=${encodeURIComponent(debouncedQuery)}` : '';
+      const res = await authedFetch<{ items: CustomerItem[] }>(`/api/v1/customers${qs}`, {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) {
+        return;
+      }
       setItems(res.items);
+      setHasLoaded(true);
     } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
       setError(err instanceof Error ? err.message : 'Failed to load customers');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
-  }, [me, query, authedFetch]);
+  }, [me, debouncedQuery, authedFetch]);
 
   useEffect(() => {
     void loadCustomers();
+    return () => abortRef.current?.abort();
   }, [loadCustomers]);
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -134,7 +159,7 @@ export default function CustomersPage() {
 
           {error ? <ErrorBanner message={error} onRetry={() => void loadCustomers()} /> : null}
 
-          {loading ? (
+          {loading && !hasLoaded ? (
             <LoadingRows count={4} />
           ) : items.length === 0 ? (
             <EmptyState

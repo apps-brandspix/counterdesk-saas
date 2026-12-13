@@ -16,7 +16,10 @@ interface MasterAuthContextValue {
   setTheme: (mode: ThemeMode) => void;
   setSessionTokens: (tokens: StoredMasterTokens) => Promise<void>;
   logout: () => Promise<void>;
-  authedFetch: <T>(path: string, options?: { method?: string; body?: unknown }) => Promise<T>;
+  authedFetch: <T>(
+    path: string,
+    options?: { method?: string; body?: unknown; signal?: AbortSignal },
+  ) => Promise<T>;
 }
 
 const STORAGE_KEY = 'counterdesk_master_tokens';
@@ -153,7 +156,10 @@ export function MasterAuthProvider({ children }: { children: React.ReactNode }) 
   );
 
   const authedFetch = useCallback(
-    async <T,>(path: string, options?: { method?: string; body?: unknown }): Promise<T> => {
+    async <T,>(
+      path: string,
+      options?: { method?: string; body?: unknown; signal?: AbortSignal },
+    ): Promise<T> => {
       return masterRequest<T>(path, {
         ...options,
         token: tokensRef.current?.accessToken ?? null,

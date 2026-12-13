@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   createColumnHelper,
@@ -30,12 +30,15 @@ const columnHelper = createColumnHelper<TenantRow>();
 export default function MasterTenantsPage() {
   const { me, authedFetch } = useMasterAuth();
   const [q, setQ] = useState('');
+  const [debouncedQ, setDebouncedQ] = useState('');
   const [status, setStatus] = useState('all');
   const [plan, setPlan] = useState('all');
   const [rows, setRows] = useState<TenantRow[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const columns = useMemo(
     () => [
@@ -73,36 +76,57 @@ export default function MasterTenantsPage() {
     [],
   );
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQ(q.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [q]);
+
   const loadTenants = useCallback(
     async (cursor?: string) => {
       if (!me) {
         return;
       }
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
       setLoading(true);
       setError(null);
       try {
         const params = new URLSearchParams();
-        if (q.trim()) params.set('q', q.trim());
+        if (debouncedQ) params.set('q', debouncedQ);
         if (status !== 'all') params.set('status', status);
         if (plan !== 'all') params.set('plan', plan);
         if (cursor) params.set('cursor', cursor);
 
         const res = await authedFetch<{ items: TenantRow[]; next_cursor: string | null }>(
           `/admin/v1/tenants?${params.toString()}`,
+          { signal: controller.signal },
         );
+        if (controller.signal.aborted) {
+          return;
+        }
         setRows(cursor ? (prev) => [...prev, ...res.items] : res.items);
         setNextCursor(res.next_cursor);
+        setHasLoaded(true);
       } catch (err: unknown) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
         setError(err instanceof Error ? err.message : 'Failed to load tenants');
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     },
-    [me, q, status, plan, authedFetch],
+    [me, debouncedQ, status, plan, authedFetch],
   );
 
   useEffect(() => {
     void loadTenants();
+    return () => abortRef.current?.abort();
   }, [loadTenants]);
 
   const table = useReactTable({
@@ -231,7 +255,7 @@ export default function MasterTenantsPage() {
         ))}
       </div>
 
-      {loading ? <p className="mt-3 text-xs text-[var(--cd-text-muted)]">Loading...</p> : null}
+      {loading && !hasLoaded ? <p className="mt-3 text-xs text-[var(--cd-text-muted)]">Loading...</p> : null}
 
       {nextCursor ? (
         <div className="mt-4">

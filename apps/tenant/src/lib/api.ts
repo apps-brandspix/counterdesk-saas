@@ -108,6 +108,7 @@ export async function apiRequest<T>(
     body?: unknown;
     idempotencyKey?: string;
     ifMatch?: number;
+    signal?: AbortSignal;
     onUnauthorized?: () => Promise<string | null>;
   } = {},
 ): Promise<T> {
@@ -130,6 +131,7 @@ export async function apiRequest<T>(
       method: options.method ?? 'GET',
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      signal: options.signal,
     });
   };
 

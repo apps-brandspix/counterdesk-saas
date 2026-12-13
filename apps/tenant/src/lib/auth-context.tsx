@@ -21,7 +21,13 @@ interface AuthContextValue {
   logout: () => Promise<void>;
   authedFetch: <T>(
     path: string,
-    options?: { method?: string; body?: unknown; idempotencyKey?: string; ifMatch?: number },
+    options?: {
+      method?: string;
+      body?: unknown;
+      idempotencyKey?: string;
+      ifMatch?: number;
+      signal?: AbortSignal;
+    },
   ) => Promise<T>;
 }
 
@@ -174,7 +180,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const authedFetch = useCallback(
     async <T,>(
       path: string,
-      options?: { method?: string; body?: unknown; idempotencyKey?: string; ifMatch?: number },
+      options?: {
+        method?: string;
+        body?: unknown;
+        idempotencyKey?: string;
+        ifMatch?: number;
+        signal?: AbortSignal;
+      },
     ): Promise<T> => {
       return apiRequest<T>(path, {
         ...options,

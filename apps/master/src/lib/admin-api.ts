@@ -41,6 +41,7 @@ export async function masterRequest<T>(
     method?: string;
     token?: string | null;
     body?: unknown;
+    signal?: AbortSignal;
     onUnauthorized?: () => Promise<string | null>;
   } = {},
 ): Promise<T> {
@@ -57,6 +58,7 @@ export async function masterRequest<T>(
       method: options.method ?? 'GET',
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      signal: options.signal,
     });
   };
 
