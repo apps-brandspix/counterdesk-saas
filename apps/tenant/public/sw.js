@@ -1,6 +1,6 @@
 // Counter Desk Tenant PWA Service Worker
 // Never caches /api/* or /admin/* responses.
-const CACHE_VERSION = new URL(self.location.href).searchParams.get('v') || 'v3';
+const CACHE_VERSION = new URL(self.location.href).searchParams.get('v') || 'v4';
 const CACHE_NAME = `counterdesk-tenant-${CACHE_VERSION}`;
 const SHELL_ASSETS = [
   '/app/today',

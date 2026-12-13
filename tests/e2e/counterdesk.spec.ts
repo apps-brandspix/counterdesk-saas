@@ -247,7 +247,7 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
     const empPage = await empCtx.newPage();
     await loginTenantUi(empPage, invitedEmpEmail, invitedEmpPass, 'employee');
     await expect(empPage).toHaveURL(/\/app\/practitioner$/);
-    await expect(empPage.getByRole('heading', { name: 'My dashboard' })).toBeVisible();
+    await expect(empPage.getByRole('heading', { name: /Technician workbench|My dashboard/i })).toBeVisible();
 
     await expect(empPage.locator('aside').getByRole('link', { name: 'My Dashboard' })).toBeVisible();
     await expect(empPage.locator('aside').getByRole('link', { name: 'My Appointments' })).toBeVisible();

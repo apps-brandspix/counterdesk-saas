@@ -171,19 +171,33 @@ function AppShellFrame({
       )
     : null;
 
+  const isLightRail = role === 'manager' || role === 'staff';
+  const sidebarClass =
+    role === 'owner'
+      ? 'hidden w-64 shrink-0 flex-col justify-between bg-[var(--cd-sidebar-bg)] p-4 text-[var(--cd-sidebar-fg)] min-[900px]:flex'
+      : role === 'manager'
+        ? 'hidden w-60 shrink-0 flex-col justify-between border-r border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 text-[var(--cd-text)] min-[900px]:flex'
+        : role === 'staff'
+          ? 'hidden w-56 shrink-0 flex-col justify-between border-r border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3.5 text-[var(--cd-text)] min-[900px]:flex'
+          : 'hidden w-56 shrink-0 flex-col justify-between bg-[#10241C] p-3.5 text-[#ECFDF5] min-[900px]:flex';
+
+  const headerBorderClass = isLightRail ? 'border-[var(--cd-border)]' : 'border-white/10';
+  const mutedTextClass = isLightRail ? 'text-[var(--cd-text-muted)]' : 'text-[var(--cd-sidebar-muted)]';
+  const titleTextClass = isLightRail ? 'text-[var(--cd-text)]' : 'text-[var(--cd-sidebar-fg)]';
+
   return (
     <div className="flex min-h-[100dvh] bg-[var(--cd-bg)] text-[var(--cd-text)]">
       {/* Desktop Left Sidebar (>= 900px) */}
-      <aside className="hidden w-64 shrink-0 flex-col justify-between bg-[var(--cd-sidebar-bg)] p-4 text-[var(--cd-sidebar-fg)] min-[900px]:flex">
+      <aside className={sidebarClass}>
         <div>
-          <div className="mb-5 border-b border-white/10 pb-3">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--cd-sidebar-muted)]">
+          <div className={`mb-5 border-b pb-3 ${headerBorderClass}`}>
+            <p className={`text-[11px] font-semibold uppercase tracking-wider ${mutedTextClass}`}>
               {workspaceConfig.badge}
             </p>
-            <p className="mt-0.5 truncate font-[family-name:var(--cd-font-display)] text-sm font-semibold text-[var(--cd-sidebar-fg)]">
+            <p className={`mt-0.5 truncate font-[family-name:var(--cd-font-display)] text-sm font-semibold ${titleTextClass}`}>
               {tenant?.name ?? 'Counter Desk'}
             </p>
-            <p className="mt-0.5 text-xs text-[var(--cd-sidebar-muted)]">
+            <p className={`mt-0.5 text-xs ${mutedTextClass}`}>
               {me.user.name} · {workspaceConfig.subtitle}
             </p>
           </div>
@@ -194,16 +208,27 @@ function AppShellFrame({
               const active = item.exact
                 ? pathname === item.href
                 : pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const linkClass =
+                role === 'owner'
+                  ? `flex min-h-[48px] items-center gap-3 rounded-full px-4 text-sm font-medium transition-colors ${
+                      active
+                        ? 'bg-[var(--cd-accent)] text-[var(--cd-accent-fg)]'
+                        : 'text-[var(--cd-sidebar-muted)] hover:bg-white/10 hover:text-[var(--cd-sidebar-fg)]'
+                    }`
+                  : isLightRail
+                    ? `flex min-h-[46px] items-center gap-3 rounded-[8px] px-3.5 text-sm font-medium transition-colors ${
+                        active
+                          ? 'bg-[var(--cd-accent-subtle)] font-semibold text-[var(--cd-accent-text)]'
+                          : 'text-[var(--cd-text-muted)] hover:bg-[var(--cd-bg)] hover:text-[var(--cd-text)]'
+                      }`
+                    : `flex min-h-[46px] items-center gap-3 rounded-[8px] px-3.5 text-sm font-medium transition-colors ${
+                        active
+                          ? 'bg-[var(--cd-accent)] text-[var(--cd-accent-fg)]'
+                          : 'text-[#B7D1C6] hover:bg-white/10 hover:text-white'
+                      }`;
+
               return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex min-h-[48px] items-center gap-3 rounded-full px-4 text-sm font-medium transition-colors ${
-                    active
-                      ? 'bg-[var(--cd-accent)] text-[var(--cd-accent-fg)]'
-                      : 'text-[var(--cd-sidebar-muted)] hover:bg-white/10 hover:text-[var(--cd-sidebar-fg)]'
-                  }`}
-                >
+                <Link key={item.href} href={item.href} className={linkClass}>
                   <Icon className="h-4 w-4 shrink-0" />
                   <span>{item.label}</span>
                 </Link>
@@ -212,10 +237,10 @@ function AppShellFrame({
           </nav>
 
           {me.memberships.length > 1 ? (
-            <div className="mt-5 border-t border-white/10 pt-4">
+            <div className={`mt-5 border-t pt-4 ${headerBorderClass}`}>
               <label
                 htmlFor="workspace-switcher"
-                className="mb-1 block text-xs text-[var(--cd-sidebar-muted)]"
+                className={`mb-1 block text-xs ${mutedTextClass}`}
               >
                 Workspace
               </label>
@@ -230,7 +255,11 @@ function AppShellFrame({
                     router.replace(getHomeRouteForRole(targetRole)),
                   );
                 }}
-                className="min-h-[48px] w-full rounded-[var(--cd-radius-md)] border border-white/15 bg-white/5 px-3 text-xs text-[var(--cd-sidebar-fg)]"
+                className={`min-h-[48px] w-full rounded-[var(--cd-radius-md)] border px-3 text-xs ${
+                  isLightRail
+                    ? 'border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text)]'
+                    : 'border-white/15 bg-white/5 text-[var(--cd-sidebar-fg)]'
+                }`}
               >
                 {me.memberships.map((m) => (
                   <option key={m.tenant_id} value={m.tenant_id} className="text-black">
@@ -242,11 +271,15 @@ function AppShellFrame({
           ) : null}
         </div>
 
-        <div className="flex flex-col gap-1 border-t border-white/10 pt-3">
+        <div className={`flex flex-col gap-1 border-t pt-3 ${headerBorderClass}`}>
           <button
             type="button"
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className="flex min-h-[48px] items-center gap-2 rounded-full px-4 text-xs text-[var(--cd-sidebar-muted)] hover:bg-white/10 hover:text-[var(--cd-sidebar-fg)]"
+            className={`flex min-h-[48px] items-center gap-2 rounded-[8px] px-3.5 text-xs ${
+              isLightRail
+                ? 'text-[var(--cd-text-muted)] hover:bg-[var(--cd-bg)] hover:text-[var(--cd-text)]'
+                : 'text-[var(--cd-sidebar-muted)] hover:bg-white/10 hover:text-[var(--cd-sidebar-fg)]'
+            }`}
           >
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
@@ -254,7 +287,11 @@ function AppShellFrame({
           <button
             type="button"
             onClick={() => void logout().then(() => router.replace('/login'))}
-            className="flex min-h-[48px] items-center gap-2 rounded-full px-4 text-xs text-[var(--cd-sidebar-muted)] hover:bg-white/10 hover:text-[var(--cd-sidebar-fg)]"
+            className={`flex min-h-[48px] items-center gap-2 rounded-[8px] px-3.5 text-xs ${
+              isLightRail
+                ? 'text-[var(--cd-text-muted)] hover:bg-[var(--cd-bg)] hover:text-[var(--cd-text)]'
+                : 'text-[var(--cd-sidebar-muted)] hover:bg-white/10 hover:text-[var(--cd-sidebar-fg)]'
+            }`}
           >
             <LogOut className="h-4 w-4" />
             <span>Sign out</span>

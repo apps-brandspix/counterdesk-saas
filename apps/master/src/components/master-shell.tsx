@@ -112,15 +112,27 @@ function MasterShellFrame({
   const roleLabel = config.roleLabel;
   const navItems = config.nav;
 
+  const isLightRail = role === 'support' || role === 'finance';
+  const railSurfaceClass =
+    role === 'super_admin'
+      ? 'bg-[var(--cd-sidebar-bg)] text-[var(--cd-sidebar-fg)]'
+      : role === 'support'
+        ? 'border-r border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text)]'
+        : 'border-r border-[var(--cd-border)] bg-[var(--cd-surface-muted)] text-[var(--cd-text)]';
+  const railDividerClass = isLightRail ? 'border-[var(--cd-border)]' : 'border-white/10';
+  const railMutedClass = isLightRail
+    ? 'text-[var(--cd-text-muted)]'
+    : 'text-[var(--cd-sidebar-muted)]';
+
   const sidebarBody = (
-    <div className="flex h-full flex-col justify-between bg-[var(--cd-sidebar-bg)] p-4 text-[var(--cd-sidebar-fg)]">
+    <div className={`flex h-full flex-col justify-between p-4 ${railSurfaceClass}`}>
       <div>
-        <div className="mb-6 border-b border-white/10 pb-3">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--cd-sidebar-muted)]">
+        <div className={`mb-6 border-b pb-3 ${railDividerClass}`}>
+          <p className={`text-[11px] font-semibold uppercase tracking-wider ${railMutedClass}`}>
             {config.realmLabel}
           </p>
           <p className="mt-0.5 text-sm font-semibold">Counter Desk</p>
-          <p className="mt-0.5 text-xs text-[var(--cd-sidebar-muted)]">{roleLabel}</p>
+          <p className={`mt-0.5 text-xs ${railMutedClass}`}>{roleLabel}</p>
         </div>
 
         <nav aria-label="Master navigation" className="flex flex-col gap-1">
@@ -129,16 +141,24 @@ function MasterShellFrame({
             const active = item.exact
               ? pathname === item.href
               : pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const itemClass =
+              role === 'super_admin'
+                ? `flex min-h-[48px] items-center gap-2.5 rounded-full px-4 text-sm font-medium transition-colors ${
+                    active
+                      ? 'bg-[var(--cd-accent)] text-white'
+                      : 'text-[var(--cd-sidebar-muted)] hover:bg-white/5 hover:text-white'
+                  }`
+                : `flex min-h-[46px] items-center gap-2.5 rounded-[8px] px-3.5 text-sm font-medium transition-colors ${
+                    active
+                      ? 'bg-[var(--cd-accent-subtle)] font-semibold text-[var(--cd-accent-text)]'
+                      : 'text-[var(--cd-text-muted)] hover:bg-[var(--cd-bg)] hover:text-[var(--cd-text)]'
+                  }`;
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={() => setDrawerOpen(false)}
-                className={`flex min-h-[48px] items-center gap-2.5 rounded-full px-4 text-sm font-medium transition-colors ${
-                  active
-                    ? 'bg-[var(--cd-accent)] text-white'
-                    : 'text-[var(--cd-sidebar-muted)] hover:bg-white/5 hover:text-white'
-                }`}
+                className={itemClass}
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 <span>{item.label}</span>
@@ -148,15 +168,19 @@ function MasterShellFrame({
         </nav>
       </div>
 
-      <div className="flex flex-col gap-2 border-t border-white/10 pt-3">
+      <div className={`flex flex-col gap-2 border-t pt-3 ${railDividerClass}`}>
         <div className="px-2 text-xs">
           <p className="truncate font-medium">{me.platform_user.name}</p>
-          <p className="truncate text-[var(--cd-sidebar-muted)]">{roleLabel}</p>
+          <p className={`truncate ${railMutedClass}`}>{roleLabel}</p>
         </div>
         <button
           type="button"
           onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          className="flex min-h-[48px] items-center gap-2 rounded-full px-3 text-xs text-[var(--cd-sidebar-muted)] hover:bg-white/5 hover:text-white"
+          className={`flex min-h-[48px] items-center gap-2 rounded-[8px] px-3 text-xs ${
+            isLightRail
+              ? 'text-[var(--cd-text-muted)] hover:bg-[var(--cd-bg)] hover:text-[var(--cd-text)]'
+              : 'text-[var(--cd-sidebar-muted)] hover:bg-white/5 hover:text-white'
+          }`}
         >
           {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
@@ -164,7 +188,11 @@ function MasterShellFrame({
         <button
           type="button"
           onClick={() => void logout().then(() => router.replace('/login'))}
-          className="flex min-h-[48px] items-center gap-2 rounded-full px-3 text-xs text-[var(--cd-sidebar-muted)] hover:bg-white/5 hover:text-white"
+          className={`flex min-h-[48px] items-center gap-2 rounded-[8px] px-3 text-xs ${
+            isLightRail
+              ? 'text-[var(--cd-text-muted)] hover:bg-[var(--cd-bg)] hover:text-[var(--cd-text)]'
+              : 'text-[var(--cd-sidebar-muted)] hover:bg-white/5 hover:text-white'
+          }`}
         >
           <LogOut className="h-4 w-4" />
           <span>Sign out</span>

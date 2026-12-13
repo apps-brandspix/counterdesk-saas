@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, ClipboardList, Plus, UserCheck, Users } from 'lucide-react';
+import { CalendarPlus, CreditCard, Plus, UserCheck, Users } from 'lucide-react';
 import { CARD_STATUS_KEYS, type CardStatusKey } from '@counterdesk/contracts/domain';
 import { canTenant } from '@counterdesk/contracts/permissions';
 import { SegmentedProgress } from '@counterdesk/ui';
@@ -10,7 +10,6 @@ import { AppShell } from '../../components/ui/app-shell';
 import {
   ErrorBanner,
   LoadingRows,
-  StatTile,
   StatusPill,
   SurfaceCard,
   type PillTone,
@@ -85,7 +84,7 @@ export default function StaffDashboardPage() {
       setToday(todayRes);
       setCards(cardsRes.items);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load staff dashboard');
+      setError(err instanceof Error ? err.message : 'Failed to load staff workbench');
     } finally {
       setLoading(false);
     }
@@ -112,26 +111,9 @@ export default function StaffDashboardPage() {
     (today?.counters.appointments_done ?? 0) +
     cards.filter((c) => c.status === 'ready' || c.status === 'closed').length;
 
-  const recentActivity = [
-    ...cards.slice(0, 4).map((c) => ({
-      id: `c-${c.id}`,
-      label: `${c.number} · ${c.customer_name}`,
-      detail: `${c.item} · ${statusLabels.get(c.status) ?? c.status}`,
-      at: c.updated_at,
-      href: `${links.cards}/${c.id}`,
-    })),
-    ...(today?.today_schedule ?? []).slice(0, 3).map((a) => ({
-      id: `a-${a.id}`,
-      label: `${a.customer_name} · ${a.service}`,
-      detail: `${formatTimeInZone(a.starts_at, tz)} · ${a.status}`,
-      at: a.starts_at,
-      href: links.appointments,
-    })),
-  ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
-
   return (
     <AppShell
-      title="My dashboard"
+      title="Front-desk workbench"
       primaryAction={
         <div className="flex flex-wrap items-center gap-2">
           <Link
@@ -160,184 +142,169 @@ export default function StaffDashboardPage() {
       {loading || !today ? (
         <LoadingRows count={4} />
       ) : (
-        <div className="flex flex-col gap-6">
-          {/* Front-desk header */}
-          <SurfaceCard className="flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="flex items-center gap-3">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]">
-                <UserCheck className="h-5 w-5" />
+        <div className="flex flex-col gap-5">
+          {/* Front-Desk Quick Intake Action Dock */}
+          <div className="grid gap-3 md:grid-cols-3">
+            <Link
+              href={`${links.appointments}?new=1`}
+              className="flex items-center gap-3 rounded-[8px] border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 transition-colors hover:border-[var(--cd-accent)]"
+            >
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]">
+                <CalendarPlus className="h-5 w-5" />
               </span>
               <div>
-                <p className="text-sm font-semibold text-[var(--cd-text)]">
-                  {me.user.name} · Front-desk Staff
-                </p>
+                <p className="text-sm font-semibold text-[var(--cd-text)]">Book walk-in / slot</p>
                 <p className="text-xs text-[var(--cd-text-muted)]">
-                  {me.active_tenant?.name ?? 'Workspace'} — Check-ins, customer intake, and active{' '}
-                  {cardLabel.toLowerCase()} handoffs.
+                  {today.counters.appointments_today} scheduled today ({today.counters.appointments_done} done)
                 </p>
               </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {canTenant(me.role, 'customers.view') ? (
-                <Link
-                  href={links.customers}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-xs font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
-                >
-                  <Users className="h-3.5 w-3.5" />
-                  Customers
-                </Link>
-              ) : null}
+            </Link>
+
+            <Link
+              href={`${links.cards}?new=1`}
+              className="flex items-center gap-3 rounded-[8px] border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 transition-colors hover:border-[var(--cd-accent)]"
+            >
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--cd-status-amber-bg)] text-[var(--cd-status-amber-fg)]">
+                <CreditCard className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-[var(--cd-text)]">Open new {cardLabel.toLowerCase()}</p>
+                <p className="text-xs text-[var(--cd-text-muted)]">
+                  {pendingCards.length} in progress · {today.counters.ready_cards} ready for pickup
+                </p>
+              </div>
+            </Link>
+
+            {canTenant(me.role, 'customers.view') ? (
               <Link
-                href={links.activity}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-xs font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
+                href={links.customers}
+                className="flex items-center gap-3 rounded-[8px] border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 transition-colors hover:border-[var(--cd-accent)]"
               >
-                My activity
-                <ArrowRight className="h-3.5 w-3.5" />
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--cd-status-blue-bg)] text-[var(--cd-status-blue-fg)]">
+                  <Users className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-[var(--cd-text)]">Customer intake lookup</p>
+                  <p className="text-xs text-[var(--cd-text-muted)]">
+                    {completedWork} shift handoffs completed
+                  </p>
+                </div>
               </Link>
-            </div>
-          </SurfaceCard>
+            ) : null}
+          </div>
 
-          {/* 4 Staff KPIs */}
-          <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatTile
-              label="Today's appointments"
-              value={today.counters.appointments_today}
-              sublabel={`${today.counters.appointments_done} done`}
-            />
-            <StatTile
-              label="Assigned work"
-              value={activeCards.length}
-              sublabel="Open service cards"
-            />
-            <StatTile
-              label={`Pending ${cardLabel.toLowerCase()}s`}
-              value={pendingCards.length}
-              sublabel={`${today.counters.ready_cards} ready for pickup`}
-            />
-            <StatTile
-              label="Completed work"
-              value={completedWork}
-              sublabel="Done appts & ready/closed"
-            />
-          </section>
-
-          {/* Today's Appointments & Pending Cards */}
-          <section className="grid gap-4 lg:grid-cols-2">
-            <SurfaceCard className="flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-[var(--cd-text)]">
-                  Today&apos;s appointments
+          {/* 7/12 Reception Check-In Table + 5/12 Service Card Handoff Queue */}
+          <div className="grid gap-4 lg:grid-cols-12">
+            <SurfaceCard className="p-0 lg:col-span-7">
+              <div className="flex items-center justify-between border-b border-[var(--cd-border)] px-4 py-3">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--cd-text)]">
+                  <UserCheck className="h-4 w-4 text-[var(--cd-text-muted)]" />
+                  Reception check-in queue (Today)
                 </h2>
                 <Link
                   href={links.today}
                   className="text-xs font-medium text-[var(--cd-accent-text)]"
                 >
-                  Open Today
+                  Open Today desk
                 </Link>
               </div>
               {today.today_schedule.length === 0 ? (
-                <p className="text-sm text-[var(--cd-text-muted)]">No appointments today.</p>
+                <p className="p-4 text-sm text-[var(--cd-text-muted)]">No appointments today.</p>
               ) : (
-                <ul className="divide-y divide-[var(--cd-border)]">
-                  {today.today_schedule.slice(0, 6).map((item) => (
-                    <li key={item.id} className="flex items-center justify-between gap-2 py-2.5">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-[var(--cd-text)]">
-                          {item.customer_name}
-                        </p>
-                        <p className="truncate text-xs text-[var(--cd-text-muted)]">
-                          {formatTimeInZone(item.starts_at, tz)} · {item.service}
-                        </p>
-                      </div>
-                      <StatusPill tone={APPT_TONES[item.status] ?? 'grey'}>{item.status}</StatusPill>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </SurfaceCard>
-
-            <SurfaceCard className="flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--cd-text)]">
-                  <ClipboardList className="h-4 w-4 text-[var(--cd-text-muted)]" />
-                  Pending {cardLabel.toLowerCase()}s
-                </h2>
-                <Link
-                  href={links.cards}
-                  className="text-xs font-medium text-[var(--cd-accent-text)]"
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Reception check-in queue"
+                  className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
                 >
-                  View all cards
-                </Link>
-              </div>
-              {activeCards.length === 0 ? (
-                <p className="text-sm text-[var(--cd-text-muted)]">No open cards assigned.</p>
-              ) : (
-                <ul className="divide-y divide-[var(--cd-border)]">
-                  {activeCards.slice(0, 6).map((card) => {
-                    const stepIdx = CARD_STATUS_KEYS.indexOf(card.status);
-                    return (
-                      <li key={card.id} className="py-2.5">
-                        <Link href={`${links.cards}/${card.id}`} className="block">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="truncate text-sm font-medium text-[var(--cd-text)]">
-                              <span className="font-mono text-xs text-[var(--cd-text-muted)]">
-                                {card.number}
-                              </span>{' '}
-                              {card.customer_name} · {card.item}
-                            </p>
-                            <StatusPill tone={CARD_TONES[card.status]}>
-                              {statusLabels.get(card.status) ?? card.status}
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[var(--cd-border)] bg-[var(--cd-surface-muted)] text-[var(--cd-text-muted)]">
+                        <th className="px-4 py-2.5">Slot</th>
+                        <th className="px-4 py-2.5">Customer</th>
+                        <th className="px-4 py-2.5">Service</th>
+                        <th className="px-4 py-2.5">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {today.today_schedule.map((item) => (
+                        <tr
+                          key={item.id}
+                          className="border-b border-[var(--cd-border)] last:border-b-0"
+                        >
+                          <td className="px-4 py-2.5 font-mono text-[var(--cd-text)]">
+                            {formatTimeInZone(item.starts_at, tz)}
+                          </td>
+                          <td className="px-4 py-2.5 font-medium text-[var(--cd-text)]">
+                            {item.customer_name}
+                          </td>
+                          <td className="px-4 py-2.5 text-[var(--cd-text-muted)]">
+                            {item.service}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <StatusPill tone={APPT_TONES[item.status] ?? 'grey'}>
+                              {item.status}
                             </StatusPill>
-                          </div>
-                          <div className="mt-2">
-                            <SegmentedProgress
-                              currentStep={stepIdx + 1}
-                              totalSteps={CARD_STATUS_KEYS.length}
-                            />
-                          </div>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </SurfaceCard>
-          </section>
 
-          {/* Recent Activity */}
-          <SurfaceCard className="flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[var(--cd-text)]">Recent activity</h2>
-              <Link
-                href={links.activity}
-                className="text-xs font-medium text-[var(--cd-accent-text)]"
-              >
-                Full activity feed
-              </Link>
+            <div className="flex flex-col gap-4 lg:col-span-5">
+              <SurfaceCard className="flex flex-col gap-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-[var(--cd-text)]">
+                    Active {cardLabel.toLowerCase()} handoffs
+                  </h2>
+                  <Link
+                    href={links.cards}
+                    className="text-xs font-medium text-[var(--cd-accent-text)]"
+                  >
+                    All cards
+                  </Link>
+                </div>
+                {activeCards.length === 0 ? (
+                  <p className="text-sm text-[var(--cd-text-muted)]">No active cards in queue.</p>
+                ) : (
+                  <ul className="divide-y divide-[var(--cd-border)]">
+                    {activeCards.slice(0, 6).map((card) => {
+                      const stepIdx = CARD_STATUS_KEYS.indexOf(card.status);
+                      return (
+                        <li key={card.id} className="py-2.5">
+                          <Link href={`${links.cards}/${card.id}`} className="block">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="truncate text-sm font-medium text-[var(--cd-text)]">
+                                <span className="font-mono text-xs text-[var(--cd-text-muted)]">
+                                  {card.number}
+                                </span>{' '}
+                                {card.customer_name}
+                              </p>
+                              <StatusPill tone={CARD_TONES[card.status]}>
+                                {statusLabels.get(card.status) ?? card.status}
+                              </StatusPill>
+                            </div>
+                            <p className="mt-0.5 truncate text-xs text-[var(--cd-text-muted)]">
+                              {card.item} · {formatDateInZone(card.updated_at, tz)}
+                            </p>
+                            <div className="mt-2">
+                              <SegmentedProgress
+                                currentStep={stepIdx + 1}
+                                totalSteps={CARD_STATUS_KEYS.length}
+                              />
+                            </div>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </SurfaceCard>
             </div>
-            {recentActivity.length === 0 ? (
-              <p className="text-sm text-[var(--cd-text-muted)]">No recent front-desk activity.</p>
-            ) : (
-              <ul className="divide-y divide-[var(--cd-border)]">
-                {recentActivity.slice(0, 5).map((item) => (
-                  <li key={item.id} className="flex items-center justify-between gap-2 py-2.5">
-                    <div className="min-w-0">
-                      <Link
-                        href={item.href}
-                        className="block truncate text-sm font-medium text-[var(--cd-text)] hover:underline"
-                      >
-                        {item.label}
-                      </Link>
-                      <p className="truncate text-xs text-[var(--cd-text-muted)]">{item.detail}</p>
-                    </div>
-                    <span className="shrink-0 text-xs text-[var(--cd-text-muted)]">
-                      {formatDateInZone(item.at, tz)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SurfaceCard>
+          </div>
         </div>
       )}
     </AppShell>

@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, CheckCircle2, ClipboardCheck, Plus, Wrench } from 'lucide-react';
+import { CheckCircle2, ClipboardCheck, Plus, Wrench } from 'lucide-react';
 import { CARD_STATUS_KEYS, type CardStatusKey } from '@counterdesk/contracts/domain';
 import { canTenant } from '@counterdesk/contracts/permissions';
 import { SegmentedProgress } from '@counterdesk/ui';
@@ -10,7 +10,6 @@ import { AppShell } from '../../components/ui/app-shell';
 import {
   ErrorBanner,
   LoadingRows,
-  StatTile,
   StatusPill,
   SurfaceCard,
   type PillTone,
@@ -55,14 +54,6 @@ const APPT_TONES: Record<string, PillTone> = {
   no_show: 'amber',
 };
 
-const CARD_TONES: Record<CardStatusKey, PillTone> = {
-  new: 'blue',
-  working: 'amber',
-  waiting: 'red',
-  ready: 'green',
-  closed: 'grey',
-};
-
 export default function PractitionerDashboardPage() {
   const { me, authedFetch } = useAuth();
   const [today, setToday] = useState<TodayWorkData | null>(null);
@@ -105,18 +96,69 @@ export default function PractitionerDashboardPage() {
   const cardLabel = me.preset?.card_label ?? 'Service card';
   const statusLabels = new Map((me.preset?.card_statuses ?? []).map((s) => [s.key, s.label]));
 
-  const activeCards = cards.filter((c) => c.status !== 'closed');
-  const pendingWork = activeCards.filter(
-    (c) => c.status === 'new' || c.status === 'working' || c.status === 'waiting',
-  );
-  const completedCards = cards.filter((c) => c.status === 'ready' || c.status === 'closed');
-  const completedCount = (today?.counters.appointments_done ?? 0) + completedCards.length;
+  const intakeColumn = cards.filter((c) => c.status === 'new');
+  const activeColumn = cards.filter((c) => c.status === 'working' || c.status === 'waiting');
+  const finishedColumn = cards.filter((c) => c.status === 'ready' || c.status === 'closed');
 
-  const recentUpdates = cards.slice(0, 5);
+  const renderColumn = (
+    heading: string,
+    badgeTone: PillTone,
+    list: OwnCardRow[],
+    emptyText: string,
+  ) => (
+    <div className="flex flex-col gap-3 rounded-[8px] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3">
+      <div className="flex items-center justify-between px-1">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--cd-text)]">
+          {heading}
+        </h2>
+        <StatusPill tone={badgeTone}>{list.length}</StatusPill>
+      </div>
+      {list.length === 0 ? (
+        <p className="rounded-md border border-dashed border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 text-xs text-[var(--cd-text-muted)]">
+          {emptyText}
+        </p>
+      ) : (
+        <div className="flex flex-col gap-2.5">
+          {list.map((card) => {
+            const stepIdx = CARD_STATUS_KEYS.indexOf(card.status);
+            return (
+              <Link
+                key={card.id}
+                href={`${links.cards}/${card.id}`}
+                className="block rounded-[8px] border border-[var(--cd-border)] bg-[var(--cd-surface)] p-3 transition-colors hover:border-[var(--cd-accent)]"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-semibold text-[var(--cd-accent-text)]">
+                    {card.number}
+                  </span>
+                  <span className="text-[11px] text-[var(--cd-text-muted)]">
+                    {formatDateInZone(card.updated_at, tz)}
+                  </span>
+                </div>
+                <p className="mt-1 truncate text-sm font-semibold text-[var(--cd-text)]">
+                  {card.item}
+                </p>
+                <p className="truncate text-xs text-[var(--cd-text-muted)]">
+                  {card.customer_name}
+                  {card.issue ? ` · ${card.issue}` : ''}
+                </p>
+                <div className="mt-2.5">
+                  <SegmentedProgress
+                    currentStep={stepIdx + 1}
+                    totalSteps={CARD_STATUS_KEYS.length}
+                  />
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <AppShell
-      title="My dashboard"
+      title={`${practitionerLabel} workbench`}
       primaryAction={
         <div className="flex flex-wrap items-center gap-2">
           {canTenant(me.role, 'appointments.create') ? (
@@ -147,178 +189,87 @@ export default function PractitionerDashboardPage() {
       {loading || !today ? (
         <LoadingRows count={4} />
       ) : (
-        <div className="flex flex-col gap-6">
-          {/* Personal Execution Banner */}
-          <SurfaceCard className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="flex flex-col gap-5">
+          {/* Personal Shift Strip (NO KPI grid or executive cards) */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[var(--cd-border)] bg-[var(--cd-surface)] px-4 py-3">
             <div className="flex items-center gap-3">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[var(--cd-status-blue-bg)] text-[var(--cd-status-blue-fg)]">
-                <Wrench className="h-5 w-5" />
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#10241C] text-white">
+                <Wrench className="h-4 w-4" />
               </span>
-              <div>
-                <p className="text-sm font-semibold text-[var(--cd-text)]">
-                  {me.user.name} · {practitionerLabel} workbench
+              <div className="text-xs">
+                <p className="font-semibold text-[var(--cd-text)]">
+                  {me.user.name} · Personal Job Pipeline
                 </p>
-                <p className="text-xs text-[var(--cd-text-muted)]">
-                  Scoped to your assigned appointments and your own {cardLabel.toLowerCase()}s.
+                <p className="text-[var(--cd-text-muted)]">
+                  Own {cardLabel.toLowerCase()}s &amp; assigned slots only
                 </p>
               </div>
             </div>
-            <Link
-              href={links.activity}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-xs font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
-            >
-              My activity
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </SurfaceCard>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <StatusPill tone="blue">
+                {today.counters.appointments_today} appts today
+              </StatusPill>
+              <StatusPill tone="amber">
+                {intakeColumn.length + activeColumn.length} in progress
+              </StatusPill>
+              <StatusPill tone="green">{finishedColumn.length} ready / done</StatusPill>
+            </div>
+          </div>
 
-          {/* Personal Execution KPIs */}
-          <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatTile
-              label="My assigned appointments"
-              value={today.counters.appointments_today}
-              sublabel={`${today.counters.appointments_done} completed today`}
-            />
-            <StatTile
-              label={`My active ${cardLabel.toLowerCase()}s`}
-              value={activeCards.length}
-              sublabel={`${today.counters.ready_cards} ready`}
-            />
-            <StatTile
-              label="Pending work"
-              value={pendingWork.length}
-              sublabel="In progress / waiting"
-            />
-            <StatTile
-              label="Completed work"
-              value={completedCount}
-              sublabel="Done appts & finished cards"
-            />
+          {/* 3-Column Job Execution Pipeline */}
+          <section
+            aria-label="Service card pipeline"
+            className="grid gap-4 md:grid-cols-3"
+          >
+            {renderColumn(
+              statusLabels.get('new') ?? 'New / Queued',
+              'blue',
+              intakeColumn,
+              'No newly assigned cards waiting to start.',
+            )}
+            {renderColumn(
+              `${statusLabels.get('working') ?? 'In progress'} / ${statusLabels.get('waiting') ?? 'Waiting'}`,
+              'amber',
+              activeColumn,
+              'No jobs currently active on your bench.',
+            )}
+            {renderColumn(
+              `${statusLabels.get('ready') ?? 'Ready'} / ${statusLabels.get('closed') ?? 'Done'}`,
+              'green',
+              finishedColumn,
+              'Completed and ready cards appear here.',
+            )}
           </section>
 
-          {/* My Active Cards & My Appointments */}
-          <section className="grid gap-4 lg:grid-cols-2">
-            <SurfaceCard className="flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-[var(--cd-text)]">
-                  My active {cardLabel.toLowerCase()}s
-                </h2>
-                <Link
-                  href={links.updates}
-                  className="text-xs font-medium text-[var(--cd-accent-text)]"
-                >
-                  Update status queue
-                </Link>
-              </div>
-              {activeCards.length === 0 ? (
-                <p className="text-sm text-[var(--cd-text-muted)]">
-                  No open cards assigned to you right now.
-                </p>
-              ) : (
-                <ul className="divide-y divide-[var(--cd-border)]">
-                  {activeCards.slice(0, 6).map((card) => {
-                    const stepIdx = CARD_STATUS_KEYS.indexOf(card.status);
-                    return (
-                      <li key={card.id} className="py-2.5">
-                        <Link href={`${links.cards}/${card.id}`} className="block">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="truncate text-sm font-medium text-[var(--cd-text)]">
-                              <span className="font-mono text-xs text-[var(--cd-text-muted)]">
-                                {card.number}
-                              </span>{' '}
-                              {card.item}
-                            </p>
-                            <StatusPill tone={CARD_TONES[card.status]}>
-                              {statusLabels.get(card.status) ?? card.status}
-                            </StatusPill>
-                          </div>
-                          <p className="mt-0.5 truncate text-xs text-[var(--cd-text-muted)]">
-                            {card.customer_name}
-                            {card.overdue ? ' · Overdue' : ''}
-                          </p>
-                          <div className="mt-2">
-                            <SegmentedProgress
-                              currentStep={stepIdx + 1}
-                              totalSteps={CARD_STATUS_KEYS.length}
-                            />
-                          </div>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </SurfaceCard>
-
-            <SurfaceCard className="flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--cd-text)]">
-                  <CheckCircle2 className="h-4 w-4 text-[var(--cd-text-muted)]" />
-                  My appointments today
-                </h2>
-                <Link
-                  href={links.appointments}
-                  className="text-xs font-medium text-[var(--cd-accent-text)]"
-                >
-                  View all
-                </Link>
-              </div>
-              {today.today_schedule.length === 0 ? (
-                <p className="text-sm text-[var(--cd-text-muted)]">
-                  No appointments assigned to you today.
-                </p>
-              ) : (
-                <ul className="divide-y divide-[var(--cd-border)]">
-                  {today.today_schedule.slice(0, 6).map((row) => (
-                    <li key={row.id} className="flex items-center justify-between gap-2 py-2.5">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-[var(--cd-text)]">
-                          {row.customer_name}
-                        </p>
-                        <p className="truncate text-xs text-[var(--cd-text-muted)]">
-                          {formatTimeInZone(row.starts_at, tz)} · {row.service}
-                        </p>
-                      </div>
-                      <StatusPill tone={APPT_TONES[row.status] ?? 'grey'}>{row.status}</StatusPill>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </SurfaceCard>
-          </section>
-
-          {/* Recent Updates */}
+          {/* My Today Schedule Agenda */}
           <SurfaceCard className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[var(--cd-text)]">Recent updates</h2>
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--cd-text)]">
+                <CheckCircle2 className="h-4 w-4 text-[var(--cd-text-muted)]" />
+                My assigned appointments today
+              </h2>
               <Link
-                href={links.activity}
+                href={links.appointments}
                 className="text-xs font-medium text-[var(--cd-accent-text)]"
               >
-                All my activity
+                Open My Appointments
               </Link>
             </div>
-            {recentUpdates.length === 0 ? (
-              <p className="text-sm text-[var(--cd-text-muted)]">No recent work updates.</p>
+            {today.today_schedule.length === 0 ? (
+              <p className="text-sm text-[var(--cd-text-muted)]">
+                No appointments assigned to you today.
+              </p>
             ) : (
               <ul className="divide-y divide-[var(--cd-border)]">
-                {recentUpdates.map((card) => (
-                  <li key={card.id} className="flex items-center justify-between gap-2 py-2.5">
+                {today.today_schedule.map((row) => (
+                  <li key={row.id} className="flex items-center justify-between gap-2 py-2.5">
                     <div className="min-w-0">
-                      <Link
-                        href={`${links.cards}/${card.id}`}
-                        className="block truncate text-sm font-medium text-[var(--cd-text)] hover:underline"
-                      >
-                        {card.number} · {card.item}
-                      </Link>
-                      <p className="truncate text-xs text-[var(--cd-text-muted)]">
-                        {statusLabels.get(card.status) ?? card.status}
-                        {card.issue ? ` · ${card.issue}` : ''}
+                      <p className="truncate text-sm font-medium text-[var(--cd-text)]">
+                        {formatTimeInZone(row.starts_at, tz)} · {row.customer_name}
                       </p>
+                      <p className="truncate text-xs text-[var(--cd-text-muted)]">{row.service}</p>
                     </div>
-                    <span className="shrink-0 text-xs text-[var(--cd-text-muted)]">
-                      {formatDateInZone(card.updated_at, tz)}
-                    </span>
+                    <StatusPill tone={APPT_TONES[row.status] ?? 'grey'}>{row.status}</StatusPill>
                   </li>
                 ))}
               </ul>
