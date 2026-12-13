@@ -129,7 +129,7 @@ Every screen needs: loading skeleton, empty state, error state, offline state, f
 
 | Route | Source | Must contain |
 |---|---|---|
-| `/signin` | C1 | Mobile number or email, Send OTP, 6-digit entry, resend countdown, "14-day trial, no card needed". Desktop: split layout (brand panel + form) |
+| `/login` (canonical; `/signin` redirects) | C1 | Mobile number or email, Send OTP, 6-digit entry, resend countdown, "14-day trial, no card needed". Desktop: split layout (brand panel + form) |
 | `/setup` | C2 | Business name, type picker (Mobile repair, Clinic/hospital, Beauty parlour, Other), WhatsApp number, address, Continue, "Your workspaces" list |
 | `/tenants` | §2 | Workspace picker after login for users in several tenants |
 | `/today` | A1 | Shop name and date, **+ Appointment** and **+ Card**, 4 counters (today with done, reminders due tomorrow, open cards with ready, balance due), three lists (today's schedule, tomorrow's reminders, ready for pickup), each row with its WhatsApp button, sample-data offer when empty, sync line, lifecycle banners |
