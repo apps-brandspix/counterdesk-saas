@@ -26,20 +26,18 @@ interface MasterShellMeta {
   primaryAction?: React.ReactNode;
 }
 
-const MasterShellContext = createContext<{
-  setMeta: React.Dispatch<React.SetStateAction<MasterShellMeta>>;
-} | null>(null);
+const MasterShellContext = createContext<React.Dispatch<
+  React.SetStateAction<MasterShellMeta>
+> | null>(null);
 
 export function MasterShellProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [meta, setMeta] = useState<MasterShellMeta>({ active: false, title: 'Master Console' });
   if (pathname === '/login' || !meta.active) {
-    return (
-      <MasterShellContext.Provider value={{ setMeta }}>{children}</MasterShellContext.Provider>
-    );
+    return <MasterShellContext.Provider value={setMeta}>{children}</MasterShellContext.Provider>;
   }
   return (
-    <MasterShellContext.Provider value={{ setMeta }}>
+    <MasterShellContext.Provider value={setMeta}>
       <MasterShellFrame title={meta.title} primaryAction={meta.primaryAction}>
         {children}
       </MasterShellFrame>
@@ -56,15 +54,15 @@ export function MasterShell({
   primaryAction?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const ctx = useContext(MasterShellContext);
+  const setMeta = useContext(MasterShellContext);
   useEffect(() => {
-    if (!ctx) {
+    if (!setMeta) {
       return;
     }
-    ctx.setMeta({ active: true, title, primaryAction });
-  }, [ctx, title, primaryAction]);
+    setMeta({ active: true, title, primaryAction });
+  }, [setMeta, title, primaryAction]);
 
-  if (ctx) {
+  if (setMeta) {
     return <>{children}</>;
   }
 

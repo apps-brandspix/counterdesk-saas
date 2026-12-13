@@ -31,9 +31,7 @@ interface ShellMeta {
   primaryAction?: React.ReactNode;
 }
 
-const ShellContext = createContext<{
-  setMeta: React.Dispatch<React.SetStateAction<ShellMeta>>;
-} | null>(null);
+const ShellContext = createContext<React.Dispatch<React.SetStateAction<ShellMeta>> | null>(null);
 
 const SHELL_EXCLUDED_PREFIXES = ['/login', '/signin', '/setup', '/tenants', '/impersonate', '/offline', '/dev'];
 
@@ -45,11 +43,11 @@ export function TenantShellProvider({ children }: { children: React.ReactNode })
   );
 
   if (isExcluded || !meta.active) {
-    return <ShellContext.Provider value={{ setMeta }}>{children}</ShellContext.Provider>;
+    return <ShellContext.Provider value={setMeta}>{children}</ShellContext.Provider>;
   }
 
   return (
-    <ShellContext.Provider value={{ setMeta }}>
+    <ShellContext.Provider value={setMeta}>
       <AppShellFrame title={meta.title} primaryAction={meta.primaryAction}>
         {children}
       </AppShellFrame>
@@ -66,15 +64,15 @@ export function AppShell({
   primaryAction?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const ctx = useContext(ShellContext);
+  const setMeta = useContext(ShellContext);
   useEffect(() => {
-    if (!ctx) {
+    if (!setMeta) {
       return;
     }
-    ctx.setMeta({ active: true, title, primaryAction });
-  }, [ctx, title, primaryAction]);
+    setMeta({ active: true, title, primaryAction });
+  }, [setMeta, title, primaryAction]);
 
-  if (ctx) {
+  if (setMeta) {
     return <>{children}</>;
   }
 
