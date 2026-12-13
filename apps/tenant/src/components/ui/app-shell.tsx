@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -14,9 +14,9 @@ import {
   Users,
 } from 'lucide-react';
 import { canTenant } from '@counterdesk/contracts/permissions';
+import { IconButton } from '@counterdesk/ui';
 import { useAuth } from '../../lib/auth-context';
 import { formatCount } from '../../lib/format';
-import { Button } from './primitives';
 
 interface NavItem {
   href: string;
@@ -25,7 +25,67 @@ interface NavItem {
   visible: boolean;
 }
 
+interface ShellMeta {
+  active: boolean;
+  title: string;
+  primaryAction?: React.ReactNode;
+}
+
+const ShellContext = createContext<{
+  setMeta: React.Dispatch<React.SetStateAction<ShellMeta>>;
+} | null>(null);
+
+const SHELL_EXCLUDED_PREFIXES = ['/login', '/signin', '/setup', '/tenants', '/impersonate', '/offline', '/dev'];
+
+export function TenantShellProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const [meta, setMeta] = useState<ShellMeta>({ active: false, title: 'Counter Desk' });
+  const isExcluded = SHELL_EXCLUDED_PREFIXES.some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`),
+  );
+
+  if (isExcluded || !meta.active) {
+    return <ShellContext.Provider value={{ setMeta }}>{children}</ShellContext.Provider>;
+  }
+
+  return (
+    <ShellContext.Provider value={{ setMeta }}>
+      <AppShellFrame title={meta.title} primaryAction={meta.primaryAction}>
+        {children}
+      </AppShellFrame>
+    </ShellContext.Provider>
+  );
+}
+
 export function AppShell({
+  title,
+  primaryAction,
+  children,
+}: {
+  title: string;
+  primaryAction?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const ctx = useContext(ShellContext);
+  useEffect(() => {
+    if (!ctx) {
+      return;
+    }
+    ctx.setMeta({ active: true, title, primaryAction });
+  }, [ctx, title, primaryAction]);
+
+  if (ctx) {
+    return <>{children}</>;
+  }
+
+  return (
+    <AppShellFrame title={title} primaryAction={primaryAction}>
+      {children}
+    </AppShellFrame>
+  );
+}
+
+function AppShellFrame({
   title,
   primaryAction,
   children,
@@ -154,13 +214,13 @@ export function AppShell({
   return (
     <div className="flex min-h-[100dvh] bg-[var(--cd-bg)] text-[var(--cd-text)]">
       {/* Desktop Left Sidebar (>= 900px) */}
-      <aside className="hidden w-60 shrink-0 flex-col justify-between border-r border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 min-[900px]:flex">
+      <aside className="hidden w-64 shrink-0 flex-col justify-between bg-[var(--cd-sidebar-bg)] p-4 text-[var(--cd-sidebar-fg)] min-[900px]:flex">
         <div>
-          <div className="mb-5 border-b border-[var(--cd-border)] pb-3">
-            <p className="truncate text-sm font-semibold text-[var(--cd-text)]">
+          <div className="mb-5 border-b border-white/10 pb-3">
+            <p className="truncate font-[family-name:var(--cd-font-display)] text-sm font-semibold text-[var(--cd-sidebar-fg)]">
               {tenant?.name ?? 'Counter Desk'}
             </p>
-            <p className="text-xs capitalize text-[var(--cd-text-muted)]">
+            <p className="text-xs capitalize text-[var(--cd-sidebar-muted)]">
               {me.user.name} · {role}
             </p>
           </div>
@@ -173,10 +233,10 @@ export function AppShell({
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex min-h-[44px] items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors ${
+                  className={`flex min-h-[48px] items-center gap-3 rounded-full px-4 text-sm font-medium transition-colors ${
                     active
-                      ? 'bg-[var(--cd-accent-subtle)] text-[var(--cd-accent)]'
-                      : 'text-[var(--cd-text-muted)] hover:bg-[var(--cd-surface-muted)] hover:text-[var(--cd-text)]'
+                      ? 'bg-[var(--cd-accent)] text-[var(--cd-accent-fg)]'
+                      : 'text-[var(--cd-sidebar-muted)] hover:bg-white/10 hover:text-[var(--cd-sidebar-fg)]'
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
@@ -187,10 +247,10 @@ export function AppShell({
           </nav>
 
           {me.memberships.length > 1 ? (
-            <div className="mt-5 border-t border-[var(--cd-border)] pt-4">
+            <div className="mt-5 border-t border-white/10 pt-4">
               <label
                 htmlFor="workspace-switcher"
-                className="mb-1 block text-xs text-[var(--cd-text-muted)]"
+                className="mb-1 block text-xs text-[var(--cd-sidebar-muted)]"
               >
                 Workspace
               </label>
@@ -198,10 +258,10 @@ export function AppShell({
                 id="workspace-switcher"
                 value={tenant?.id ?? ''}
                 onChange={(e) => void switchTenant(e.target.value)}
-                className="w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-2.5 py-2 text-xs text-[var(--cd-text)]"
+                className="min-h-[48px] w-full rounded-[var(--cd-radius-md)] border border-white/15 bg-white/5 px-3 text-xs text-[var(--cd-sidebar-fg)]"
               >
                 {me.memberships.map((m) => (
-                  <option key={m.tenant_id} value={m.tenant_id}>
+                  <option key={m.tenant_id} value={m.tenant_id} className="text-black">
                     {m.tenant_name} ({m.role})
                   </option>
                 ))}
@@ -210,11 +270,11 @@ export function AppShell({
           ) : null}
         </div>
 
-        <div className="flex flex-col gap-2 border-t border-[var(--cd-border)] pt-3">
+        <div className="flex flex-col gap-1 border-t border-white/10 pt-3">
           <button
             type="button"
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className="flex min-h-[40px] items-center gap-2 rounded-md px-3 text-xs text-[var(--cd-text-muted)] hover:bg-[var(--cd-surface-muted)] hover:text-[var(--cd-text)]"
+            className="flex min-h-[48px] items-center gap-2 rounded-full px-4 text-xs text-[var(--cd-sidebar-muted)] hover:bg-white/10 hover:text-[var(--cd-sidebar-fg)]"
           >
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
@@ -222,7 +282,7 @@ export function AppShell({
           <button
             type="button"
             onClick={() => void logout().then(() => router.replace('/login'))}
-            className="flex min-h-[40px] items-center gap-2 rounded-md px-3 text-xs text-[var(--cd-text-muted)] hover:bg-[var(--cd-surface-muted)] hover:text-[var(--cd-text)]"
+            className="flex min-h-[48px] items-center gap-2 rounded-full px-4 text-xs text-[var(--cd-sidebar-muted)] hover:bg-white/10 hover:text-[var(--cd-sidebar-fg)]"
           >
             <LogOut className="h-4 w-4" />
             <span>Sign out</span>
@@ -311,20 +371,19 @@ export function AppShell({
               <p className="text-xs font-medium text-[var(--cd-text-muted)] min-[900px]:hidden">
                 {tenant?.name}
               </p>
-              <h1 className="truncate text-xl font-semibold tracking-tight text-[var(--cd-text)]">
+              <h1 className="truncate font-[family-name:var(--cd-font-display)] text-2xl font-bold tracking-tight text-[var(--cd-text)]">
                 {title}
               </h1>
             </div>
             <div className="flex items-center gap-2">
               {primaryAction}
-              <Button
-                variant="ghost"
-                aria-label="Toggle theme"
+              <IconButton
+                label="Toggle theme"
                 onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
                 className="min-[900px]:hidden"
               >
                 {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              </Button>
+              </IconButton>
             </div>
           </header>
 
@@ -335,7 +394,7 @@ export function AppShell({
       {/* Mobile Bottom Tab Bar (< 900px) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 flex border-t border-[var(--cd-border)] bg-[var(--cd-surface)] pb-[env(safe-area-inset-bottom)] min-[900px]:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 flex bg-[var(--cd-sidebar-bg)] px-2 py-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] text-[var(--cd-sidebar-fg)] shadow-lg min-[900px]:hidden"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -344,12 +403,20 @@ export function AppShell({
             <Link
               key={item.href}
               href={item.href}
-              className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-                active ? 'text-[var(--cd-accent)]' : 'text-[var(--cd-text-muted)]'
-              }`}
+              className="flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
             >
-              <Icon className="h-5 w-5" />
-              <span>{item.label}</span>
+              <span
+                className={`inline-flex items-center justify-center rounded-full px-3 py-1 transition-colors ${
+                  active
+                    ? 'bg-[var(--cd-accent)] text-[var(--cd-accent-fg)]'
+                    : 'text-[var(--cd-sidebar-muted)]'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+              </span>
+              <span className={active ? 'text-[var(--cd-sidebar-fg)]' : 'text-[var(--cd-sidebar-muted)]'}>
+                {item.label}
+              </span>
             </Link>
           );
         })}

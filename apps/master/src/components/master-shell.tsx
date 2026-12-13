@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -20,7 +20,62 @@ import {
 import { canPlatform } from '@counterdesk/contracts/permissions';
 import { useMasterAuth } from '../lib/master-auth-context';
 
+interface MasterShellMeta {
+  active: boolean;
+  title: string;
+  primaryAction?: React.ReactNode;
+}
+
+const MasterShellContext = createContext<{
+  setMeta: React.Dispatch<React.SetStateAction<MasterShellMeta>>;
+} | null>(null);
+
+export function MasterShellProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const [meta, setMeta] = useState<MasterShellMeta>({ active: false, title: 'Master Console' });
+  if (pathname === '/login' || !meta.active) {
+    return (
+      <MasterShellContext.Provider value={{ setMeta }}>{children}</MasterShellContext.Provider>
+    );
+  }
+  return (
+    <MasterShellContext.Provider value={{ setMeta }}>
+      <MasterShellFrame title={meta.title} primaryAction={meta.primaryAction}>
+        {children}
+      </MasterShellFrame>
+    </MasterShellContext.Provider>
+  );
+}
+
 export function MasterShell({
+  title,
+  primaryAction,
+  children,
+}: {
+  title: string;
+  primaryAction?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const ctx = useContext(MasterShellContext);
+  useEffect(() => {
+    if (!ctx) {
+      return;
+    }
+    ctx.setMeta({ active: true, title, primaryAction });
+  }, [ctx, title, primaryAction]);
+
+  if (ctx) {
+    return <>{children}</>;
+  }
+
+  return (
+    <MasterShellFrame title={title} primaryAction={primaryAction}>
+      {children}
+    </MasterShellFrame>
+  );
+}
+
+function MasterShellFrame({
   title,
   primaryAction,
   children,
@@ -33,6 +88,19 @@ export function MasterShell({
   const router = useRouter();
   const { loading, me, theme, setTheme, logout } = useMasterAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    if (!drawerOpen) {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDrawerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen]);
 
   useEffect(() => {
     if (!loading && !me) {
@@ -109,7 +177,7 @@ export function MasterShell({
                 key={item.href}
                 href={item.href}
                 onClick={() => setDrawerOpen(false)}
-                className={`flex min-h-[40px] items-center gap-2.5 rounded-md px-3 text-sm font-medium transition-colors ${
+                className={`flex min-h-[48px] items-center gap-2.5 rounded-full px-4 text-sm font-medium transition-colors ${
                   active
                     ? 'bg-[var(--cd-accent)] text-white'
                     : 'text-[var(--cd-sidebar-muted)] hover:bg-white/5 hover:text-white'
@@ -131,7 +199,7 @@ export function MasterShell({
         <button
           type="button"
           onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          className="flex min-h-[38px] items-center gap-2 rounded-md px-2 text-xs text-[var(--cd-sidebar-muted)] hover:bg-white/5 hover:text-white"
+          className="flex min-h-[48px] items-center gap-2 rounded-full px-3 text-xs text-[var(--cd-sidebar-muted)] hover:bg-white/5 hover:text-white"
         >
           {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
@@ -139,7 +207,7 @@ export function MasterShell({
         <button
           type="button"
           onClick={() => void logout().then(() => router.replace('/login'))}
-          className="flex min-h-[38px] items-center gap-2 rounded-md px-2 text-xs text-[var(--cd-sidebar-muted)] hover:bg-white/5 hover:text-white"
+          className="flex min-h-[48px] items-center gap-2 rounded-full px-3 text-xs text-[var(--cd-sidebar-muted)] hover:bg-white/5 hover:text-white"
         >
           <LogOut className="h-4 w-4" />
           <span>Sign out</span>
@@ -155,7 +223,13 @@ export function MasterShell({
 
       {/* Mobile/tablet drawer < 1024px */}
       {drawerOpen ? (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div
+          id="master-mobile-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Master navigation drawer"
+          className="fixed inset-0 z-50 flex lg:hidden"
+        >
           <div className="w-64">{sidebarBody}</div>
           <button
             type="button"
@@ -172,12 +246,16 @@ export function MasterShell({
             <button
               type="button"
               aria-label="Open menu"
+              aria-expanded={drawerOpen}
+              aria-controls="master-mobile-drawer"
               onClick={() => setDrawerOpen((v) => !v)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] lg:hidden"
+              className="inline-flex h-12 w-12 min-h-[48px] min-w-[48px] items-center justify-center rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface)] lg:hidden"
             >
-              {drawerOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              {drawerOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
-            <h1 className="text-xl font-semibold text-[var(--cd-text)]">{title}</h1>
+            <h1 className="font-[family-name:var(--cd-font-display)] text-2xl font-bold text-[var(--cd-text)]">
+              {title}
+            </h1>
           </div>
           {primaryAction}
         </header>
