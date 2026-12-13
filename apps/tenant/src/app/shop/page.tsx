@@ -341,26 +341,7 @@ export default function ShopPage() {
                     className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
                   />
                 </div>
-                <div>
-                  <label
-                    htmlFor="shop-whatsapp-app"
-                    className="mb-1 block text-xs text-[var(--cd-text-muted)]"
-                  >
-                    WhatsApp app preference
-                  </label>
-                  <select
-                    id="shop-whatsapp-app"
-                    disabled={!canTenant(role, 'settings.edit')}
-                    value={whatsappApp}
-                    onChange={(e) =>
-                      setWhatsappApp(e.target.value as 'whatsapp' | 'whatsapp_business')
-                    }
-                    className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
-                  >
-                    <option value="whatsapp">WhatsApp</option>
-                    <option value="whatsapp_business">WhatsApp Business</option>
-                  </select>
-                </div>
+                {/* TODO(open-decision): F-01 WhatsApp app preference hidden on web until Joshua confirms Android intent vs hide */}
                 {presetKey === 'clinic' ? (
                   <label className="flex items-center gap-2 self-end pb-2 text-xs text-[var(--cd-text)]">
                     <input
