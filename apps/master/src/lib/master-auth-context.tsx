@@ -32,7 +32,7 @@ export function MasterAuthProvider({ children }: { children: React.ReactNode }) 
   const tokensRef = useRef<StoredMasterTokens | null>(null);
   const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
   const [me, setMe] = useState<MasterMeResponse | null>(null);
-  const [theme, setThemeState] = useState<ThemeMode>('light');
+  const [theme, setThemeState] = useState<ThemeMode>('system');
 
   const applyTheme = useCallback((mode: ThemeMode) => {
     setThemeState(mode);

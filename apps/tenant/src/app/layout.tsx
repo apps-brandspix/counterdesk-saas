@@ -1,9 +1,18 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, JetBrains_Mono } from 'next/font/google';
+import { Bricolage_Grotesque, Inter, JetBrains_Mono } from 'next/font/google';
+import { headers } from 'next/headers';
 import './globals.css';
 import { PwaRegister } from '../components/pwa-register';
+import { TenantShellProvider } from '../components/ui/app-shell';
 import { AuthProvider } from '../lib/auth-context';
+import { QueryProvider } from '../lib/query-provider';
 
+const display = Bricolage_Grotesque({
+  subsets: ['latin'],
+  weight: ['600', '700'],
+  display: 'swap',
+  variable: '--font-display',
+});
 const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
 const mono = JetBrains_Mono({ subsets: ['latin'], display: 'swap', variable: '--font-mono' });
 
@@ -20,14 +29,27 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('counterdesk_theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;}else{delete document.documentElement.dataset.theme;}}catch(e){}})();`;
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
-    <html lang="en" className={`${inter.variable} ${mono.variable}`}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${display.variable} ${inter.variable} ${mono.variable}`}
+    >
+      <head>
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body>
         <PwaRegister />
-        <AuthProvider>{children}</AuthProvider>
+        <QueryProvider>
+          <AuthProvider>
+            <TenantShellProvider>{children}</TenantShellProvider>
+          </AuthProvider>
+        </QueryProvider>
       </body>
     </html>
   );
 }
-
