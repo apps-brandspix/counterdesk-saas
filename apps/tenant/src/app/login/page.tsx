@@ -1,23 +1,28 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
-import { Button, ErrorBanner, SurfaceCard } from '../../components/ui/primitives';
+import { Button, ErrorBanner, Input, SurfaceCard } from '../../components/ui/primitives';
+
+const OTP_LENGTH = 6;
 
 export default function TenantLoginPage() {
   const router = useRouter();
   const { me, setSessionTokens } = useAuth();
   const [mode, setMode] = useState<'otp' | 'password'>('otp');
 
-  // OTP state
+  // OTP state (phone-first)
   const [channel, setChannel] = useState<'sms' | 'email'>('sms');
-  const [destination, setDestination] = useState('');
+  const [countryCode, setCountryCode] = useState('+91');
+  const [phoneDigits, setPhoneDigits] = useState('');
+  const [emailInput, setEmailInput] = useState('');
   const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState('');
+  const [otpDigits, setOtpDigits] = useState<string[]>(Array(OTP_LENGTH).fill(''));
   const [resendSec, setResendSec] = useState(0);
+  const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   // Password state
   const [identifier, setIdentifier] = useState('');
@@ -40,6 +45,13 @@ export default function TenantLoginPage() {
     return () => window.clearTimeout(timer);
   }, [resendSec]);
 
+  const destination =
+    channel === 'sms'
+      ? `${countryCode.startsWith('+') ? countryCode : `+${countryCode}`}${phoneDigits.replace(/\D/g, '')}`
+      : emailInput.trim();
+
+  const otpCode = otpDigits.join('');
+
   const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -50,7 +62,8 @@ export default function TenantLoginPage() {
         body: { channel, destination, purpose: 'login' },
       });
       setOtpSent(true);
-      setResendSec(30);
+      setOtpDigits(Array(OTP_LENGTH).fill(''));
+      setResendSec(24);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to send OTP');
     } finally {
@@ -60,6 +73,10 @@ export default function TenantLoginPage() {
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (otpCode.length !== OTP_LENGTH) {
+      setError('Enter the 6-digit verification code.');
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -114,14 +131,60 @@ export default function TenantLoginPage() {
     }
   };
 
+  const handleOtpDigitChange = (index: number, raw: string) => {
+    const digitsOnly = raw.replace(/\D/g, '');
+    if (digitsOnly.length > 1) {
+      const next = [...otpDigits];
+      for (let i = 0; i < OTP_LENGTH - index; i += 1) {
+        if (digitsOnly[i]) {
+          next[index + i] = digitsOnly[i]!;
+        }
+      }
+      setOtpDigits(next);
+      const focusIdx = Math.min(OTP_LENGTH - 1, index + digitsOnly.length);
+      otpRefs.current[focusIdx]?.focus();
+      return;
+    }
+
+    const next = [...otpDigits];
+    next[index] = digitsOnly;
+    setOtpDigits(next);
+    if (digitsOnly && index < OTP_LENGTH - 1) {
+      otpRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
+      otpRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const handleOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, OTP_LENGTH);
+    if (!pasted) {
+      return;
+    }
+    e.preventDefault();
+    const next = Array(OTP_LENGTH).fill('');
+    for (let i = 0; i < pasted.length; i += 1) {
+      next[i] = pasted[i]!;
+    }
+    setOtpDigits(next);
+    otpRefs.current[Math.min(OTP_LENGTH - 1, pasted.length - 1)]?.focus();
+  };
+
   return (
     <main className="grid min-h-[100dvh] bg-[var(--cd-bg)] lg:grid-cols-2">
-      <section className="hidden flex-col justify-between border-r border-[var(--cd-border)] bg-[var(--cd-sidebar-bg)] p-10 text-[var(--cd-sidebar-fg)] lg:flex">
+      <section className="hidden flex-col justify-between bg-[var(--cd-sidebar-bg)] p-12 text-[var(--cd-sidebar-fg)] lg:flex">
         <div>
-          <p className="text-base font-semibold">Counter Desk</p>
-          <p className="mt-2 max-w-sm text-sm text-[var(--cd-sidebar-muted)]">
-            Appointments, customers, service cards, and click-to-chat reminders for service
-            businesses.
+          <p className="font-[family-name:var(--cd-font-display)] text-xl font-bold">Counter Desk</p>
+          <h2 className="mt-8 max-w-md font-[family-name:var(--cd-font-display)] text-4xl font-bold leading-tight">
+            Run your front desk without missing a follow-up.
+          </h2>
+          <p className="mt-4 max-w-sm text-sm text-[var(--cd-sidebar-muted)]">
+            Appointments, customers, service cards, and click-to-chat WhatsApp reminders in one
+            calm workspace.
           </p>
         </div>
         <p className="text-xs text-[var(--cd-sidebar-muted)]">14-day trial, no card needed.</p>
@@ -130,43 +193,12 @@ export default function TenantLoginPage() {
       <section className="flex items-center justify-center p-4 sm:p-8">
         <div className="w-full max-w-md">
           <div className="mb-6">
-            <h1 className="text-xl font-semibold text-[var(--cd-text)]">
+            <h1 className="font-[family-name:var(--cd-font-display)] text-2xl font-bold text-[var(--cd-text)]">
               Sign in to Counter Desk
             </h1>
             <p className="mt-1 text-sm text-[var(--cd-text-muted)]">
               14-day trial, no card needed.
             </p>
-          </div>
-
-          <div className="mb-4 flex gap-2 border-b border-[var(--cd-border)] pb-2">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('otp');
-                setError(null);
-              }}
-              className={`min-h-[40px] rounded-md px-3 text-sm font-medium ${
-                mode === 'otp'
-                  ? 'bg-[var(--cd-accent-subtle)] text-[var(--cd-accent)]'
-                  : 'text-[var(--cd-text-muted)]'
-              }`}
-            >
-              OTP Sign in
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('password');
-                setError(null);
-              }}
-              className={`min-h-[40px] rounded-md px-3 text-sm font-medium ${
-                mode === 'password'
-                  ? 'bg-[var(--cd-accent-subtle)] text-[var(--cd-accent)]'
-                  : 'text-[var(--cd-text-muted)]'
-              }`}
-            >
-              Password
-            </button>
           </div>
 
           <SurfaceCard>
@@ -179,89 +211,126 @@ export default function TenantLoginPage() {
             {mode === 'otp' ? (
               !otpSent ? (
                 <form onSubmit={handleRequestOtp} className="flex flex-col gap-4">
-                  <div>
-                    <label
-                      htmlFor="otp-channel"
-                      className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
-                    >
-                      Channel
-                    </label>
-                    <select
-                      id="otp-channel"
-                      value={channel}
-                      onChange={(e) => setChannel(e.target.value as 'sms' | 'email')}
-                      className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
-                    >
-                      <option value="sms">Mobile number (SMS)</option>
-                      <option value="email">Email address</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="otp-destination"
-                      className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
-                    >
-                      {channel === 'sms' ? 'Mobile number' : 'Email address'}
-                    </label>
-                    <input
-                      id="otp-destination"
-                      type={channel === 'email' ? 'email' : 'tel'}
-                      required
-                      value={destination}
-                      onChange={(e) => setDestination(e.target.value)}
-                      placeholder={channel === 'sms' ? '+91 98765 43210' : 'owner@shop.in'}
-                      className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
-                    />
-                  </div>
-                  <Button type="submit" variant="primary" disabled={submitting} className="w-full">
-                    {submitting ? 'Sending...' : 'Send OTP'}
+                  {channel === 'sms' ? (
+                    <div>
+                      <label
+                        htmlFor="otp-phone"
+                        className="mb-1.5 block text-xs font-medium text-[var(--cd-text-muted)]"
+                      >
+                        Mobile number
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          aria-label="Country code"
+                          value={countryCode}
+                          onChange={(e) => setCountryCode(e.target.value)}
+                          className="min-h-[48px] w-20 rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-center font-mono text-sm"
+                        />
+                        <Input
+                          id="otp-phone"
+                          type="tel"
+                          inputMode="tel"
+                          required
+                          placeholder="98765 43210"
+                          value={phoneDigits}
+                          onChange={(e) => setPhoneDigits(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <label
+                        htmlFor="otp-email"
+                        className="mb-1.5 block text-xs font-medium text-[var(--cd-text-muted)]"
+                      >
+                        Email address
+                      </label>
+                      <Input
+                        id="otp-email"
+                        type="email"
+                        required
+                        placeholder="owner@shop.in"
+                        value={emailInput}
+                        onChange={(e) => setEmailInput(e.target.value)}
+                      />
+                    </div>
+                  )}
+
+                  <Button type="submit" variant="primary" withArrow disabled={submitting}>
+                    {submitting ? 'Sending OTP...' : 'Send OTP'}
                   </Button>
+
+                  <div className="flex items-center justify-between pt-1 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChannel((c) => (c === 'sms' ? 'email' : 'sms'));
+                        setError(null);
+                      }}
+                      className="font-medium text-[var(--cd-accent)] underline"
+                    >
+                      {channel === 'sms' ? 'Use email instead' : 'Use mobile number instead'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode('password');
+                        setError(null);
+                      }}
+                      className="text-[var(--cd-text-muted)] underline"
+                    >
+                      Sign in with password
+                    </button>
+                  </div>
                 </form>
               ) : (
                 <form onSubmit={handleVerifyOtp} className="flex flex-col gap-4">
                   <p className="text-xs text-[var(--cd-text-muted)]">
-                    Enter the 6-digit code sent to {destination}.
+                    Enter the 6-digit code sent to <strong className="font-mono">{destination}</strong>.
                   </p>
-                  <div>
-                    <label
-                      htmlFor="otp-code"
-                      className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
-                    >
-                      6-digit code
-                    </label>
-                    <input
-                      id="otp-code"
-                      type="text"
-                      inputMode="numeric"
-                      pattern="\d{6}"
-                      maxLength={6}
-                      required
-                      value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value)}
-                      placeholder="123456"
-                      className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono text-base tracking-widest"
-                    />
+                  <div className="flex justify-between gap-2" role="group" aria-label="6-digit OTP">
+                    {otpDigits.map((digit, idx) => (
+                      <input
+                        key={idx}
+                        ref={(el) => {
+                          otpRefs.current[idx] = el;
+                        }}
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+                        maxLength={6}
+                        aria-label={`OTP digit ${idx + 1}`}
+                        value={digit}
+                        onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
+                        onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                        onPaste={idx === 0 ? handleOtpPaste : undefined}
+                        className="h-12 w-12 min-h-[48px] rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface)] text-center font-mono text-lg font-semibold focus:border-[var(--cd-accent)] focus:outline-none"
+                      />
+                    ))}
                   </div>
-                  <Button type="submit" variant="primary" disabled={submitting} className="w-full">
-                    {submitting ? 'Verifying...' : 'Verify & sign in'}
+                  <Button type="submit" variant="primary" withArrow disabled={submitting}>
+                    {submitting ? 'Verifying...' : 'Verify & continue'}
                   </Button>
-                  <div className="flex items-center justify-between text-xs text-[var(--cd-text-muted)]">
+                  <div className="flex items-center justify-between text-xs">
                     <button
                       type="button"
-                      onClick={() => setOtpSent(false)}
-                      className="underline"
+                      onClick={() => {
+                        setOtpSent(false);
+                        setOtpDigits(Array(OTP_LENGTH).fill(''));
+                      }}
+                      className="text-[var(--cd-text-muted)] underline"
                     >
                       Change {channel === 'sms' ? 'number' : 'email'}
                     </button>
                     {resendSec > 0 ? (
-                      <span>Resend in {resendSec}s</span>
+                      <span className="text-[var(--cd-text-muted)]">Resend in {resendSec}s</span>
                     ) : (
                       <button
                         type="button"
-                        onClick={(e) => void handleRequestOtp(e)}
-                        className="underline"
+                        onClick={handleRequestOtp}
+                        className="font-medium text-[var(--cd-accent)] underline"
                       >
-                        Resend code
+                        Resend OTP
                       </button>
                     )}
                   </div>
@@ -272,49 +341,57 @@ export default function TenantLoginPage() {
                 <div>
                   <label
                     htmlFor="login-identifier"
-                    className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
+                    className="mb-1.5 block text-xs font-medium text-[var(--cd-text-muted)]"
                   >
-                    Email or mobile number
+                    Phone or email
                   </label>
-                  <input
+                  <Input
                     id="login-identifier"
-                    type="text"
                     required
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="owner@shop.in"
-                    className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="login-password"
-                    className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
+                    className="mb-1.5 block text-xs font-medium text-[var(--cd-text-muted)]"
                   >
                     Password
                   </label>
-                  <input
+                  <Input
                     id="login-password"
                     type="password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
                   />
                 </div>
-                <Button type="submit" variant="primary" disabled={submitting} className="w-full">
+                <Button type="submit" variant="primary" withArrow disabled={submitting}>
                   {submitting ? 'Signing in...' : 'Sign in'}
                 </Button>
+                <div className="pt-1 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('otp');
+                      setError(null);
+                    }}
+                    className="font-medium text-[var(--cd-accent)] underline"
+                  >
+                    Sign in with OTP instead
+                  </button>
+                </div>
               </form>
             )}
-
-            <div className="mt-4 border-t border-[var(--cd-border)] pt-3 text-xs text-[var(--cd-text-muted)]">
-              New business?{' '}
-              <Link href="/setup" className="font-medium text-[var(--cd-accent)] underline">
-                Set up a workspace
-              </Link>
-            </div>
           </SurfaceCard>
+
+          <p className="mt-4 text-center text-xs text-[var(--cd-text-muted)]">
+            New business?{' '}
+            <Link href="/setup" className="font-medium text-[var(--cd-accent)] underline">
+              Create workspace
+            </Link>
+          </p>
         </div>
       </section>
     </main>
