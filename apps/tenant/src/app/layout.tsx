@@ -20,10 +20,17 @@ export const metadata: Metadata = {
   title: 'Counter Desk',
   description: 'Appointments, customers, and service cards.',
   manifest: '/app/manifest.webmanifest',
+  icons: {
+    icon: '/app/icons/icon-192.png',
+    apple: '/app/icons/apple-touch-icon.png',
+  },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0e7a58',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#0e7a58' },
+    { media: '(prefers-color-scheme: dark)', color: '#0d1511' },
+  ],
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
