@@ -26,7 +26,6 @@ const MasterAuthContext = createContext<MasterAuthContextValue | null>(null);
 
 export function MasterAuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
-  const [tokens, setTokens] = useState<StoredMasterTokens | null>(null);
   const tokensRef = useRef<StoredMasterTokens | null>(null);
   const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
   const [me, setMe] = useState<MasterMeResponse | null>(null);
@@ -47,7 +46,6 @@ export function MasterAuthProvider({ children }: { children: React.ReactNode }) 
 
   const persistTokens = useCallback((next: StoredMasterTokens | null) => {
     tokensRef.current = next;
-    setTokens(next);
     if (typeof window !== 'undefined') {
       if (next) {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -114,14 +112,12 @@ export function MasterAuthProvider({ children }: { children: React.ReactNode }) 
       }
       if (!e.newValue) {
         tokensRef.current = null;
-        setTokens(null);
         setMe(null);
         return;
       }
       try {
         const parsed = JSON.parse(e.newValue) as StoredMasterTokens;
         tokensRef.current = parsed;
-        setTokens(parsed);
       } catch {
         // ignore malformed storage value
       }
@@ -136,7 +132,6 @@ export function MasterAuthProvider({ children }: { children: React.ReactNode }) 
     try {
       const parsed = JSON.parse(raw) as StoredMasterTokens;
       tokensRef.current = parsed;
-      setTokens(parsed);
       fetchMe(parsed.accessToken)
         .catch(() => {
           // Keep tokens on transient/network errors; refreshAccessToken clears on 401/403.
@@ -147,8 +142,6 @@ export function MasterAuthProvider({ children }: { children: React.ReactNode }) 
       setLoading(false);
     }
     return () => window.removeEventListener('storage', onStorage);
-    // Run bootstrap once on mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const setSessionTokens = useCallback(

@@ -153,8 +153,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     }
     return () => window.removeEventListener('storage', onStorage);
-    // Run bootstrap once on mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const setSessionTokens = useCallback(
