@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { canPlatform } from '@counterdesk/contracts/permissions';
+import { UsageBar } from '@counterdesk/ui';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { MasterShell } from '../../../components/master-shell';
 import { TENANT_APP_URL, formatMasterMoney } from '../../../lib/admin-api';
@@ -167,23 +168,32 @@ export default function MasterTenantDetailPage() {
                 {detail.tenant.plan_name ?? 'Trial'} · {detail.tenant.status}
               </p>
               <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
-                Period ends {String(detail.tenant.current_period_end ?? '').slice(0, 10)}
+                Period ends{' '}
+                {detail.tenant.current_period_end
+                  ? String(detail.tenant.current_period_end).slice(0, 10)
+                  : '—'}
               </p>
             </div>
 
             <div className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 text-xs">
               <p className="mb-2 uppercase text-[var(--cd-text-muted)]">Usage</p>
-              <p>
-                Users: {detail.usage.users} / {detail.tenant.plan_limits?.max_users ?? 'Unlimited'}
-              </p>
-              <p>
-                Appointments (mo): {detail.usage.appointments_this_month} /{' '}
-                {detail.tenant.plan_limits?.max_appointments_per_month ?? 'Unlimited'}
-              </p>
-              <p>
-                Open cards: {detail.usage.open_cards} /{' '}
-                {detail.tenant.plan_limits?.max_open_cards ?? 'Unlimited'}
-              </p>
+              <div className="flex flex-col gap-2.5">
+                <UsageBar
+                  label="Users"
+                  used={detail.usage.users}
+                  limit={detail.tenant.plan_limits?.max_users ?? null}
+                />
+                <UsageBar
+                  label="Appointments (mo)"
+                  used={detail.usage.appointments_this_month}
+                  limit={detail.tenant.plan_limits?.max_appointments_per_month ?? null}
+                />
+                <UsageBar
+                  label="Open cards"
+                  used={detail.usage.open_cards}
+                  limit={detail.tenant.plan_limits?.max_open_cards ?? null}
+                />
+              </div>
             </div>
 
             <div className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 text-xs">

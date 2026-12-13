@@ -113,8 +113,14 @@ export default function MasterPlansPage() {
             <div>
               <h2 className="text-base font-semibold">{p.name}</h2>
               <p className="mt-1 font-mono text-xl font-semibold">
-                {formatMasterMoney(p.price_monthly_minor, p.currency)}{' '}
-                <span className="text-xs font-normal text-[var(--cd-text-muted)]">/ month</span>
+                {p.price_monthly_minor > 0 ? (
+                  <>
+                    {formatMasterMoney(p.price_monthly_minor, p.currency)}{' '}
+                    <span className="text-xs font-normal text-[var(--cd-text-muted)]">/ month</span>
+                  </>
+                ) : (
+                  <span className="text-sm text-[var(--cd-text-muted)]">Price not set</span>
+                )}
               </p>
               <dl className="mt-4 space-y-2 text-xs">
                 <div className="flex justify-between">
@@ -158,22 +164,24 @@ export default function MasterPlansPage() {
           <h3 className="mb-3 text-sm font-semibold">Edit {editing.name}</h3>
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div>
-              <label className="mb-1 block text-[var(--cd-text-muted)]">
+              <label htmlFor="plan-monthly-price" className="mb-1 block text-[var(--cd-text-muted)]">
                 Monthly price ({editing.currency})
               </label>
               <input
+                id="plan-monthly-price"
                 type="text"
                 inputMode="decimal"
                 value={monthlyRupees}
                 onChange={(e) => setMonthlyRupees(e.target.value)}
-                className="min-h-[38px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono"
+                className="min-h-[48px] w-full rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono"
               />
             </div>
             <div>
-              <label className="mb-1 block text-[var(--cd-text-muted)]">
+              <label htmlFor="plan-max-users" className="mb-1 block text-[var(--cd-text-muted)]">
                 Max users (blank = unlimited)
               </label>
               <input
+                id="plan-max-users"
                 type="number"
                 min={1}
                 value={maxUsers}

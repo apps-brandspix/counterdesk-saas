@@ -9,6 +9,7 @@ import {
   getCoreRowModel,
   useReactTable,
 } from '@tanstack/react-table';
+import { StatusPill, type PillTone } from '@counterdesk/ui';
 import { MasterShell } from '../../components/master-shell';
 import { useMasterAuth } from '../../lib/master-auth-context';
 
@@ -28,12 +29,23 @@ interface TenantRow {
 
 const columnHelper = createColumnHelper<TenantRow>();
 
+const TENANT_STATUS_TONE: Record<string, PillTone> = {
+  active: 'green',
+  trial: 'blue',
+  past_due: 'amber',
+  suspended: 'red',
+  cancelled: 'grey',
+};
+
 export default function MasterTenantsPage() {
   const { me, authedFetch } = useMasterAuth();
   const [q, setQ] = useState('');
   const [debouncedQ, setDebouncedQ] = useState('');
   const [status, setStatus] = useState('all');
   const [plan, setPlan] = useState('all');
+  const [businessType, setBusinessType] = useState('all');
+  const [planOptions, setPlanOptions] = useState<Array<{ code: string; name: string }>>([]);
+  const [typeOptions, setTypeOptions] = useState<Array<{ key: string; label: string }>>([]);
   const [rows, setRows] = useState<TenantRow[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -61,11 +73,10 @@ export default function MasterTenantsPage() {
       }),
       columnHelper.accessor('status', {
         header: 'Status',
-        cell: (info) => (
-          <span className="rounded-full bg-[var(--cd-status-grey-bg)] px-2.5 py-0.5 text-xs font-medium capitalize text-[var(--cd-status-grey-fg)]">
-            {info.getValue()}
-          </span>
-        ),
+        cell: (info) => {
+          const val = info.getValue();
+          return <StatusPill tone={TENANT_STATUS_TONE[val] ?? 'grey'}>{val}</StatusPill>;
+        },
       }),
       columnHelper.accessor('monthly_appointments', { header: 'Appts / mo' }),
       columnHelper.accessor('user_count', { header: 'Users' }),
@@ -76,6 +87,18 @@ export default function MasterTenantsPage() {
     ],
     [],
   );
+
+  useEffect(() => {
+    if (!me) {
+      return;
+    }
+    void authedFetch<{ items: Array<{ code: string; name: string }> }>('/admin/v1/plans')
+      .then((res) => setPlanOptions(res.items))
+      .catch(() => undefined);
+    void authedFetch<{ items: Array<{ key: string; label: string }> }>('/admin/v1/business-types')
+      .then((res) => setTypeOptions(res.items))
+      .catch(() => undefined);
+  }, [me, authedFetch]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -99,6 +122,7 @@ export default function MasterTenantsPage() {
         if (debouncedQ) params.set('q', debouncedQ);
         if (status !== 'all') params.set('status', status);
         if (plan !== 'all') params.set('plan', plan);
+        if (businessType !== 'all') params.set('business_type', businessType);
         if (cursor) params.set('cursor', cursor);
 
         const res = await authedFetch<{ items: TenantRow[]; next_cursor: string | null }>(
@@ -122,7 +146,7 @@ export default function MasterTenantsPage() {
         }
       }
     },
-    [me, debouncedQ, status, plan, authedFetch],
+    [me, debouncedQ, status, plan, businessType, authedFetch],
   );
 
   useEffect(() => {
@@ -197,12 +221,27 @@ export default function MasterTenantsPage() {
           aria-label="Plan filter"
           value={plan}
           onChange={(e) => setPlan(e.target.value)}
-          className="min-h-[40px] rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
+          className="min-h-[48px] rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
         >
           <option value="all">Plan: All</option>
-          <option value="starter">Starter</option>
-          <option value="growth">Growth</option>
-          <option value="pro">Pro</option>
+          {planOptions.map((p) => (
+            <option key={p.code} value={p.code}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Business type filter"
+          value={businessType}
+          onChange={(e) => setBusinessType(e.target.value)}
+          className="min-h-[48px] rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
+        >
+          <option value="all">Type: All</option>
+          {typeOptions.map((t) => (
+            <option key={t.key} value={t.key}>
+              {t.label}
+            </option>
+          ))}
         </select>
       </div>
 
