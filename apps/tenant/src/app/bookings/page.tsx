@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Check, ChevronLeft, ChevronRight, MessageSquare, Plus } from 'lucide-react';
 import { canTenant } from '@counterdesk/contracts/permissions';
 import { AppShell } from '../../components/ui/app-shell';
+import { CustomerCombobox } from '../../components/ui/customer-combobox';
 import {
   Button,
   EmptyState,
@@ -637,19 +638,13 @@ function BookingsPageContent() {
                   />
                 </div>
               ) : (
-                <select
+                <CustomerCombobox
+                  id="appt-customer-combobox"
                   required
                   value={customerId}
-                  onChange={(e) => setCustomerId(e.target.value)}
-                  className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
-                >
-                  <option value="">Select customer...</option>
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.phone_e164})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setCustomerId}
+                  initialCustomers={customers}
+                />
               )}
             </div>
           ) : null}

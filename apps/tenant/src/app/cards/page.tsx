@@ -7,6 +7,7 @@ import { Plus, Search } from 'lucide-react';
 import { CARD_STATUS_KEYS, type CardStatusKey } from '@counterdesk/contracts/domain';
 import { canTenant } from '@counterdesk/contracts/permissions';
 import { AppShell } from '../../components/ui/app-shell';
+import { CustomerCombobox } from '../../components/ui/customer-combobox';
 import {
   Button,
   EmptyState,
@@ -227,6 +228,8 @@ function CardsPageContent() {
   ];
   const currency = me.active_tenant?.currency ?? 'INR';
   const hideClinicNotes = me.active_tenant?.settings?.hide_clinic_notes === true;
+  // TODO(open-decision): F-11 hide New card for roles without customers.view until practitioner lookup is resolved
+  const canCreateCard = canTenant(me.role, 'cards.create') && canTenant(me.role, 'customers.view');
 
   const getStatusLabel = (key: CardStatusKey) =>
     statuses.find((s) => s.key === key)?.label ?? key;
@@ -235,7 +238,7 @@ function CardsPageContent() {
     <AppShell
       title={`${cardLabel}s`}
       primaryAction={
-        canTenant(me.role, 'cards.create') ? (
+        canCreateCard ? (
           <Button variant="primary" onClick={openCreateModal}>
             <Plus className="h-4 w-4" />
             New card
@@ -293,7 +296,7 @@ function CardsPageContent() {
             title={`No ${cardLabel.toLowerCase()}s found`}
             description="Create a card to track status, visits or warranty, and payments."
             action={
-              canTenant(me.role, 'cards.create') ? (
+              canCreateCard ? (
                 <Button variant="primary" onClick={openCreateModal}>
                   + New card
                 </Button>
@@ -377,32 +380,19 @@ function CardsPageContent() {
           ) : null}
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]">
+            <label
+              htmlFor="card-customer-combobox"
+              className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
+            >
               Customer
             </label>
-            {customers.length > 0 ? (
-              <select
-                required
-                value={customerId}
-                onChange={(e) => setCustomerId(e.target.value)}
-                className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
-              >
-                <option value="">Select customer...</option>
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.phone_e164})
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                required
-                placeholder="Customer UUID"
-                value={customerId}
-                onChange={(e) => setCustomerId(e.target.value)}
-                className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono text-sm"
-              />
-            )}
+            <CustomerCombobox
+              id="card-customer-combobox"
+              required
+              value={customerId}
+              onChange={setCustomerId}
+              initialCustomers={customers}
+            />
           </div>
 
           <div>
