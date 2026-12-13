@@ -9,7 +9,7 @@ import {
   getCoreRowModel,
   useReactTable,
 } from '@tanstack/react-table';
-import { StatusPill, type PillTone } from '@counterdesk/ui';
+import { Avatar, Button, PillSearchBar, Select, StatusPill, SurfaceCard, type PillTone } from '@counterdesk/ui';
 import { MasterShell } from '../../components/master-shell';
 import { useMasterAuth } from '../../lib/master-auth-context';
 import { getMasterWorkspaceLinks } from '../../lib/master-routing';
@@ -200,20 +200,18 @@ export default function MasterTenantsPage() {
         </button>
       }
     >
-      <div className="mb-4 flex flex-wrap gap-2">
-        <input
-          type="search"
-          aria-label="Search tenants"
+      <div className="mb-5 grid grid-cols-1 gap-3 lg:grid-cols-[1fr_auto_auto_auto]">
+        <PillSearchBar
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={setQ}
           placeholder="Search name, phone, email, or tenant ID"
-          className="min-h-[40px] flex-1 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
+          ariaLabel="Search tenants"
         />
-        <select
+        <Select
           aria-label="Status filter"
           value={status}
           onChange={(e) => setStatus(e.target.value)}
-          className="min-h-[40px] rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
+          className="lg:w-40"
         >
           <option value="all">Status: All</option>
           <option value="trial">Trial</option>
@@ -221,12 +219,12 @@ export default function MasterTenantsPage() {
           <option value="past_due">Past due</option>
           <option value="suspended">Suspended</option>
           <option value="cancelled">Cancelled</option>
-        </select>
-        <select
+        </Select>
+        <Select
           aria-label="Plan filter"
           value={plan}
           onChange={(e) => setPlan(e.target.value)}
-          className="min-h-[48px] rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
+          className="lg:w-40"
         >
           <option value="all">Plan: All</option>
           {planOptions.map((p) => (
@@ -234,12 +232,12 @@ export default function MasterTenantsPage() {
               {p.name}
             </option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
           aria-label="Business type filter"
           value={businessType}
           onChange={(e) => setBusinessType(e.target.value)}
-          className="min-h-[48px] rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
+          className="lg:w-44"
         >
           <option value="all">Type: All</option>
           {typeOptions.map((t) => (
@@ -247,11 +245,11 @@ export default function MasterTenantsPage() {
               {t.label}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
       {error ? (
-        <div className="mb-4 rounded-md border border-[var(--cd-status-red-fg)] bg-[var(--cd-status-red-bg)] px-4 py-3 text-sm text-[var(--cd-status-red-fg)]">
+        <div className="mb-4 rounded-[var(--cd-radius-md)] border border-[var(--cd-status-red-fg)] bg-[var(--cd-status-red-bg)] px-4 py-3 text-sm text-[var(--cd-status-red-fg)]">
           {error}
         </div>
       ) : null}
@@ -260,16 +258,16 @@ export default function MasterTenantsPage() {
         tabIndex={0}
         role="region"
         aria-label="Tenants table"
-        className="hidden overflow-x-auto rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)] md:block"
+        className="hidden overflow-x-auto rounded-[var(--cd-radius-lg)] border border-[var(--cd-border)] bg-[var(--cd-surface)] shadow-[var(--cd-shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)] md:block"
       >
         <table className="w-full border-collapse text-left text-sm">
           <thead>
             {table.getHeaderGroups().map((hg) => (
-              <tr key={hg.id} className="border-b border-[var(--cd-border)]">
+              <tr key={hg.id} className="border-b border-[var(--cd-border)] bg-[var(--cd-surface-muted)]">
                 {hg.headers.map((header) => (
                   <th
                     key={header.id}
-                    className="px-4 py-3 text-xs font-medium uppercase text-[var(--cd-text-muted)]"
+                    className="px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-[var(--cd-text-muted)]"
                   >
                     {flexRender(header.column.columnDef.header, header.getContext())}
                   </th>
@@ -279,9 +277,12 @@ export default function MasterTenantsPage() {
           </thead>
           <tbody>
             {table.getRowModel().rows.map((row) => (
-              <tr key={row.id} className="border-b border-[var(--cd-border)] last:border-b-0">
+              <tr
+                key={row.id}
+                className="border-b border-[var(--cd-border)] transition-colors last:border-b-0 hover:bg-[var(--cd-surface-muted)]"
+              >
                 {row.getVisibleCells().map((cell) => (
-                  <td key={cell.id} className="px-4 py-3">
+                  <td key={cell.id} className="px-4 py-3.5">
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </td>
                 ))}
@@ -291,21 +292,30 @@ export default function MasterTenantsPage() {
         </table>
       </div>
 
-      {/* Stacked mobile view < 768px */}
-      <div className="flex flex-col gap-2 md:hidden">
+      {/* Stacked mobile / small-tablet Bento view < 768px */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:hidden">
         {rows.map((row) => (
-          <Link
-            key={row.id}
-            href={`/tenants/${row.id}`}
-            className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4"
-          >
-            <div className="flex items-center justify-between">
-              <p className="font-medium">{row.name}</p>
-              <span className="text-xs capitalize text-[var(--cd-text-muted)]">{row.status}</span>
-            </div>
-            <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
-              {row.business_type_label} · {row.plan_name ?? 'Trial'} · {row.user_count} users
-            </p>
+          <Link key={row.id} href={`${tenantsBasePath}/${row.id}`} className="block">
+            <SurfaceCard className="flex h-full flex-col justify-between gap-3 p-4 transition-colors hover:border-[var(--cd-border-strong)]">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <Avatar name={row.name} />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[var(--cd-text)]">{row.name}</p>
+                    <p className="truncate text-xs text-[var(--cd-text-muted)]">
+                      {row.business_type_label}
+                    </p>
+                  </div>
+                </div>
+                <StatusPill tone={TENANT_STATUS_TONE[row.status] ?? 'grey'}>{row.status}</StatusPill>
+              </div>
+              <div className="flex items-center justify-between border-t border-[var(--cd-border)] pt-2.5 text-xs text-[var(--cd-text-muted)]">
+                <span>{row.plan_name ?? 'Trial'}</span>
+                <span className="font-mono">
+                  {row.user_count} users · {row.monthly_appointments} appts/mo
+                </span>
+              </div>
+            </SurfaceCard>
           </Link>
         ))}
       </div>
@@ -314,13 +324,13 @@ export default function MasterTenantsPage() {
 
       {nextCursor ? (
         <div className="mt-4">
-          <button
+          <Button
             type="button"
+            variant="secondary"
             onClick={() => void loadTenants(nextCursor)}
-            className="min-h-[40px] rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-4 text-sm"
           >
             Load more
-          </button>
+          </Button>
         </div>
       ) : null}
     </MasterShell>

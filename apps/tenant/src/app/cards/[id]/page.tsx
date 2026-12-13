@@ -3,17 +3,20 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { MessageSquare, Minus, Plus } from 'lucide-react';
+import { ArrowLeft, MessageSquare, Minus, Plus } from 'lucide-react';
 import { CARD_STATUS_KEYS, type CardStatusKey } from '@counterdesk/contracts/domain';
 import { canTenant } from '@counterdesk/contracts/permissions';
 import { AppShell } from '../../../components/ui/app-shell';
 import {
+  Avatar,
   Button,
   ConfirmDialog,
   ErrorBanner,
+  Input,
   LoadingRows,
   ModalDialog,
-  StatTile,
+  SegmentedProgress,
+  SplitSpecPanel,
   StatusPill,
   SurfaceCard,
 } from '../../../components/ui/primitives';
@@ -227,8 +230,9 @@ export default function CardDetailPage() {
       primaryAction={
         <Link
           href={getWorkspaceLinks(me.role).cards}
-          className="text-sm font-medium text-[var(--cd-text-muted)]"
+          className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface)] px-4 text-sm font-medium text-[var(--cd-text)] transition-colors hover:bg-[var(--cd-surface-muted)]"
         >
+          <ArrowLeft className="h-4 w-4" />
           Back to cards
         </Link>
       }
@@ -242,15 +246,152 @@ export default function CardDetailPage() {
       {loading || !card ? (
         <LoadingRows count={4} />
       ) : (
-        <div className="flex flex-col gap-5">
-          {/* Status stepper */}
-          <SurfaceCard>
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-xs font-medium uppercase tracking-wide text-[var(--cd-text-muted)]">
-                Status
+        <SplitSpecPanel
+          spec={
+            <SurfaceCard tone="dark" className="flex flex-col gap-5 p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar name={card.customer_name} />
+                  <div className="min-w-0">
+                    <span className="font-mono text-xs font-semibold text-[#6ee7b7]">
+                      {card.number}
+                    </span>
+                    <h2 className="truncate font-[family-name:var(--cd-font-display)] text-lg font-bold text-white">
+                      {card.customer_name}
+                    </h2>
+                  </div>
+                </div>
+                {card.overdue ? <StatusPill tone="red">Overdue</StatusPill> : null}
+              </div>
+
+              <div className="rounded-[var(--cd-radius-md)] border border-white/10 bg-white/5 p-3.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cd-rail-muted)]">
+                  {preset?.item_label ?? 'Job details'}
+                </p>
+                <p className="mt-1 text-sm font-medium text-white">{card.item}</p>
+                {card.issue ? (
+                  <p className="mt-1 text-xs text-[var(--cd-rail-muted)]">{card.issue}</p>
+                ) : null}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 rounded-[var(--cd-radius-md)] border border-white/10 bg-white/5 p-3">
+                <div className="min-w-0">
+                  <p className="text-[10px] uppercase tracking-wide text-[var(--cd-rail-muted)]">
+                    Total
+                  </p>
+                  <p className="mt-0.5 truncate font-mono text-sm font-semibold text-white">
+                    {formatMoney(card.amount_minor, currency)}
+                  </p>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] uppercase tracking-wide text-[var(--cd-rail-muted)]">
+                    Advance
+                  </p>
+                  <p className="mt-0.5 truncate font-mono text-sm font-semibold text-white">
+                    {formatMoney(card.advance_minor, currency)}
+                  </p>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] uppercase tracking-wide text-[var(--cd-rail-muted)]">
+                    Balance
+                  </p>
+                  <p className="mt-0.5 truncate font-mono text-sm font-semibold text-[#6ee7b7]">
+                    {formatMoney(card.balance_minor, currency)}
+                  </p>
+                </div>
+              </div>
+
+              {preset?.has_visits && card.visits_total !== null ? (
+                <div className="flex items-center justify-between rounded-[var(--cd-radius-md)] border border-white/10 bg-white/5 px-3.5 py-2.5">
+                  <div>
+                    <p className="text-[11px] text-[var(--cd-rail-muted)]">Visits</p>
+                    <p className="font-mono text-base font-semibold text-white">
+                      {card.visits_used} / {card.visits_total}
+                    </p>
+                  </div>
+                  {canTenant(me.role, 'cards.adjust_visits') ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        aria-label="Decrease visits"
+                        disabled={card.visits_used <= 0}
+                        onClick={() => void handleVisitDelta(-1)}
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-white hover:bg-white/10 disabled:opacity-40"
+                      >
+                        <Minus className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Increase visits"
+                        disabled={card.visits_used >= card.visits_total}
+                        onClick={() => void handleVisitDelta(1)}
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-white hover:bg-white/10 disabled:opacity-40"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <div className="flex flex-col gap-2.5 border-t border-white/10 pt-4">
+                {canTenant(me.role, 'cards.record_payment') ? (
+                  <Button variant="primary" withArrow className="w-full justify-between" onClick={() => setPayOpen(true)}>
+                    Add payment
+                  </Button>
+                ) : null}
+                {canTenant(me.role, 'messages.open_whatsapp') ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTemplateKey('status');
+                        setComposerOpen(true);
+                      }}
+                      className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 text-xs font-medium text-white transition-colors hover:bg-white/15"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      Status update
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTemplateKey('thanks');
+                        setComposerOpen(true);
+                      }}
+                      className="inline-flex min-h-[48px] items-center justify-center rounded-full border border-white/15 bg-white/10 px-3 text-xs font-medium text-white transition-colors hover:bg-white/15"
+                    >
+                      Thank you
+                    </button>
+                  </div>
+                ) : null}
+                {canTenant(me.role, 'cards.delete') ? (
+                  <button
+                    type="button"
+                    onClick={() => setDeleteOpen(true)}
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-red-400/30 text-xs font-medium text-red-300 transition-colors hover:bg-red-500/15"
+                  >
+                    Delete card
+                  </button>
+                ) : null}
+              </div>
+            </SurfaceCard>
+          }
+        >
+          {/* Status stepper card */}
+          <SurfaceCard className="flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
+                Workflow progress
               </h2>
-              {card.overdue ? <StatusPill tone="red">Overdue</StatusPill> : null}
+              <span className="font-mono text-xs text-[var(--cd-text-muted)]">
+                Step {CARD_STATUS_KEYS.indexOf(card.status) + 1} of {CARD_STATUS_KEYS.length}
+              </span>
             </div>
+            <SegmentedProgress
+              currentStep={CARD_STATUS_KEYS.indexOf(card.status) + 1}
+              totalSteps={CARD_STATUS_KEYS.length}
+            />
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
               {CARD_STATUS_KEYS.map((key) => {
                 const label = statuses.find((s) => s.key === key)?.label ?? key;
@@ -261,10 +402,10 @@ export default function CardDetailPage() {
                     type="button"
                     disabled={!canTenant(me.role, 'cards.change_status')}
                     onClick={() => void handleStatusChange(key)}
-                    className={`min-h-[44px] rounded-md border px-3 text-xs font-medium transition-colors ${
+                    className={`min-h-[48px] rounded-full border px-3 text-xs font-medium transition-colors ${
                       active
-                        ? 'border-[var(--cd-accent)] bg-[var(--cd-accent)] text-white'
-                        : 'border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]'
+                        ? 'border-[var(--cd-accent)] bg-[var(--cd-accent)] text-white shadow-sm'
+                        : 'border-[var(--cd-border)] bg-[var(--cd-surface-muted)] text-[var(--cd-text)] hover:border-[var(--cd-border-strong)]'
                     }`}
                   >
                     {label}
@@ -274,154 +415,71 @@ export default function CardDetailPage() {
             </div>
           </SurfaceCard>
 
-          {/* Money tiles */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <StatTile label="Total" value={formatMoney(card.amount_minor, currency)} />
-            <StatTile label="Advance paid" value={formatMoney(card.advance_minor, currency)} />
-            <StatTile label="Balance" value={formatMoney(card.balance_minor, currency)} />
-          </div>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            <SurfaceCard className="flex flex-col gap-4">
-              <div>
-                <h2 className="text-sm font-semibold text-[var(--cd-text)]">Job details</h2>
-                <p className="mt-1 text-sm text-[var(--cd-text)]">{card.item}</p>
-                {card.issue ? (
-                  <p className="mt-1 text-xs text-[var(--cd-text-muted)]">{card.issue}</p>
-                ) : null}
-              </div>
-
-              {preset?.has_visits && card.visits_total !== null ? (
-                <div className="flex items-center justify-between border-t border-[var(--cd-border)] pt-3">
-                  <div>
-                    <p className="text-xs text-[var(--cd-text-muted)]">Visits</p>
-                    <p className="font-mono text-base font-semibold">
-                      {card.visits_used} / {card.visits_total}
-                    </p>
-                  </div>
-                  {canTenant(me.role, 'cards.adjust_visits') ? (
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="secondary"
-                        aria-label="Decrease visits"
-                        disabled={card.visits_used <= 0}
-                        onClick={() => void handleVisitDelta(-1)}
-                      >
-                        <Minus className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        aria-label="Increase visits"
-                        disabled={card.visits_used >= card.visits_total}
-                        onClick={() => void handleVisitDelta(1)}
-                      >
-                        <Plus className="h-4 w-4" />
-                      </Button>
+          {/* Payment history */}
+          <SurfaceCard className="flex flex-col gap-3">
+            <h2 className="font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
+              Payment history ({card.payments.length})
+            </h2>
+            {card.payments.length === 0 ? (
+              <p className="text-xs text-[var(--cd-text-muted)]">No payments recorded yet.</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {card.payments.map((p) => (
+                  <li
+                    key={p.id}
+                    className="flex items-center justify-between rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] px-3.5 py-2.5 text-xs"
+                  >
+                    <div>
+                      <span className="font-semibold uppercase text-[var(--cd-text)]">{p.method}</span>
+                      {p.is_advance ? ' (advance)' : ''} ·{' '}
+                      <span className="text-[var(--cd-text-muted)]">{p.received_by_name}</span>
                     </div>
-                  ) : null}
-                </div>
-              ) : null}
+                    <span className="font-mono font-semibold text-[var(--cd-text)]">
+                      {formatMoney(p.amount_minor, currency)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SurfaceCard>
 
-              <div className="flex flex-wrap gap-2 border-t border-[var(--cd-border)] pt-3">
-                {canTenant(me.role, 'cards.record_payment') ? (
-                  <Button variant="primary" onClick={() => setPayOpen(true)}>
-                    Add payment
-                  </Button>
-                ) : null}
-                {canTenant(me.role, 'messages.open_whatsapp') ? (
-                  <>
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        setTemplateKey('status');
-                        setComposerOpen(true);
-                      }}
-                    >
-                      <MessageSquare className="h-4 w-4" />
-                      Status update
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        setTemplateKey('thanks');
-                        setComposerOpen(true);
-                      }}
-                    >
-                      Thank you
-                    </Button>
-                  </>
-                ) : null}
-                {canTenant(me.role, 'cards.delete') ? (
-                  <Button variant="danger" onClick={() => setDeleteOpen(true)}>
-                    Delete card
-                  </Button>
-                ) : null}
-              </div>
+          {/* Activity timeline + Internal notes */}
+          <SurfaceCard className="flex flex-col gap-4">
+            <h2 className="font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
+              Activity timeline
+            </h2>
+            <ul className="divide-y divide-[var(--cd-border)]">
+              {card.events.map((ev) => (
+                <li key={ev.id} className="py-2.5 text-xs text-[var(--cd-text-muted)]">
+                  <span className="font-semibold text-[var(--cd-text)]">{ev.by_user_name}</span>{' '}
+                  · {ev.type.replace('_', ' ')}
+                  {ev.from_value || ev.to_value
+                    ? `: ${ev.from_value ?? 'none'} → ${ev.to_value ?? ''}`
+                    : ''}
+                  {ev.amount_minor ? `: ${formatMoney(ev.amount_minor, currency)}` : ''}
+                  {ev.note ? ` — ${ev.note}` : ''}
+                </li>
+              ))}
+            </ul>
 
-              {canTenant(me.role, 'cards.add_note') ? (
-                <form
-                  onSubmit={handleAddNote}
-                  className="flex gap-2 border-t border-[var(--cd-border)] pt-3"
-                >
-                  <input
-                    placeholder="Add internal note..."
-                    value={noteInput}
-                    onChange={(e) => setNoteInput(e.target.value)}
-                    className="min-h-[44px] flex-1 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
-                  />
-                  <Button type="submit" variant="secondary">
-                    Add note
-                  </Button>
-                </form>
-              ) : null}
-            </SurfaceCard>
-
-            {/* Payments + Events Timeline */}
-            <SurfaceCard className="flex flex-col gap-4">
-              <div>
-                <h2 className="mb-2 text-sm font-semibold text-[var(--cd-text)]">
-                  Payment history ({card.payments.length})
-                </h2>
-                {card.payments.length === 0 ? (
-                  <p className="text-xs text-[var(--cd-text-muted)]">No payments recorded yet.</p>
-                ) : (
-                  <ul className="divide-y divide-[var(--cd-border)]">
-                    {card.payments.map((p) => (
-                      <li key={p.id} className="flex items-center justify-between py-2 text-xs">
-                        <div>
-                          <span className="font-medium uppercase">{p.method}</span>
-                          {p.is_advance ? ' (advance)' : ''} · {p.received_by_name}
-                        </div>
-                        <span className="font-mono font-semibold">
-                          {formatMoney(p.amount_minor, currency)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              <div className="border-t border-[var(--cd-border)] pt-3">
-                <h2 className="mb-2 text-sm font-semibold text-[var(--cd-text)]">
-                  Activity timeline
-                </h2>
-                <ul className="divide-y divide-[var(--cd-border)]">
-                  {card.events.map((ev) => (
-                    <li key={ev.id} className="py-2 text-xs text-[var(--cd-text-muted)]">
-                      <span className="font-medium text-[var(--cd-text)]">{ev.by_user_name}</span>{' '}
-                      · {ev.type.replace('_', ' ')}
-                      {ev.from_value || ev.to_value
-                        ? `: ${ev.from_value ?? 'none'} -> ${ev.to_value ?? ''}`
-                        : ''}
-                      {ev.amount_minor ? `: ${formatMoney(ev.amount_minor, currency)}` : ''}
-                      {ev.note ? ` — ${ev.note}` : ''}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </SurfaceCard>
-          </div>
-        </div>
+            {canTenant(me.role, 'cards.add_note') ? (
+              <form
+                onSubmit={handleAddNote}
+                className="flex flex-col gap-2 border-t border-[var(--cd-border)] pt-3 sm:flex-row"
+              >
+                <Input
+                  placeholder="Add internal note..."
+                  value={noteInput}
+                  onChange={(e) => setNoteInput(e.target.value)}
+                  className="flex-1"
+                />
+                <Button type="submit" variant="secondary" className="shrink-0">
+                  Add note
+                </Button>
+              </form>
+            ) : null}
+          </SurfaceCard>
+        </SplitSpecPanel>
       )}
 
       <ModalDialog open={payOpen} title="Record payment" onClose={() => setPayOpen(false)}>

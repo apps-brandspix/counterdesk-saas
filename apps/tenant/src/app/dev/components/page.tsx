@@ -8,13 +8,18 @@ import {
   ConfirmDialog,
   EmptyState,
   ErrorBanner,
+  FilterChipRail,
   ForbiddenState,
   IconButton,
   Input,
   LoadingRows,
   ModalDialog,
+  PillSearchBar,
+  QuickActionBar,
+  RadialSegmentedGauge,
   SegmentedProgress,
   Select,
+  SplitSpecPanel,
   StatTile,
   StatusPill,
   SurfaceCard,
@@ -26,6 +31,8 @@ import { Bell, Search } from 'lucide-react';
 export default function DevComponentsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [chip, setChip] = useState<'all' | 'ready' | 'working'>('all');
 
   return (
     <main className="mx-auto flex max-w-4xl flex-col gap-6 p-6">
@@ -86,6 +93,22 @@ export default function DevComponentsPage() {
         <SegmentedProgress currentStep={3} totalSteps={5} />
         <UsageBar label="Monthly appointments" used={1250} limit={1500} />
         <UsageBar label="Open cards" used={200} limit={200} />
+        <PillSearchBar
+          value={search}
+          onChange={setSearch}
+          placeholder="Search cards, customers, or bookings..."
+          ariaLabel="Gallery search"
+        />
+        <FilterChipRail
+          value={chip}
+          onChange={setChip}
+          options={[
+            { key: 'all', label: 'All', count: 14 },
+            { key: 'working', label: 'Working', count: 6 },
+            { key: 'ready', label: 'Ready', count: 3 },
+          ]}
+        />
+        <QuickActionBar label="Quick add record" onClick={() => setModalOpen(true)} />
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="dev-input" className="mb-1 block text-xs text-[var(--cd-text-muted)]">
@@ -105,14 +128,29 @@ export default function DevComponentsPage() {
         </div>
       </SurfaceCard>
 
-      <div className="flex flex-col gap-3">
-        <Banner tone="info">Trial ends in 10 days.</Banner>
-        <Banner tone="warning">You are at 85% of your monthly appointment limit.</Banner>
-        <ErrorBanner message="Could not reach server." onRetry={() => undefined} />
-        <EmptyState title="No items yet" description="Create your first record to get started." />
-        <ForbiddenState />
-        <LoadingRows count={2} />
-      </div>
+      <SplitSpecPanel
+        spec={
+          <SurfaceCard tone="dark" className="flex flex-col items-center gap-4">
+            <RadialSegmentedGauge
+              value={9}
+              max={14}
+              displayValue="9/14"
+              eyebrow="Today"
+              label="Appointments completed"
+              sublabel="64% complete"
+            />
+          </SurfaceCard>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <Banner tone="info">Trial ends in 10 days.</Banner>
+          <Banner tone="warning">You are at 85% of your monthly appointment limit.</Banner>
+          <ErrorBanner message="Could not reach server." onRetry={() => undefined} />
+          <EmptyState title="No items yet" description="Create your first record to get started." />
+          <ForbiddenState />
+          <LoadingRows count={2} />
+        </div>
+      </SplitSpecPanel>
 
       <ModalDialog open={modalOpen} title="Sample Dialog" onClose={() => setModalOpen(false)}>
         <p className="text-sm text-[var(--cd-text-muted)]">

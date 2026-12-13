@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { MessageSquare, Plus, Search } from 'lucide-react';
+import { MessageSquare, Plus } from 'lucide-react';
 import { buildWaMeLink } from '@counterdesk/contracts/domain';
 import { canTenant } from '@counterdesk/contracts/permissions';
 import { AppShell } from '../../components/ui/app-shell';
@@ -13,6 +13,8 @@ import {
   ForbiddenState,
   LoadingRows,
   ModalDialog,
+  PillSearchBar,
+  StatusPill,
   SurfaceCard,
 } from '../../components/ui/primitives';
 import { useAuth } from '../../lib/auth-context';
@@ -131,6 +133,7 @@ export default function CustomersPage() {
         canTenant(me.role, 'customers.create') ? (
           <Button
             variant="primary"
+            withArrow
             onClick={() => {
               createKeyRef.current = crypto.randomUUID();
               setCreateOpen(true);
@@ -145,18 +148,13 @@ export default function CustomersPage() {
       {!allowed ? (
         <ForbiddenState />
       ) : (
-        <div className="flex flex-col gap-4">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--cd-text-muted)]" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search name or phone"
-              aria-label="Search customers"
-              className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] pl-9 pr-3 text-sm text-[var(--cd-text)] focus:border-[var(--cd-accent)] focus:outline-none"
-            />
-          </div>
+        <div className="flex flex-col gap-5">
+          <PillSearchBar
+            value={query}
+            onChange={setQuery}
+            placeholder="Search name or phone"
+            ariaLabel="Search customers"
+          />
 
           {error ? <ErrorBanner message={error} onRetry={() => void loadCustomers()} /> : null}
 
@@ -168,37 +166,39 @@ export default function CustomersPage() {
               description="Add your first customer to start booking appointments and creating service cards."
               action={
                 canTenant(me.role, 'customers.create') ? (
-                  <Button variant="primary" onClick={() => setCreateOpen(true)}>
+                  <Button variant="primary" withArrow onClick={() => setCreateOpen(true)}>
                     + New customer
                   </Button>
                 ) : null
               }
             />
           ) : (
-            <SurfaceCard className="p-0">
-              <ul className="divide-y divide-[var(--cd-border)]">
-                {items.map((cust) => (
-                  <li key={cust.id} className="flex items-center justify-between gap-3 px-4 py-3">
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {items.map((cust) => (
+                <li key={cust.id}>
+                  <SurfaceCard className="flex h-full items-center justify-between gap-3 p-4 transition-colors hover:border-[var(--cd-border-strong)]">
                     <Link
                       href={`${getWorkspaceLinks(me.role).customers}/${cust.id}`}
                       className="flex min-w-0 flex-1 items-center gap-3"
                     >
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--cd-accent-subtle)] text-xs font-semibold text-[var(--cd-accent-text)]">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--cd-accent-subtle)] text-xs font-semibold text-[var(--cd-accent-text)]">
                         {getInitials(cust.name)}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <p className="truncate text-sm font-medium text-[var(--cd-text)]">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="truncate text-sm font-semibold text-[var(--cd-text)]">
                             {cust.name}
                           </p>
                           {cust.balance_due_minor > 0 ? (
-                            <span className="shrink-0 font-mono text-xs text-[var(--cd-status-amber-fg)]">
-                              {formatMoney(cust.balance_due_minor, currency)}
-                            </span>
+                            <StatusPill tone="amber">
+                              {formatMoney(cust.balance_due_minor, currency)} due
+                            </StatusPill>
                           ) : null}
                         </div>
-                        <p className="truncate text-xs text-[var(--cd-text-muted)]">
-                          <span className="font-mono">{cust.phone_e164}</span> Â·{' '}
+                        <p className="mt-0.5 truncate font-mono text-xs text-[var(--cd-text-muted)]">
+                          {cust.phone_e164}
+                        </p>
+                        <p className="mt-0.5 truncate text-xs text-[var(--cd-text-muted)]">
                           {formatCustomerMeta({
                             visitCount: cust.visit_count,
                             cardCount: cust.card_count,
@@ -214,14 +214,14 @@ export default function CustomersPage() {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Message ${cust.name} on WhatsApp`}
-                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-accent-text)] hover:bg-[var(--cd-surface-muted)]"
+                      className="inline-flex h-12 w-12 min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] text-[var(--cd-accent-text)] transition-colors hover:border-[var(--cd-accent)] hover:bg-[var(--cd-accent)] hover:text-white"
                     >
                       <MessageSquare className="h-4 w-4" />
                     </a>
-                  </li>
-                ))}
-              </ul>
-            </SurfaceCard>
+                  </SurfaceCard>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       )}

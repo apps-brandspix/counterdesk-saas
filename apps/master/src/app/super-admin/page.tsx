@@ -2,7 +2,14 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { StatTile, StatusPill, SurfaceCard, type PillTone } from '@counterdesk/ui';
+import {
+  Avatar,
+  RadialSegmentedGauge,
+  StatTile,
+  StatusPill,
+  SurfaceCard,
+  type PillTone,
+} from '@counterdesk/ui';
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { MasterShell } from '../../components/master-shell';
 import { formatMasterMoney } from '../../lib/admin-api';
@@ -129,58 +136,78 @@ export default function SuperAdminOverviewPage() {
         <p className="text-sm text-[var(--cd-text-muted)]">Loading platform metrics...</p>
       ) : (
         <div className="flex flex-col gap-6">
-          {/* Top KPI Row */}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile
-              label="Total businesses"
-              value={totalBusinesses}
-              sublabel={`+${data.metrics.new_this_week} new this week`}
-            />
-            <StatTile
-              label="Active businesses"
-              value={data.metrics.active_tenants}
-              sublabel={`Trials: ${data.metrics.trial_tenants}`}
-            />
-            <StatTile
-              label="Trial businesses"
-              value={data.metrics.trial_tenants}
-              sublabel={`${data.metrics.trials_ending_soon} ending in 3 days`}
-            />
-            <StatTile
-              label="Suspended businesses"
-              value={data.metrics.suspended_tenants}
-              sublabel={`Past due: ${data.metrics.past_due_tenants}`}
-            />
+          {/* Hero Gauge + KPI Bento Grid */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_1fr] xl:grid-cols-[360px_1fr]">
+            <SurfaceCard tone="warm" className="flex flex-col justify-center">
+              <RadialSegmentedGauge
+                value={data.metrics.active_tenants}
+                max={Math.max(
+                  1,
+                  data.metrics.active_tenants +
+                    data.metrics.trial_tenants +
+                    data.metrics.past_due_tenants +
+                    data.metrics.suspended_tenants,
+                )}
+                displayValue={data.metrics.active_tenants}
+                eyebrow="Tenant health"
+                label="Active paid businesses"
+                sublabel={`${data.metrics.trial_tenants} in trial · ${data.metrics.past_due_tenants} past due`}
+                tone="accent"
+              />
+            </SurfaceCard>
+
+            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+              <StatTile
+                label="Total businesses"
+                value={totalBusinesses}
+                sublabel={`+${data.metrics.new_this_week} new this week`}
+              />
+              <StatTile
+                label="Active businesses"
+                value={data.metrics.active_tenants}
+                sublabel={`Trials: ${data.metrics.trial_tenants}`}
+              />
+              <StatTile
+                label="Trial businesses"
+                value={data.metrics.trial_tenants}
+                sublabel={`${data.metrics.trials_ending_soon} ending in 3 days`}
+              />
+              <StatTile
+                label="Suspended businesses"
+                value={data.metrics.suspended_tenants}
+                sublabel={`Past due: ${data.metrics.past_due_tenants}`}
+              />
+            </div>
           </div>
 
           {/* Subscription Overview & Revenue Summary */}
           <div className="grid gap-4 lg:grid-cols-2">
             <SurfaceCard className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-[var(--cd-text)]">
+                <h2 className="font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
                   Subscription &amp; MRR summary
                 </h2>
                 <Link
                   href={links.subscriptions}
-                  className="text-xs font-medium text-[var(--cd-accent-text)] underline"
+                  className="rounded-full bg-[var(--cd-surface-tinted)] px-3 py-1 text-xs font-medium text-[var(--cd-accent-text)]"
                 >
                   All subscriptions
                 </Link>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3">
+                <div className="rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3.5">
                   <p className="text-xs text-[var(--cd-text-muted)]">MRR</p>
                   <p className="mt-1 font-mono text-base font-semibold text-[var(--cd-text)]">
                     {formatMasterMoney(data.metrics.mrr_minor)}
                   </p>
                 </div>
-                <div className="rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3">
+                <div className="rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3.5">
                   <p className="text-xs text-[var(--cd-text-muted)]">Recent invoices</p>
                   <p className="mt-1 font-mono text-base font-semibold text-[var(--cd-text)]">
                     {formatMasterMoney(totalInvoicedMinor)}
                   </p>
                 </div>
-                <div className="rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3">
+                <div className="rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3.5">
                   <p className="text-xs text-[var(--cd-text-muted)]">Failed payments</p>
                   <p className="mt-1 font-mono text-base font-semibold text-[var(--cd-text)]">
                     {data.metrics.failed_payments}
@@ -191,10 +218,12 @@ export default function SuperAdminOverviewPage() {
 
             <SurfaceCard className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-[var(--cd-text)]">Plan distribution</h2>
+                <h2 className="font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
+                  Plan distribution
+                </h2>
                 <Link
                   href={links.plans}
-                  className="text-xs font-medium text-[var(--cd-accent-text)] underline"
+                  className="rounded-full bg-[var(--cd-surface-tinted)] px-3 py-1 text-xs font-medium text-[var(--cd-accent-text)]"
                 >
                   Edit plans
                 </Link>
@@ -209,7 +238,7 @@ export default function SuperAdminOverviewPage() {
                       dataKey="count"
                       name="Tenants"
                       fill="#0E7A58"
-                      radius={[4, 4, 0, 0]}
+                      radius={[8, 8, 0, 0]}
                       isAnimationActive={false}
                     />
                   </BarChart>
@@ -222,12 +251,12 @@ export default function SuperAdminOverviewPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             <SurfaceCard>
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-[var(--cd-text)]">
+                <h2 className="font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
                   Businesses needing attention
                 </h2>
                 <Link
                   href={links.tenants}
-                  className="text-xs font-medium text-[var(--cd-accent-text)] underline"
+                  className="rounded-full bg-[var(--cd-surface-tinted)] px-3 py-1 text-xs font-medium text-[var(--cd-accent-text)]"
                 >
                   View all businesses
                 </Link>
@@ -237,11 +266,18 @@ export default function SuperAdminOverviewPage() {
                   No expiring trials or past-due accounts right now.
                 </p>
               ) : (
-                <ul className="divide-y divide-[var(--cd-border)]">
+                <ul className="flex flex-col gap-2">
                   {data.needs_attention.map((t) => (
-                    <li key={t.id} className="flex items-center justify-between py-2.5 text-sm">
-                      <Link href={`${links.tenants}/${t.id}`} className="font-medium hover:underline">
-                        {t.name}
+                    <li
+                      key={t.id}
+                      className="flex items-center justify-between gap-2 rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3 text-sm"
+                    >
+                      <Link
+                        href={`${links.tenants}/${t.id}`}
+                        className="flex min-w-0 items-center gap-2.5 font-medium hover:underline"
+                      >
+                        <Avatar name={t.name} />
+                        <span className="truncate">{t.name}</span>
                       </Link>
                       <StatusPill tone={TENANT_TONE[t.status] ?? 'grey'}>{t.status}</StatusPill>
                     </li>

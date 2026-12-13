@@ -11,9 +11,19 @@
   --cd-bg: #f2f5f3;
   --cd-surface: #ffffff;
   --cd-surface-muted: #f8faf9;
+  --cd-surface-tinted: #e4f3ed;
+  --cd-surface-warm: #f7f4ef;
+  --cd-highlight: #f38b54;
+  --cd-highlight-fg: #0f1b15;
+  --cd-highlight-subtle: #fdece2;
+  --cd-highlight-text: #a5430b;
   --cd-sidebar-bg: #0d1511;
   --cd-sidebar-fg: #e7efea;
   --cd-sidebar-muted: #93a59b;
+  --cd-rail-bg: #0d1511;
+  --cd-rail-fg: #e7efea;
+  --cd-rail-muted: #93a59b;
+  --cd-rail-border: rgba(255, 255, 255, 0.1);
 
   /* Typography */
   --cd-text: #0f1b15;
@@ -45,6 +55,7 @@
   --cd-radius-lg: 22px;
   --cd-radius-pill: 9999px;
   --cd-shadow-card: 0 2px 12px -2px rgba(15, 27, 21, 0.06);
+  --cd-shadow-float: 0 12px 32px -8px rgba(13, 21, 17, 0.14);
 
   /* Spacing (4px grid) */
   --cd-space-1: 4px;
@@ -72,9 +83,19 @@
   --cd-bg: #0d1511;
   --cd-surface: #16211b;
   --cd-surface-muted: #1b2821;
+  --cd-surface-tinted: #132a20;
+  --cd-surface-warm: #1a241e;
+  --cd-highlight: #f38b54;
+  --cd-highlight-fg: #0f1b15;
+  --cd-highlight-subtle: #381e12;
+  --cd-highlight-text: #fdba74;
   --cd-sidebar-bg: #0a100d;
   --cd-sidebar-fg: #e7efea;
   --cd-sidebar-muted: #93a59b;
+  --cd-rail-bg: #0a100d;
+  --cd-rail-fg: #e7efea;
+  --cd-rail-muted: #93a59b;
+  --cd-rail-border: rgba(255, 255, 255, 0.1);
 
   --cd-text: #e7efea;
   --cd-text-muted: #93a59b;
@@ -93,6 +114,7 @@
   --cd-status-grey-bg: #1f2a24;
   --cd-status-grey-fg: #b8c7bf;
   --cd-shadow-card: 0 2px 12px -2px rgba(0, 0, 0, 0.35);
+  --cd-shadow-float: 0 12px 32px -8px rgba(0, 0, 0, 0.55);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -108,9 +130,19 @@
     --cd-bg: #0d1511;
     --cd-surface: #16211b;
     --cd-surface-muted: #1b2821;
+    --cd-surface-tinted: #132a20;
+    --cd-surface-warm: #1a241e;
+    --cd-highlight: #f38b54;
+    --cd-highlight-fg: #0f1b15;
+    --cd-highlight-subtle: #381e12;
+    --cd-highlight-text: #fdba74;
     --cd-sidebar-bg: #0a100d;
     --cd-sidebar-fg: #e7efea;
     --cd-sidebar-muted: #93a59b;
+    --cd-rail-bg: #0a100d;
+    --cd-rail-fg: #e7efea;
+    --cd-rail-muted: #93a59b;
+    --cd-rail-border: rgba(255, 255, 255, 0.1);
 
     --cd-text: #e7efea;
     --cd-text-muted: #93a59b;
@@ -129,5 +161,6 @@
     --cd-status-grey-bg: #1f2a24;
     --cd-status-grey-fg: #b8c7bf;
     --cd-shadow-card: 0 2px 12px -2px rgba(0, 0, 0, 0.35);
+    --cd-shadow-float: 0 12px 32px -8px rgba(0, 0, 0, 0.55);
   }
 }

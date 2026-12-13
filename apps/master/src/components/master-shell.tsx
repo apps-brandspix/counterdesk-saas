@@ -7,9 +7,12 @@ import {
   LogOut,
   Menu,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Sun,
   X,
 } from 'lucide-react';
+import { Avatar, IconButton } from '@counterdesk/ui';
 import { useMasterAuth } from '../lib/master-auth-context';
 import { getMasterWorkspaceConfig } from './workspaces/master-nav';
 
@@ -79,6 +82,7 @@ function MasterShellFrame({
   const router = useRouter();
   const { loading, me, theme, setTheme, logout } = useMasterAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [railCollapsed, setRailCollapsed] = useState(false);
 
   useEffect(() => {
     if (!drawerOpen) {
@@ -112,137 +116,175 @@ function MasterShellFrame({
   const roleLabel = config.roleLabel;
   const navItems = config.nav;
 
-  const isLightRail = role === 'support' || role === 'finance';
-  const railSurfaceClass =
-    role === 'super_admin'
-      ? 'bg-[var(--cd-sidebar-bg)] text-[var(--cd-sidebar-fg)]'
-      : role === 'support'
-        ? 'border-r border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text)]'
-        : 'border-r border-[var(--cd-border)] bg-[var(--cd-surface-muted)] text-[var(--cd-text)]';
-  const railDividerClass = isLightRail ? 'border-[var(--cd-border)]' : 'border-white/10';
-  const railMutedClass = isLightRail
-    ? 'text-[var(--cd-text-muted)]'
-    : 'text-[var(--cd-sidebar-muted)]';
+  const railWidthClass = railCollapsed
+    ? 'sm:w-[76px]'
+    : 'sm:w-[76px] lg:w-64 min-[1440px]:w-[272px]';
+  const labelVisClass = railCollapsed ? 'sr-only' : 'sr-only lg:not-sr-only';
 
-  const sidebarBody = (
-    <div className={`flex h-full flex-col justify-between p-4 ${railSurfaceClass}`}>
-      <div>
-        <div className={`mb-6 border-b pb-3 ${railDividerClass}`}>
-          <p className={`text-[11px] font-semibold uppercase tracking-wider ${railMutedClass}`}>
-            {config.realmLabel}
-          </p>
-          <p className="mt-0.5 text-sm font-semibold">Counter Desk</p>
-          <p className={`mt-0.5 text-xs ${railMutedClass}`}>{roleLabel}</p>
-        </div>
-
-        <nav aria-label="Master navigation" className="flex flex-col gap-1">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = item.exact
-              ? pathname === item.href
-              : pathname === item.href || pathname.startsWith(`${item.href}/`);
-            const itemClass =
-              role === 'super_admin'
-                ? `flex min-h-[48px] items-center gap-2.5 rounded-full px-4 text-sm font-medium transition-colors ${
-                    active
-                      ? 'bg-[var(--cd-accent)] text-white'
-                      : 'text-[var(--cd-sidebar-muted)] hover:bg-white/5 hover:text-white'
-                  }`
-                : `flex min-h-[46px] items-center gap-2.5 rounded-[8px] px-3.5 text-sm font-medium transition-colors ${
-                    active
-                      ? 'bg-[var(--cd-accent-subtle)] font-semibold text-[var(--cd-accent-text)]'
-                      : 'text-[var(--cd-text-muted)] hover:bg-[var(--cd-bg)] hover:text-[var(--cd-text)]'
-                  }`;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setDrawerOpen(false)}
-                className={itemClass}
+  const renderSidebarBody = (forceExpanded = false) => {
+    const labelClass = forceExpanded ? '' : labelVisClass;
+    return (
+      <div className="flex h-full flex-col justify-between border-r border-[var(--cd-rail-border)] bg-[var(--cd-rail-bg)] p-3 text-[var(--cd-rail-fg)] lg:p-4">
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--cd-rail-border)] pb-3">
+            <div className={`min-w-0 ${forceExpanded ? '' : railCollapsed ? 'mx-auto' : 'mx-auto lg:mx-0'}`}>
+              <div className="flex items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[var(--cd-accent)] font-[family-name:var(--cd-font-display)] text-sm font-bold text-white"
+                >
+                  CD
+                </span>
+                <div className={`min-w-0 ${labelClass}`}>
+                  <p className="truncate font-[family-name:var(--cd-font-display)] text-sm font-semibold text-[var(--cd-rail-fg)]">
+                    Counter Desk
+                  </p>
+                  <p className="truncate text-[11px] text-[var(--cd-rail-muted)]">
+                    {config.realmLabel} · {roleLabel}
+                  </p>
+                </div>
+              </div>
+            </div>
+            {!forceExpanded ? (
+              <button
+                type="button"
+                aria-label={railCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                onClick={() => setRailCollapsed((v) => !v)}
+                className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--cd-rail-muted)] transition-colors hover:bg-white/10 hover:text-[var(--cd-rail-fg)] lg:inline-flex"
               >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
+                {railCollapsed ? (
+                  <PanelLeftOpen className="h-4 w-4" />
+                ) : (
+                  <PanelLeftClose className="h-4 w-4" />
+                )}
+              </button>
+            ) : null}
+          </div>
 
-      <div className={`flex flex-col gap-2 border-t pt-3 ${railDividerClass}`}>
-        <div className="px-2 text-xs">
-          <p className="truncate font-medium">{me.platform_user.name}</p>
-          <p className={`truncate ${railMutedClass}`}>{roleLabel}</p>
+          <nav aria-label="Master navigation" className="flex flex-1 flex-col gap-1 overflow-y-auto pr-0.5">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = item.exact
+                ? pathname === item.href
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const itemClass = `flex min-h-[48px] items-center ${
+                forceExpanded ? 'justify-start px-4' : railCollapsed ? 'justify-center px-3' : 'justify-center px-3 lg:justify-start lg:px-4'
+              } gap-3 rounded-full text-sm font-medium transition-colors ${
+                active
+                  ? 'bg-[var(--cd-accent)] text-white shadow-sm'
+                  : 'text-[var(--cd-rail-muted)] hover:bg-white/10 hover:text-[var(--cd-rail-fg)]'
+              }`;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  title={item.label}
+                  onClick={() => setDrawerOpen(false)}
+                  className={itemClass}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className={`truncate ${labelClass}`}>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
         </div>
-        <button
-          type="button"
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          className={`flex min-h-[48px] items-center gap-2 rounded-[8px] px-3 text-xs ${
-            isLightRail
-              ? 'text-[var(--cd-text-muted)] hover:bg-[var(--cd-bg)] hover:text-[var(--cd-text)]'
-              : 'text-[var(--cd-sidebar-muted)] hover:bg-white/5 hover:text-white'
-          }`}
-        >
-          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => void logout().then(() => router.replace('/login'))}
-          className={`flex min-h-[48px] items-center gap-2 rounded-[8px] px-3 text-xs ${
-            isLightRail
-              ? 'text-[var(--cd-text-muted)] hover:bg-[var(--cd-bg)] hover:text-[var(--cd-text)]'
-              : 'text-[var(--cd-sidebar-muted)] hover:bg-white/5 hover:text-white'
-          }`}
-        >
-          <LogOut className="h-4 w-4" />
-          <span>Sign out</span>
-        </button>
+
+        <div className="flex flex-col gap-1 border-t border-[var(--cd-rail-border)] pt-3">
+          <div className={`mb-1 flex items-center gap-2.5 px-2 py-1 ${labelClass}`}>
+            <Avatar name={me.platform_user.name} />
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-[var(--cd-rail-fg)]">
+                {me.platform_user.name}
+              </p>
+              <p className="truncate text-[11px] text-[var(--cd-rail-muted)]">{roleLabel}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            className={`flex min-h-[48px] items-center ${
+              forceExpanded ? 'justify-start px-4' : railCollapsed ? 'justify-center px-3' : 'justify-center px-3 lg:justify-start lg:px-4'
+            } gap-2 rounded-full text-xs text-[var(--cd-rail-muted)] transition-colors hover:bg-white/10 hover:text-[var(--cd-rail-fg)]`}
+          >
+            {theme === 'dark' ? <Sun className="h-4 w-4 shrink-0" /> : <Moon className="h-4 w-4 shrink-0" />}
+            <span className={labelClass}>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
+          </button>
+          <button
+            type="button"
+            title="Sign out"
+            onClick={() => void logout().then(() => router.replace('/login'))}
+            className={`flex min-h-[48px] items-center ${
+              forceExpanded ? 'justify-start px-4' : railCollapsed ? 'justify-center px-3' : 'justify-center px-3 lg:justify-start lg:px-4'
+            } gap-2 rounded-full text-xs text-[var(--cd-rail-muted)] transition-colors hover:bg-white/10 hover:text-[var(--cd-rail-fg)]`}
+          >
+            <LogOut className="h-4 w-4 shrink-0" />
+            <span className={labelClass}>Sign out</span>
+          </button>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="flex min-h-[100dvh] bg-[var(--cd-bg)] text-[var(--cd-text)]">
-      {/* Desktop sidebar >= 1024px */}
-      <aside className="hidden w-60 shrink-0 lg:block">{sidebarBody}</aside>
+      {/* Tablet Slim Rail (640px-1023px) & Laptop/PC Collapsible Sidebar (>= 1024px) */}
+      <aside className={`hidden shrink-0 transition-[width] duration-200 sm:sticky sm:top-0 sm:block sm:h-[100dvh] ${railWidthClass}`}>
+        {renderSidebarBody(false)}
+      </aside>
 
-      {/* Mobile/tablet drawer < 1024px */}
+      {/* Mobile drawer (< 640px) */}
       {drawerOpen ? (
         <div
           id="master-mobile-drawer"
           role="dialog"
           aria-modal="true"
           aria-label="Master navigation drawer"
-          className="fixed inset-0 z-50 flex lg:hidden"
+          className="fixed inset-0 z-50 flex sm:hidden"
         >
-          <div className="w-64">{sidebarBody}</div>
+          <div className="w-72">{renderSidebarBody(true)}</div>
           <button
             type="button"
             aria-label="Close menu"
-            className="flex-1 bg-black/50"
+            className="flex-1 bg-black/50 backdrop-blur-[1px]"
             onClick={() => setDrawerOpen(false)}
           />
         </div>
       ) : null}
 
-      <main className="min-w-0 flex-1 px-4 py-6 sm:px-6">
+      <main className="mx-auto min-w-0 w-full max-w-[1480px] flex-1 px-4 py-5 sm:px-6 min-[1600px]:max-w-[1600px]">
         <header className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--cd-border)] pb-4">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               aria-label="Open menu"
               aria-expanded={drawerOpen}
               aria-controls="master-mobile-drawer"
               onClick={() => setDrawerOpen((v) => !v)}
-              className="inline-flex h-12 w-12 min-h-[48px] min-w-[48px] items-center justify-center rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface)] lg:hidden"
+              className="inline-flex h-12 w-12 min-h-[48px] min-w-[48px] items-center justify-center rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface)] sm:hidden"
             >
               {drawerOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
-            <h1 className="font-[family-name:var(--cd-font-display)] text-2xl font-bold text-[var(--cd-text)]">
-              {title}
-            </h1>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cd-text-muted)] sm:hidden">
+                {config.realmLabel}
+              </p>
+              <h1 className="truncate font-[family-name:var(--cd-font-display)] text-2xl font-bold tracking-tight text-[var(--cd-text)] sm:text-[28px]">
+                {title}
+              </h1>
+            </div>
           </div>
-          {primaryAction}
+          <div className="flex flex-wrap items-center gap-2">
+            {primaryAction}
+            <IconButton
+              label="Toggle theme"
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              className="sm:hidden"
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </IconButton>
+          </div>
         </header>
         {children}
       </main>

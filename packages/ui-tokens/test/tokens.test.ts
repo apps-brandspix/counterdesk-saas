@@ -11,6 +11,7 @@ describe('ui-tokens', () => {
     expect(css).toContain("[data-theme='dark']");
     expect(css).toContain('--cd-bg: #0d1511;');
     expect(DESIGN_TOKENS.accent).toBe('#0e7a58');
-    expect(DESIGN_TOKENS.radii.lg).toBe('8px');
+    expect(DESIGN_TOKENS.highlight).toBe('#f38b54');
+    expect(DESIGN_TOKENS.radii.lg).toBe('22px');
   });
 });

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
   BarChart3,
@@ -14,8 +15,11 @@ import {
 import { UsageBar } from '@counterdesk/ui';
 import { AppShell } from '../../components/ui/app-shell';
 import {
+  Avatar,
   ErrorBanner,
   LoadingRows,
+  QuickActionBar,
+  RadialSegmentedGauge,
   StatTile,
   StatusPill,
   SurfaceCard,
@@ -86,6 +90,7 @@ const APPT_TONES: Record<string, PillTone> = {
 };
 
 export default function OwnerOverviewPage() {
+  const router = useRouter();
   const { me, authedFetch } = useAuth();
   const [today, setToday] = useState<TodaySummary | null>(null);
   const [upcoming, setUpcoming] = useState<AppointmentRow[]>([]);
@@ -206,14 +211,14 @@ export default function OwnerOverviewPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href={`${links.appointments}?new=1`}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[var(--cd-accent)] px-4 text-sm font-medium text-[var(--cd-accent-fg)] hover:bg-[var(--cd-accent-hover)]"
+            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--cd-accent)] px-5 text-sm font-medium text-[var(--cd-accent-fg)] transition-colors hover:bg-[var(--cd-accent-hover)]"
           >
             <Plus className="h-4 w-4" />
             Appointment
           </Link>
           <Link
             href={`${links.cards}?new=1`}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
+            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface)] px-4 text-sm font-medium text-[var(--cd-text)] transition-colors hover:bg-[var(--cd-surface-muted)]"
           >
             <Plus className="h-4 w-4" />
             {cardLabel}
@@ -231,11 +236,11 @@ export default function OwnerOverviewPage() {
         <LoadingRows count={4} />
       ) : (
         <div className="flex flex-col gap-6">
-          {/* Owner Executive Header */}
-          <SurfaceCard className="flex flex-wrap items-center justify-between gap-4 p-4">
+          {/* Owner Executive Header (tinted sage card inspired by 202902) */}
+          <SurfaceCard tone="tinted" className="flex flex-wrap items-center justify-between gap-4 p-5">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-base font-semibold text-[var(--cd-text)]">
+                <p className="font-[family-name:var(--cd-font-display)] text-lg font-bold text-[var(--cd-text)]">
                   {tenant?.name ?? 'Your business'}
                 </p>
                 <StatusPill tone="green">{me.preset?.label ?? 'Service business'}</StatusPill>
@@ -252,21 +257,21 @@ export default function OwnerOverviewPage() {
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href={links.reports}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-xs font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface)] px-4 text-xs font-medium text-[var(--cd-text)] transition-colors hover:bg-[var(--cd-surface-muted)]"
               >
                 <BarChart3 className="h-3.5 w-3.5" />
                 Reports
               </Link>
               <Link
                 href={links.billing}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-xs font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface)] px-4 text-xs font-medium text-[var(--cd-text)] transition-colors hover:bg-[var(--cd-surface-muted)]"
               >
                 <Receipt className="h-3.5 w-3.5" />
                 Billing
               </Link>
               <Link
                 href={links.settings}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-xs font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface)] px-4 text-xs font-medium text-[var(--cd-text)] transition-colors hover:bg-[var(--cd-surface-muted)]"
               >
                 <Settings className="h-3.5 w-3.5" />
                 Settings
@@ -274,52 +279,70 @@ export default function OwnerOverviewPage() {
             </div>
           </SurfaceCard>
 
-          {/* 5 KPI Summary Tiles */}
-          <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <StatTile
-              label="Today's appointments"
-              value={today.counters.appointments_today}
-              sublabel={`${today.counters.appointments_done} done · ${upcoming.length} upcoming`}
-            />
-            <StatTile
-              label="Total customers"
-              value={customerCountLabel}
-              sublabel="Directory records"
-            />
-            <StatTile
-              label="Active service cards"
-              value={today.counters.open_cards}
-              sublabel={`${today.counters.ready_cards} ready for pickup`}
-            />
-            <StatTile
-              label="Completed cards (30d)"
-              value={closedSummary.closed_count}
-              sublabel={`${closedSummary.opened_count} opened`}
-            />
-            <StatTile
-              label="Revenue collected (30d)"
-              value={formatMoney(collectedMinor, currency)}
-              sublabel={`${formatMoney(today.counters.balance_due_minor, currency)} due`}
-            />
+          {/* Hero Gauge + 5 Bento KPI Tiles */}
+          <section className="grid grid-cols-1 gap-4 lg:grid-cols-[340px_1fr] xl:grid-cols-[360px_1fr]">
+            <SurfaceCard tone="warm" className="flex flex-col justify-between gap-4">
+              <RadialSegmentedGauge
+                value={today.counters.appointments_done}
+                max={Math.max(1, today.counters.appointments_today)}
+                displayValue={`${today.counters.appointments_done}/${today.counters.appointments_today}`}
+                eyebrow="Today at the desk"
+                label="Appointments done"
+                sublabel={`${upcoming.length} upcoming · ${today.counters.ready_cards} ready`}
+                tone="highlight"
+              />
+              <QuickActionBar
+                label={`New ${cardLabel.toLowerCase()}`}
+                onClick={() => router.push(`${links.cards}?new=1`)}
+              />
+            </SurfaceCard>
+
+            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-3">
+              <StatTile
+                label="Today's appointments"
+                value={today.counters.appointments_today}
+                sublabel={`${today.counters.appointments_done} done · ${upcoming.length} upcoming`}
+              />
+              <StatTile
+                label="Total customers"
+                value={customerCountLabel}
+                sublabel="Directory records"
+              />
+              <StatTile
+                label="Active service cards"
+                value={today.counters.open_cards}
+                sublabel={`${today.counters.ready_cards} ready for pickup`}
+              />
+              <StatTile
+                label="Completed cards (30d)"
+                value={closedSummary.closed_count}
+                sublabel={`${closedSummary.opened_count} opened`}
+              />
+              <StatTile
+                label="Revenue collected (30d)"
+                value={formatMoney(collectedMinor, currency)}
+                sublabel={`${formatMoney(today.counters.balance_due_minor, currency)} due`}
+              />
+            </div>
           </section>
 
           {/* Revenue & Payment Summary + Plan & Usage */}
           <section className="grid gap-4 lg:grid-cols-2">
             <SurfaceCard className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-[var(--cd-text)]">
+                <h2 className="font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
                   Revenue &amp; payment summary (30d)
                 </h2>
                 <Link
                   href={links.reports}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--cd-accent-text)]"
+                  className="inline-flex items-center gap-1 rounded-full bg-[var(--cd-surface-tinted)] px-3 py-1 text-xs font-medium text-[var(--cd-accent-text)]"
                 >
                   Open reports
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3">
+                <div className="rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3.5">
                   <p className="text-xs text-[var(--cd-text-muted)]">Collected payments</p>
                   <p className="mt-1 font-mono text-base font-semibold text-[var(--cd-text)]">
                     {formatMoney(collectedMinor, currency)}
@@ -328,7 +351,7 @@ export default function OwnerOverviewPage() {
                     {paymentRowsCount} payment entries
                   </p>
                 </div>
-                <div className="rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3">
+                <div className="rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3.5">
                   <p className="text-xs text-[var(--cd-text-muted)]">Closed card value</p>
                   <p className="mt-1 font-mono text-base font-semibold text-[var(--cd-text)]">
                     {formatMoney(closedSummary.closed_revenue_minor, currency)}
@@ -337,7 +360,7 @@ export default function OwnerOverviewPage() {
                     {closedSummary.closed_count} completed
                   </p>
                 </div>
-                <div className="rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3">
+                <div className="rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3.5">
                   <p className="text-xs text-[var(--cd-text-muted)]">Open balance due</p>
                   <p className="mt-1 font-mono text-base font-semibold text-[var(--cd-text)]">
                     {formatMoney(today.counters.balance_due_minor, currency)}
@@ -405,8 +428,11 @@ export default function OwnerOverviewPage() {
                       key={member.membership_id}
                       className="flex items-center justify-between gap-2 py-2.5"
                     >
-                      <span className="truncate text-sm font-medium text-[var(--cd-text)]">
-                        {member.name}
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <Avatar name={member.name} />
+                        <span className="truncate text-sm font-medium text-[var(--cd-text)]">
+                          {member.name}
+                        </span>
                       </span>
                       <StatusPill
                         tone={

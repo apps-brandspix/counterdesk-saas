@@ -3,9 +3,18 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LogOut, Moon, Sun } from 'lucide-react';
+import {
+  Calendar,
+  CreditCard,
+  LogOut,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Sun,
+} from 'lucide-react';
 import { canTenant } from '@counterdesk/contracts/permissions';
-import { IconButton } from '@counterdesk/ui';
+import { Avatar, IconButton, ModalDialog } from '@counterdesk/ui';
 import { useAuth } from '../../lib/auth-context';
 import { formatCount } from '../../lib/format';
 import { getHomeRouteForRole, getWorkspaceLinks } from '../../lib/role-routing';
@@ -83,6 +92,8 @@ function AppShellFrame({
   const { loading, me, theme, setTheme, logout, exitImpersonation, switchTenant } = useAuth();
   const [online, setOnline] = useState(true);
   const [impRemaining, setImpRemaining] = useState<string | null>(null);
+  const [railCollapsed, setRailCollapsed] = useState(false);
+  const [quickCreateOpen, setQuickCreateOpen] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !me?.session.is_read_only) {
@@ -171,76 +182,96 @@ function AppShellFrame({
       )
     : null;
 
-  const isLightRail = role === 'manager' || role === 'staff';
-  const sidebarClass =
-    role === 'owner'
-      ? 'hidden w-64 shrink-0 flex-col justify-between bg-[var(--cd-sidebar-bg)] p-4 text-[var(--cd-sidebar-fg)] min-[900px]:flex'
-      : role === 'manager'
-        ? 'hidden w-60 shrink-0 flex-col justify-between border-r border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 text-[var(--cd-text)] min-[900px]:flex'
-        : role === 'staff'
-          ? 'hidden w-56 shrink-0 flex-col justify-between border-r border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3.5 text-[var(--cd-text)] min-[900px]:flex'
-          : 'hidden w-56 shrink-0 flex-col justify-between bg-[#10241C] p-3.5 text-[#ECFDF5] min-[900px]:flex';
+  const canCreateAppt = canTenant(role, 'appointments.create') && !me.session.is_read_only;
+  const canCreateCard =
+    canTenant(role, 'cards.create') && canTenant(role, 'customers.view') && !me.session.is_read_only;
+  const canQuickCreate = canCreateAppt || canCreateCard;
 
-  const headerBorderClass = isLightRail ? 'border-[var(--cd-border)]' : 'border-white/10';
-  const mutedTextClass = isLightRail ? 'text-[var(--cd-text-muted)]' : 'text-[var(--cd-sidebar-muted)]';
-  const titleTextClass = isLightRail ? 'text-[var(--cd-text)]' : 'text-[var(--cd-sidebar-fg)]';
+  const leftMobileNav = mobileNavItems.slice(0, 2);
+  const rightMobileNav = canQuickCreate ? mobileNavItems.slice(2, 4) : mobileNavItems.slice(2, 5);
+  const mobileAvatarHref = mobileNavItems[4]?.href ?? links.profile;
+
+  const railWidthClass = railCollapsed
+    ? 'sm:w-[76px]'
+    : 'sm:w-[76px] lg:w-64 min-[1440px]:w-[272px]';
+  const labelVisClass = railCollapsed ? 'sr-only' : 'sr-only lg:not-sr-only';
 
   return (
     <div className="flex min-h-[100dvh] bg-[var(--cd-bg)] text-[var(--cd-text)]">
-      {/* Desktop Left Sidebar (>= 900px) */}
-      <aside className={sidebarClass}>
-        <div>
-          <div className={`mb-5 border-b pb-3 ${headerBorderClass}`}>
-            <p className={`text-[11px] font-semibold uppercase tracking-wider ${mutedTextClass}`}>
-              {workspaceConfig.badge}
-            </p>
-            <p className={`mt-0.5 truncate font-[family-name:var(--cd-font-display)] text-sm font-semibold ${titleTextClass}`}>
-              {tenant?.name ?? 'Counter Desk'}
-            </p>
-            <p className={`mt-0.5 text-xs ${mutedTextClass}`}>
-              {me.user.name} · {workspaceConfig.subtitle}
-            </p>
+      {/* Tablet Slim Rail (640px-1023px) & Laptop/PC Collapsible Sidebar (>= 1024px) */}
+      <aside
+        className={`hidden shrink-0 flex-col justify-between border-r border-[var(--cd-rail-border)] bg-[var(--cd-rail-bg)] p-3 text-[var(--cd-rail-fg)] transition-[width] duration-200 sm:sticky sm:top-0 sm:flex sm:h-[100dvh] lg:p-4 ${railWidthClass}`}
+      >
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--cd-rail-border)] pb-3">
+            <div className={`min-w-0 ${railCollapsed ? 'mx-auto' : 'mx-auto lg:mx-0'}`}>
+              <div className="flex items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[var(--cd-accent)] font-[family-name:var(--cd-font-display)] text-sm font-bold text-white"
+                >
+                  {(tenant?.name ?? 'CD').slice(0, 2).toUpperCase()}
+                </span>
+                <div className={`min-w-0 ${labelVisClass}`}>
+                  <p className="truncate font-[family-name:var(--cd-font-display)] text-sm font-semibold text-[var(--cd-rail-fg)]">
+                    {tenant?.name ?? 'Counter Desk'}
+                  </p>
+                  <p className="truncate text-[11px] text-[var(--cd-rail-muted)]">
+                    {workspaceConfig.badge}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label={railCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              onClick={() => setRailCollapsed((v) => !v)}
+              className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--cd-rail-muted)] transition-colors hover:bg-white/10 hover:text-[var(--cd-rail-fg)] lg:inline-flex"
+            >
+              {railCollapsed ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )}
+            </button>
           </div>
 
-          <nav aria-label="Primary navigation" className="flex flex-col gap-1">
+          <nav
+            aria-label="Primary navigation"
+            className="flex flex-1 flex-col gap-1 overflow-y-auto pr-0.5"
+          >
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = item.exact
                 ? pathname === item.href
                 : pathname === item.href || pathname.startsWith(`${item.href}/`);
-              const linkClass =
-                role === 'owner'
-                  ? `flex min-h-[48px] items-center gap-3 rounded-full px-4 text-sm font-medium transition-colors ${
-                      active
-                        ? 'bg-[var(--cd-accent)] text-[var(--cd-accent-fg)]'
-                        : 'text-[var(--cd-sidebar-muted)] hover:bg-white/10 hover:text-[var(--cd-sidebar-fg)]'
-                    }`
-                  : isLightRail
-                    ? `flex min-h-[46px] items-center gap-3 rounded-[8px] px-3.5 text-sm font-medium transition-colors ${
-                        active
-                          ? 'bg-[var(--cd-accent-subtle)] font-semibold text-[var(--cd-accent-text)]'
-                          : 'text-[var(--cd-text-muted)] hover:bg-[var(--cd-bg)] hover:text-[var(--cd-text)]'
-                      }`
-                    : `flex min-h-[46px] items-center gap-3 rounded-[8px] px-3.5 text-sm font-medium transition-colors ${
-                        active
-                          ? 'bg-[var(--cd-accent)] text-[var(--cd-accent-fg)]'
-                          : 'text-[#B7D1C6] hover:bg-white/10 hover:text-white'
-                      }`;
+              const linkClass = `flex min-h-[48px] items-center justify-center gap-3 rounded-full px-3 text-sm font-medium transition-colors ${
+                railCollapsed ? '' : 'lg:justify-start lg:px-4'
+              } ${
+                active
+                  ? 'bg-[var(--cd-accent)] text-[var(--cd-accent-fg)] shadow-sm'
+                  : 'text-[var(--cd-rail-muted)] hover:bg-white/10 hover:text-[var(--cd-rail-fg)]'
+              }`;
 
               return (
-                <Link key={item.href} href={item.href} className={linkClass}>
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  title={item.label}
+                  className={linkClass}
+                >
                   <Icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
+                  <span className={`truncate ${labelVisClass}`}>{item.label}</span>
                 </Link>
               );
             })}
           </nav>
 
           {me.memberships.length > 1 ? (
-            <div className={`mt-5 border-t pt-4 ${headerBorderClass}`}>
+            <div className={`mt-4 border-t border-[var(--cd-rail-border)] pt-3 ${labelVisClass}`}>
               <label
                 htmlFor="workspace-switcher"
-                className={`mb-1 block text-xs ${mutedTextClass}`}
+                className="mb-1 block text-xs text-[var(--cd-rail-muted)]"
               >
                 Workspace
               </label>
@@ -255,11 +286,7 @@ function AppShellFrame({
                     router.replace(getHomeRouteForRole(targetRole)),
                   );
                 }}
-                className={`min-h-[48px] w-full rounded-[var(--cd-radius-md)] border px-3 text-xs ${
-                  isLightRail
-                    ? 'border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text)]'
-                    : 'border-white/15 bg-white/5 text-[var(--cd-sidebar-fg)]'
-                }`}
+                className="min-h-[48px] w-full rounded-[var(--cd-radius-md)] border border-white/15 bg-white/5 px-3 text-xs text-[var(--cd-rail-fg)]"
               >
                 {me.memberships.map((m) => (
                   <option key={m.tenant_id} value={m.tenant_id} className="text-black">
@@ -271,36 +298,47 @@ function AppShellFrame({
           ) : null}
         </div>
 
-        <div className={`flex flex-col gap-1 border-t pt-3 ${headerBorderClass}`}>
+        <div className="flex flex-col gap-1 border-t border-[var(--cd-rail-border)] pt-3">
+          <div
+            className={`mb-1 flex items-center gap-2.5 px-2 py-1 ${labelVisClass}`}
+          >
+            <Avatar name={me.user.name} />
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-[var(--cd-rail-fg)]">
+                {me.user.name}
+              </p>
+              <p className="truncate text-[11px] text-[var(--cd-rail-muted)]">
+                {workspaceConfig.subtitle}
+              </p>
+            </div>
+          </div>
           <button
             type="button"
+            title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className={`flex min-h-[48px] items-center gap-2 rounded-[8px] px-3.5 text-xs ${
-              isLightRail
-                ? 'text-[var(--cd-text-muted)] hover:bg-[var(--cd-bg)] hover:text-[var(--cd-text)]'
-                : 'text-[var(--cd-sidebar-muted)] hover:bg-white/10 hover:text-[var(--cd-sidebar-fg)]'
+            className={`flex min-h-[48px] items-center justify-center gap-2 rounded-full px-3 text-xs text-[var(--cd-rail-muted)] transition-colors hover:bg-white/10 hover:text-[var(--cd-rail-fg)] ${
+              railCollapsed ? '' : 'lg:justify-start lg:px-4'
             }`}
           >
-            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
+            {theme === 'dark' ? <Sun className="h-4 w-4 shrink-0" /> : <Moon className="h-4 w-4 shrink-0" />}
+            <span className={labelVisClass}>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
           </button>
           <button
             type="button"
+            title="Sign out"
             onClick={() => void logout().then(() => router.replace('/login'))}
-            className={`flex min-h-[48px] items-center gap-2 rounded-[8px] px-3.5 text-xs ${
-              isLightRail
-                ? 'text-[var(--cd-text-muted)] hover:bg-[var(--cd-bg)] hover:text-[var(--cd-text)]'
-                : 'text-[var(--cd-sidebar-muted)] hover:bg-white/10 hover:text-[var(--cd-sidebar-fg)]'
+            className={`flex min-h-[48px] items-center justify-center gap-2 rounded-full px-3 text-xs text-[var(--cd-rail-muted)] transition-colors hover:bg-white/10 hover:text-[var(--cd-rail-fg)] ${
+              railCollapsed ? '' : 'lg:justify-start lg:px-4'
             }`}
           >
-            <LogOut className="h-4 w-4" />
-            <span>Sign out</span>
+            <LogOut className="h-4 w-4 shrink-0" />
+            <span className={labelVisClass}>Sign out</span>
           </button>
         </div>
       </aside>
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col pb-20 min-[900px]:pb-0">
+      <div className="flex min-w-0 flex-1 flex-col pb-24 sm:pb-0">
         {/* Status Banners */}
         {me.session.is_read_only ? (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cd-status-amber-fg)] bg-[var(--cd-status-amber-bg)] px-4 py-2 text-xs font-medium text-[var(--cd-status-amber-fg)]">
@@ -374,13 +412,15 @@ function AppShellFrame({
           </div>
         ) : null}
 
-        <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-5 sm:px-6">
-          <header className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--cd-border)] pb-4">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-4 sm:px-6 sm:py-6 min-[1600px]:max-w-[1560px]">
+          <header className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--cd-border)] pb-4">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-[var(--cd-text-muted)] min-[900px]:hidden">
-                {tenant?.name}
-              </p>
-              <h1 className="truncate font-[family-name:var(--cd-font-display)] text-2xl font-bold tracking-tight text-[var(--cd-text)]">
+              <div className="mb-1 flex items-center gap-2 sm:hidden">
+                <span className="inline-flex items-center rounded-full bg-[var(--cd-surface-tinted)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--cd-accent-text)]">
+                  {tenant?.name ?? 'Counter Desk'}
+                </span>
+              </div>
+              <h1 className="truncate font-[family-name:var(--cd-font-display)] text-2xl font-bold tracking-tight text-[var(--cd-text)] sm:text-[28px]">
                 {title}
               </h1>
             </div>
@@ -389,10 +429,17 @@ function AppShellFrame({
               <IconButton
                 label="Toggle theme"
                 onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-                className="min-[900px]:hidden"
+                className="sm:hidden"
               >
                 {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </IconButton>
+              <Link
+                href={mobileAvatarHref}
+                aria-label="Account and settings"
+                className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-full sm:hidden"
+              >
+                <Avatar name={me.user.name} />
+              </Link>
             </div>
           </header>
 
@@ -400,12 +447,12 @@ function AppShellFrame({
         </main>
       </div>
 
-      {/* Mobile Bottom Tab Bar (< 900px) */}
+      {/* Mobile Floating/Docked Bottom Tab Bar (< 640px) with Center Quick-Create */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 flex bg-[var(--cd-sidebar-bg)] px-2 py-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] text-[var(--cd-sidebar-fg)] shadow-lg min-[900px]:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around rounded-t-[24px] border-t border-white/10 bg-[var(--cd-rail-bg)] px-2 py-1.5 pb-[calc(0.4rem+env(safe-area-inset-bottom))] text-[var(--cd-rail-fg)] shadow-[var(--cd-shadow-float)] sm:hidden"
       >
-        {mobileNavItems.map((item) => {
+        {leftMobileNav.map((item) => {
           const Icon = item.icon;
           const active = item.exact
             ? pathname === item.href
@@ -420,18 +467,91 @@ function AppShellFrame({
                 className={`inline-flex items-center justify-center rounded-full px-3 py-1 transition-colors ${
                   active
                     ? 'bg-[var(--cd-accent)] text-[var(--cd-accent-fg)]'
-                    : 'text-[var(--cd-sidebar-muted)]'
+                    : 'text-[var(--cd-rail-muted)]'
                 }`}
               >
                 <Icon className="h-4 w-4" />
               </span>
-              <span className={active ? 'text-[var(--cd-sidebar-fg)]' : 'text-[var(--cd-sidebar-muted)]'}>
+              <span className={active ? 'text-[var(--cd-rail-fg)]' : 'text-[var(--cd-rail-muted)]'}>
+                {item.label}
+              </span>
+            </Link>
+          );
+        })}
+
+        {canQuickCreate ? (
+          <button
+            type="button"
+            aria-label="Quick create"
+            onClick={() => setQuickCreateOpen(true)}
+            className="mx-1 inline-flex h-12 w-12 min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-[16px] bg-[var(--cd-highlight)] text-[var(--cd-highlight-fg)] shadow-md transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <Plus className="h-5 w-5 stroke-[2.5]" />
+          </button>
+        ) : null}
+
+        {rightMobileNav.map((item) => {
+          const Icon = item.icon;
+          const active = item.exact
+            ? pathname === item.href
+            : pathname === item.href || pathname.startsWith(`${item.href}/`);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+            >
+              <span
+                className={`inline-flex items-center justify-center rounded-full px-3 py-1 transition-colors ${
+                  active
+                    ? 'bg-[var(--cd-accent)] text-[var(--cd-accent-fg)]'
+                    : 'text-[var(--cd-rail-muted)]'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+              </span>
+              <span className={active ? 'text-[var(--cd-rail-fg)]' : 'text-[var(--cd-rail-muted)]'}>
                 {item.label}
               </span>
             </Link>
           );
         })}
       </nav>
+
+      <ModalDialog
+        open={quickCreateOpen}
+        title="Quick create"
+        onClose={() => setQuickCreateOpen(false)}
+      >
+        <div className="flex flex-col gap-3">
+          {canCreateAppt ? (
+            <Link
+              href={`${links.appointments}?new=1`}
+              onClick={() => setQuickCreateOpen(false)}
+              className="flex min-h-[52px] items-center justify-between rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-tinted)] px-4 text-sm font-semibold text-[var(--cd-text)] transition-colors hover:border-[var(--cd-accent)]"
+            >
+              <span className="flex items-center gap-3">
+                <Calendar className="h-5 w-5 text-[var(--cd-accent-text)]" />
+                New Appointment
+              </span>
+              <Plus className="h-4 w-4 text-[var(--cd-accent-text)]" />
+            </Link>
+          ) : null}
+          {canCreateCard ? (
+            <Link
+              href={`${links.cards}?new=1`}
+              onClick={() => setQuickCreateOpen(false)}
+              className="flex min-h-[52px] items-center justify-between rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-warm)] px-4 text-sm font-semibold text-[var(--cd-text)] transition-colors hover:border-[var(--cd-accent)]"
+            >
+              <span className="flex items-center gap-3">
+                <CreditCard className="h-5 w-5 text-[var(--cd-accent-text)]" />
+                New {me.preset?.card_label ?? 'Service Card'}
+              </span>
+              <Plus className="h-4 w-4 text-[var(--cd-accent-text)]" />
+            </Link>
+          ) : null}
+        </div>
+      </ModalDialog>
     </div>
   );
 }

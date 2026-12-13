@@ -9,9 +9,11 @@ import { AppShell } from '../../components/ui/app-shell';
 import { useInstall } from '../../components/install-provider';
 import { CustomerCombobox } from '../../components/ui/customer-combobox';
 import {
+  Avatar,
   Button,
   EmptyState,
   ErrorBanner,
+  FilterChipRail,
   LoadingRows,
   ModalDialog,
   StatusPill,
@@ -412,7 +414,7 @@ function BookingsPageContent() {
       title="Bookings"
       primaryAction={
         canTenant(role, 'appointments.create') ? (
-          <Button variant="primary" onClick={openCreateModal}>
+          <Button variant="primary" withArrow onClick={openCreateModal}>
             <Plus className="h-4 w-4" />
             New appointment
           </Button>
@@ -420,7 +422,7 @@ function BookingsPageContent() {
       }
     >
       {warning ? (
-        <div className="mb-4 rounded-lg border border-[var(--cd-status-amber-fg)] bg-[var(--cd-status-amber-bg)] px-4 py-3 text-sm text-[var(--cd-status-amber-fg)]">
+        <div className="mb-4 rounded-[var(--cd-radius-md)] border border-[var(--cd-status-amber-fg)] bg-[var(--cd-status-amber-bg)] px-4 py-3 text-sm text-[var(--cd-status-amber-fg)]">
           {warning}
         </div>
       ) : null}
@@ -431,24 +433,36 @@ function BookingsPageContent() {
         </div>
       ) : null}
 
-      {/* Day navigator + 7-day strip */}
-      <div className="mb-4 flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1">
-            <Button variant="secondary" aria-label="Previous week" onClick={() => shiftWeek(-1)}>
+      {/* Day navigator + 7-day pill strip */}
+      <SurfaceCard className="mb-5 flex flex-col gap-4 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant="secondary"
+              aria-label="Previous week"
+              className="px-3.5"
+              onClick={() => shiftWeek(-1)}
+            >
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <Button variant="secondary" onClick={() => setSelectedDay(todayInZone(tz))}>
               Today
             </Button>
-            <Button variant="secondary" aria-label="Next week" onClick={() => shiftWeek(1)}>
+            <Button
+              variant="secondary"
+              aria-label="Next week"
+              className="px-3.5"
+              onClick={() => shiftWeek(1)}
+            >
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
-          <span className="text-sm font-medium text-[var(--cd-text)]">{selectedDayFormatted}</span>
+          <span className="font-[family-name:var(--cd-font-display)] text-sm font-semibold text-[var(--cd-text)]">
+            {selectedDayFormatted}
+          </span>
         </div>
 
-        <div className="grid grid-cols-7 gap-1.5">
+        <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
           {weekDays.map((key) => {
             const active = key === selectedDay;
             const count = countsByDay.get(key) ?? 0;
@@ -462,23 +476,27 @@ function BookingsPageContent() {
                 key={key}
                 type="button"
                 onClick={() => setSelectedDay(key)}
-                className={`flex min-h-[56px] flex-col items-center justify-center rounded-md border px-1 py-1.5 text-xs transition-colors ${
+                className={`flex min-h-[64px] flex-col items-center justify-center rounded-[var(--cd-radius-md)] border px-1 py-2 text-xs transition-colors ${
                   active
-                    ? 'border-[var(--cd-accent)] bg-[var(--cd-accent)] text-[var(--cd-accent-fg)]'
-                    : 'border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text)]'
+                    ? 'border-[var(--cd-accent)] bg-[var(--cd-accent)] text-[var(--cd-accent-fg)] shadow-sm'
+                    : 'border-[var(--cd-border)] bg-[var(--cd-surface-muted)] text-[var(--cd-text)] hover:border-[var(--cd-border-strong)]'
                 }`}
               >
                 <span
-                  className={`text-[10px] uppercase ${
+                  className={`text-[10px] font-medium uppercase ${
                     active ? 'text-[var(--cd-accent-fg)]' : 'text-[var(--cd-text-muted)]'
                   }`}
                 >
                   {weekdayLabel}
                 </span>
-                <span className="font-mono text-sm font-semibold">{dayNum}</span>
+                <span className="font-mono text-sm font-bold">{dayNum}</span>
                 <span
-                  className={`text-[10px] ${
-                    active ? 'text-[var(--cd-accent-fg)]' : 'text-[var(--cd-text-muted)]'
+                  className={`rounded-full px-1.5 font-mono text-[10px] ${
+                    active
+                      ? 'bg-white/20 text-white'
+                      : count > 0
+                        ? 'bg-[var(--cd-surface-tinted)] text-[var(--cd-accent-text)]'
+                        : 'text-[var(--cd-text-muted)]'
                   }`}
                 >
                   {count}
@@ -488,23 +506,18 @@ function BookingsPageContent() {
           })}
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {(['all', 'booked', 'confirmed', 'done', 'cancelled', 'no_show'] as const).map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`min-h-[36px] rounded-full border px-3 text-xs font-medium ${
-                statusFilter === st
-                  ? 'border-[var(--cd-accent)] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]'
-                  : 'border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text-muted)]'
-              }`}
-            >
-              {st === 'all' ? 'All' : STATUS_LABELS[st]}
-            </button>
-          ))}
-        </div>
-      </div>
+        <FilterChipRail
+          ariaLabel="Filter appointments by status"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={(['all', 'booked', 'confirmed', 'done', 'cancelled', 'no_show'] as const).map(
+            (st) => ({
+              key: st,
+              label: st === 'all' ? 'All' : STATUS_LABELS[st],
+            }),
+          )}
+        />
+      </SurfaceCard>
 
       {loading ? (
         <LoadingRows count={4} />
@@ -514,46 +527,49 @@ function BookingsPageContent() {
           description="Select another date in the 7-day strip or create a new appointment."
           action={
             canTenant(role, 'appointments.create') ? (
-              <Button variant="primary" onClick={openCreateModal}>
+              <Button variant="primary" withArrow onClick={openCreateModal}>
                 + New appointment
               </Button>
             ) : null
           }
         />
       ) : (
-        <SurfaceCard className="p-0">
-          <ul className="divide-y divide-[var(--cd-border)]">
+        <div className="flex flex-col gap-3">
+          <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {visibleItems.map((item) => (
               <li
                 key={item.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--cd-radius-lg)] border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 shadow-[var(--cd-shadow-card)]"
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-medium text-[var(--cd-text-muted)]">
-                      {formatTimeInZone(item.starts_at, tz)}
-                    </span>
-                    <StatusPill tone={STATUS_TONE[item.status]}>
-                      {STATUS_LABELS[item.status]}
-                    </StatusPill>
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <Avatar name={item.customer_name} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-[var(--cd-surface-muted)] px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--cd-text)]">
+                        {formatTimeInZone(item.starts_at, tz)}
+                      </span>
+                      <StatusPill tone={STATUS_TONE[item.status]}>
+                        {STATUS_LABELS[item.status]}
+                      </StatusPill>
+                    </div>
+                    <p className="mt-1.5 truncate text-sm font-semibold text-[var(--cd-text)]">
+                      {item.customer_name}
+                    </p>
+                    <p className="truncate text-xs text-[var(--cd-text-muted)]">
+                      {item.service}
+                      {item.practitioner_name ? ` · ${item.practitioner_name}` : ''}
+                      {item.price_minor > 0 ? ` · ${formatMoney(item.price_minor, currency)}` : ''}
+                    </p>
                   </div>
-                  <p className="mt-1 truncate text-sm font-medium text-[var(--cd-text)]">
-                    {item.customer_name}
-                  </p>
-                  <p className="truncate text-xs text-[var(--cd-text-muted)]">
-                    {item.service}
-                    {item.practitioner_name ? ` Â· ${item.practitioner_name}` : ''}
-                    {item.price_minor > 0 ? ` Â· ${formatMoney(item.price_minor, currency)}` : ''}
-                  </p>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
                   {(() => {
                     const waAction = getAppointmentWhatsAppAction(item.status);
                     return waAction && canTenant(role, 'messages.open_whatsapp') ? (
                       <Button
                         variant="secondary"
-                        className="min-h-[40px] px-3 text-xs"
+                        className="min-h-[42px] px-3.5 text-xs"
                         onClick={() =>
                           setComposer({
                             open: true,
@@ -572,7 +588,7 @@ function BookingsPageContent() {
                   canTenant(role, 'appointments.edit') ? (
                     <Button
                       variant="secondary"
-                      className="min-h-[40px] px-3 text-xs"
+                      className="min-h-[42px] px-3.5 text-xs"
                       onClick={() => void markDone(item)}
                     >
                       <Check className="h-3.5 w-3.5" />
@@ -582,7 +598,7 @@ function BookingsPageContent() {
                   {canTenant(role, 'appointments.edit') ? (
                     <Button
                       variant="ghost"
-                      className="min-h-[40px] px-2.5 text-xs"
+                      className="min-h-[42px] px-3 text-xs"
                       onClick={() => openEditModal(item)}
                     >
                       Edit
@@ -593,7 +609,7 @@ function BookingsPageContent() {
             ))}
           </ul>
           {nextCursor ? (
-            <div className="border-t border-[var(--cd-border)] p-3 text-center">
+            <div className="pt-2 text-center">
               <Button
                 variant="secondary"
                 disabled={loadingMore}
@@ -603,7 +619,7 @@ function BookingsPageContent() {
               </Button>
             </div>
           ) : null}
-        </SurfaceCard>
+        </div>
       )}
 
       <ModalDialog

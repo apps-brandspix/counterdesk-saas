@@ -3,8 +3,11 @@
 
 @theme {
   --color-accent: var(--cd-accent);
+  --color-highlight: var(--cd-highlight);
   --color-bg: var(--cd-bg);
   --color-surface: var(--cd-surface);
+  --color-surface-tinted: var(--cd-surface-tinted);
+  --color-surface-warm: var(--cd-surface-warm);
   --color-border: var(--cd-border);
   --color-text: var(--cd-text);
   --color-muted: var(--cd-text-muted);
