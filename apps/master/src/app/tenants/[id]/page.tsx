@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { canPlatform } from '@counterdesk/contracts/permissions';
+import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { MasterShell } from '../../../components/master-shell';
 import { TENANT_APP_URL, formatMasterMoney } from '../../../lib/admin-api';
 import { useMasterAuth } from '../../../lib/master-auth-context';
@@ -53,6 +54,12 @@ export default function MasterTenantDetailPage() {
   const [impReason, setImpReason] = useState('');
   const [impLink, setImpLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [extendOpen, setExtendOpen] = useState(false);
+  const [extendDays, setExtendDays] = useState('7');
+  const [suspendOpen, setSuspendOpen] = useState(false);
+  const [suspendReason, setSuspendReason] = useState('');
+  const [actionBusy, setActionBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!me || !params.id) {
@@ -70,13 +77,22 @@ export default function MasterTenantDetailPage() {
     void load();
   }, [load]);
 
-  const handleAction = async (path: string, body?: unknown) => {
+  const handleAction = async (path: string, body?: unknown, successMsg?: string) => {
     setError(null);
+    setMessage(null);
+    setActionBusy(true);
     try {
       await authedFetch(path, { method: 'POST', body });
+      if (successMsg) {
+        setMessage(successMsg);
+      }
       await load();
+      return true;
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Action failed');
+      return false;
+    } finally {
+      setActionBusy(false);
     }
   };
 
@@ -115,6 +131,14 @@ export default function MasterTenantDetailPage() {
       {error ? (
         <div className="mb-4 rounded-md border border-[var(--cd-status-red-fg)] bg-[var(--cd-status-red-bg)] px-4 py-3 text-sm text-[var(--cd-status-red-fg)]">
           {error}
+        </div>
+      ) : null}
+      {message ? (
+        <div
+          role="status"
+          className="mb-4 rounded-md border border-[var(--cd-status-green-fg)] bg-[var(--cd-status-green-bg)] px-4 py-3 text-sm text-[var(--cd-status-green-fg)]"
+        >
+          {message}
         </div>
       ) : null}
 
@@ -176,24 +200,22 @@ export default function MasterTenantDetailPage() {
             {canPlatform(role, 'tenants.extend_trial') ? (
               <button
                 type="button"
-                onClick={() =>
-                  void handleAction(`/admin/v1/tenants/${detail.tenant.id}/extend-trial`, {
-                    days: 7,
-                  })
-                }
+                onClick={() => {
+                  setExtendDays('7');
+                  setExtendOpen(true);
+                }}
                 className="min-h-[40px] rounded-md bg-[var(--cd-accent)] px-4 text-sm font-medium text-white"
               >
-                Extend trial (+7d)
+                Extend trial
               </button>
             ) : null}
             {canPlatform(role, 'tenants.suspend') && detail.tenant.status !== 'suspended' ? (
               <button
                 type="button"
-                onClick={() =>
-                  void handleAction(`/admin/v1/tenants/${detail.tenant.id}/suspend`, {
-                    reason: 'Suspended by administrator',
-                  })
-                }
+                onClick={() => {
+                  setSuspendReason('');
+                  setSuspendOpen(true);
+                }}
                 className="min-h-[40px] rounded-md border border-[var(--cd-status-red-fg)] px-4 text-sm font-medium text-[var(--cd-status-red-fg)]"
               >
                 Suspend
@@ -333,6 +355,95 @@ export default function MasterTenantDetailPage() {
           </div>
         </div>
       )}
+      {detail ? (
+        <>
+          <ConfirmDialog
+            open={extendOpen}
+            title={`Extend trial for ${detail.tenant.name}?`}
+            description="Specify how many days to add to the tenant's trial period."
+            confirmLabel="Extend trial"
+            variant="primary"
+            loading={actionBusy}
+            disabled={!Number.isInteger(Number(extendDays)) || Number(extendDays) < 1}
+            onConfirm={async () => {
+              const days = Number(extendDays);
+              if (!Number.isInteger(days) || days < 1) {
+                return;
+              }
+              const ok = await handleAction(
+                `/admin/v1/tenants/${detail.tenant.id}/extend-trial`,
+                { days },
+                `Trial extended by ${days} day(s).`,
+              );
+              if (ok) {
+                setExtendOpen(false);
+              }
+            }}
+            onClose={() => setExtendOpen(false)}
+          >
+            <div>
+              <label
+                htmlFor="extend-trial-days"
+                className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
+              >
+                Days to extend
+              </label>
+              <input
+                id="extend-trial-days"
+                type="number"
+                min={1}
+                max={365}
+                value={extendDays}
+                onChange={(e) => setExtendDays(e.target.value)}
+                className="min-h-[40px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono text-sm"
+              />
+            </div>
+          </ConfirmDialog>
+
+          <ConfirmDialog
+            open={suspendOpen}
+            title={`Suspend ${detail.tenant.name}?`}
+            description="The tenant will immediately become read-only until reactivated."
+            confirmLabel="Suspend tenant"
+            variant="danger"
+            loading={actionBusy}
+            disabled={!suspendReason.trim()}
+            onConfirm={async () => {
+              const reason = suspendReason.trim();
+              if (!reason) {
+                return;
+              }
+              const ok = await handleAction(
+                `/admin/v1/tenants/${detail.tenant.id}/suspend`,
+                { reason },
+                'Tenant suspended.',
+              );
+              if (ok) {
+                setSuspendOpen(false);
+              }
+            }}
+            onClose={() => setSuspendOpen(false)}
+          >
+            <div>
+              <label
+                htmlFor="suspend-reason"
+                className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
+              >
+                Reason (required)
+              </label>
+              <input
+                id="suspend-reason"
+                type="text"
+                required
+                placeholder="Reason for suspension"
+                value={suspendReason}
+                onChange={(e) => setSuspendReason(e.target.value)}
+                className="min-h-[40px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
+              />
+            </div>
+          </ConfirmDialog>
+        </>
+      ) : null}
     </MasterShell>
   );
 }

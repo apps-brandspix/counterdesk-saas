@@ -9,6 +9,7 @@ import { canTenant } from '@counterdesk/contracts/permissions';
 import { AppShell } from '../../../components/ui/app-shell';
 import {
   Button,
+  ConfirmDialog,
   ErrorBanner,
   LoadingRows,
   ModalDialog,
@@ -75,6 +76,8 @@ export default function CardDetailPage() {
   const [noteInput, setNoteInput] = useState('');
   const [composerOpen, setComposerOpen] = useState(false);
   const [templateKey, setTemplateKey] = useState<'status' | 'thanks'>('status');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     if (!me || !params.id) {
@@ -178,11 +181,16 @@ export default function CardDetailPage() {
     if (!card) {
       return;
     }
+    setDeleting(true);
+    setError(null);
     try {
       await authedFetch(`/api/v1/cards/${card.id}`, { method: 'DELETE' });
       router.replace('/cards');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not delete card');
+    } finally {
+      setDeleting(false);
+      setDeleteOpen(false);
     }
   };
 
@@ -328,7 +336,7 @@ export default function CardDetailPage() {
                   </>
                 ) : null}
                 {canTenant(me.role, 'cards.delete') ? (
-                  <Button variant="danger" onClick={() => void handleDelete()}>
+                  <Button variant="danger" onClick={() => setDeleteOpen(true)}>
                     Delete card
                   </Button>
                 ) : null}
@@ -450,6 +458,18 @@ export default function CardDetailPage() {
           </div>
         </form>
       </ModalDialog>
+
+      {card ? (
+        <ConfirmDialog
+          open={deleteOpen}
+          title={`Delete ${card.number}?`}
+          description={`This will remove ${card.item} for ${card.customer_name} along with ${card.payments.length} payment record(s) and ${card.events.length} timeline event(s).`}
+          confirmLabel="Delete card"
+          loading={deleting}
+          onConfirm={handleDelete}
+          onClose={() => setDeleteOpen(false)}
+        />
+      ) : null}
 
       {card ? (
         <WhatsAppComposerModal

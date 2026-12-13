@@ -6,7 +6,13 @@ import { Download, RotateCcw, Smartphone } from 'lucide-react';
 import { TEMPLATE_PLACEHOLDERS } from '@counterdesk/contracts/domain';
 import { canTenant } from '@counterdesk/contracts/permissions';
 import { AppShell } from '../../components/ui/app-shell';
-import { Button, ErrorBanner, LoadingRows, SurfaceCard } from '../../components/ui/primitives';
+import {
+  Button,
+  ConfirmDialog,
+  ErrorBanner,
+  LoadingRows,
+  SurfaceCard,
+} from '../../components/ui/primitives';
 import { useAuth } from '../../lib/auth-context';
 
 interface TemplateItem {
@@ -43,6 +49,8 @@ export default function ShopPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [clearSampleOpen, setClearSampleOpen] = useState(false);
+  const [clearingSample, setClearingSample] = useState(false);
 
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isIosSafari, setIsIosSafari] = useState(false);
@@ -446,14 +454,7 @@ export default function ShopPage() {
                 </Button>
               ) : null}
               {canTenant(role, 'settings.edit') ? (
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    void authedFetch('/api/v1/sample-data', { method: 'DELETE' }).then(() =>
-                      setMessage('Sample data removed.'),
-                    )
-                  }
-                >
+                <Button variant="secondary" onClick={() => setClearSampleOpen(true)}>
                   Clear sample data
                 </Button>
               ) : null}
@@ -467,6 +468,28 @@ export default function ShopPage() {
           </SurfaceCard>
         </div>
       )}
+      <ConfirmDialog
+        open={clearSampleOpen}
+        title="Clear sample data?"
+        description="This permanently removes the seeded sample customers, appointments, and cards from this workspace."
+        confirmLabel="Clear sample data"
+        loading={clearingSample}
+        onConfirm={async () => {
+          setClearingSample(true);
+          setError(null);
+          setMessage(null);
+          try {
+            await authedFetch('/api/v1/sample-data', { method: 'DELETE' });
+            setMessage('Sample data removed.');
+          } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Could not clear sample data');
+          } finally {
+            setClearingSample(false);
+            setClearSampleOpen(false);
+          }
+        }}
+        onClose={() => setClearSampleOpen(false)}
+      />
     </AppShell>
   );
 }

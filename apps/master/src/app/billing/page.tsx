@@ -2,8 +2,9 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { canPlatform } from '@counterdesk/contracts/permissions';
+import { ConfirmDialog } from '../../components/confirm-dialog';
 import { MasterShell } from '../../components/master-shell';
-import { formatMasterMoney } from '../../lib/admin-api';
+import { formatMasterMoney, minorToInput, parseMoneyToMinor } from '../../lib/admin-api';
 import { useMasterAuth } from '../../lib/master-auth-context';
 
 interface SubRow {
@@ -50,6 +51,11 @@ export default function MasterBillingPage() {
   const [couponCode, setCouponCode] = useState('');
   const [couponPct, setCouponPct] = useState('10');
   const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [refundInvoice, setRefundInvoice] = useState<InvoiceRow | null>(null);
+  const [refundAmount, setRefundAmount] = useState('');
+  const [refundReason, setRefundReason] = useState('');
+  const [refunding, setRefunding] = useState(false);
 
   const load = useCallback(async () => {
     if (!me) return;
@@ -82,6 +88,14 @@ export default function MasterBillingPage() {
           {error}
         </div>
       ) : null}
+      {message ? (
+        <div
+          role="status"
+          className="mb-4 rounded-md border border-[var(--cd-status-green-fg)] bg-[var(--cd-status-green-bg)] px-4 py-3 text-sm text-[var(--cd-status-green-fg)]"
+        >
+          {message}
+        </div>
+      ) : null}
 
       <div className="flex flex-col gap-5">
         <section className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4">
@@ -110,12 +124,11 @@ export default function MasterBillingPage() {
                       {role && canPlatform(role, 'billing.refund') && inv.status === 'paid' ? (
                         <button
                           type="button"
-                          onClick={() =>
-                            void authedFetch(`/admin/v1/invoices/${inv.id}/refund`, {
-                              method: 'POST',
-                              body: { amount_minor: inv.total_minor, reason: 'Admin refund' },
-                            }).then(load)
-                          }
+                          onClick={() => {
+                            setRefundInvoice(inv);
+                            setRefundAmount(minorToInput(inv.total_minor, inv.currency));
+                            setRefundReason('');
+                          }}
                           className="rounded border border-[var(--cd-border)] px-2 py-1"
                         >
                           Refund
@@ -210,7 +223,11 @@ export default function MasterBillingPage() {
                       onClick={() =>
                         void authedFetch(`/admin/v1/webhooks/${w.id}/replay`, {
                           method: 'POST',
-                        }).then(load)
+                        })
+                          .then(load)
+                          .catch((err: unknown) =>
+                            setError(err instanceof Error ? err.message : 'Failed to replay webhook'),
+                          )
                       }
                       className="shrink-0 rounded border border-[var(--cd-border)] px-2 py-1"
                     >
@@ -237,6 +254,90 @@ export default function MasterBillingPage() {
           </ul>
         </section>
       </div>
+      {refundInvoice ? (
+        <ConfirmDialog
+          open
+          title={`Refund invoice ${refundInvoice.number}?`}
+          description={`Issue a refund for ${refundInvoice.tenant_name} (max ${formatMasterMoney(refundInvoice.total_minor, refundInvoice.currency)}).`}
+          confirmLabel="Confirm refund"
+          variant="danger"
+          loading={refunding}
+          disabled={
+            !refundReason.trim() ||
+            (() => {
+              const parsed = parseMoneyToMinor(refundAmount, refundInvoice.currency);
+              return parsed === null || parsed <= 0 || parsed > refundInvoice.total_minor;
+            })()
+          }
+          onConfirm={async () => {
+            const amountMinor = parseMoneyToMinor(refundAmount, refundInvoice.currency);
+            const reason = refundReason.trim();
+            if (
+              amountMinor === null ||
+              amountMinor <= 0 ||
+              amountMinor > refundInvoice.total_minor ||
+              !reason
+            ) {
+              return;
+            }
+            setRefunding(true);
+            setError(null);
+            setMessage(null);
+            try {
+              await authedFetch(`/admin/v1/invoices/${refundInvoice.id}/refund`, {
+                method: 'POST',
+                body: { amount_minor: amountMinor, reason },
+              });
+              setMessage(
+                `Refunded ${formatMasterMoney(amountMinor, refundInvoice.currency)} on ${refundInvoice.number}.`,
+              );
+              setRefundInvoice(null);
+              await load();
+            } catch (err: unknown) {
+              setError(err instanceof Error ? err.message : 'Refund failed');
+            } finally {
+              setRefunding(false);
+            }
+          }}
+          onClose={() => setRefundInvoice(null)}
+        >
+          <div className="flex flex-col gap-3">
+            <div>
+              <label
+                htmlFor="refund-amount"
+                className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
+              >
+                Refund amount ({refundInvoice.currency})
+              </label>
+              <input
+                id="refund-amount"
+                type="text"
+                inputMode="decimal"
+                value={refundAmount}
+                onChange={(e) => setRefundAmount(e.target.value)}
+                className="min-h-[40px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono text-sm"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="refund-reason"
+                className="mb-1 block text-xs font-medium text-[var(--cd-text-muted)]"
+              >
+                Reason (required)
+              </label>
+              <input
+                id="refund-reason"
+                type="text"
+                required
+                placeholder="Reason for refund"
+                value={refundReason}
+                onChange={(e) => setRefundReason(e.target.value)}
+                className="min-h-[40px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 text-sm"
+              />
+            </div>
+          </div>
+        </ConfirmDialog>
+      ) : null}
     </MasterShell>
   );
 }

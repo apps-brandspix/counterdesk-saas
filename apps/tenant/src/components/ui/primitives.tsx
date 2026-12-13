@@ -205,3 +205,51 @@ export function ModalDialog({
     </div>
   );
 }
+
+export function ConfirmDialog({
+  open,
+  title,
+  description,
+  confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
+  variant = 'danger',
+  loading = false,
+  disabled = false,
+  onConfirm,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  description: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  variant?: 'primary' | 'danger';
+  loading?: boolean;
+  disabled?: boolean;
+  onConfirm: () => void | Promise<void>;
+  onClose: () => void;
+  children?: React.ReactNode;
+}) {
+  return (
+    <ModalDialog open={open} title={title} onClose={onClose}>
+      <div className="flex flex-col gap-4">
+        <p className="text-sm text-[var(--cd-text-muted)]">{description}</p>
+        {children}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="secondary" disabled={loading} onClick={onClose}>
+            {cancelLabel}
+          </Button>
+          <Button
+            type="button"
+            variant={variant}
+            disabled={loading || disabled}
+            onClick={() => void onConfirm()}
+          >
+            {loading ? 'Working...' : confirmLabel}
+          </Button>
+        </div>
+      </div>
+    </ModalDialog>
+  );
+}

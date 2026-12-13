@@ -210,10 +210,15 @@ export default function MasterSettingsPage() {
                 void authedFetch('/admin/v1/feature-flags', {
                   method: 'PUT',
                   body: { key: flagKey, scope: 'global', enabled: true },
-                }).then(() => {
-                  setFlagKey('');
-                  return load();
-                });
+                })
+                  .then(() => {
+                    setFlagKey('');
+                    setMessage('Feature flag enabled.');
+                    return load();
+                  })
+                  .catch((err: unknown) => {
+                    setError(err instanceof Error ? err.message : 'Failed to update feature flag');
+                  });
               }}
               className="mb-3 flex gap-2"
             >
@@ -262,11 +267,16 @@ export default function MasterSettingsPage() {
                     starts_at: now.toISOString(),
                     ends_at: end.toISOString(),
                   },
-                }).then(() => {
-                  setAnnTitle('');
-                  setAnnBody('');
-                  return load();
-                });
+                })
+                  .then(() => {
+                    setAnnTitle('');
+                    setAnnBody('');
+                    setMessage('Announcement published.');
+                    return load();
+                  })
+                  .catch((err: unknown) => {
+                    setError(err instanceof Error ? err.message : 'Failed to publish announcement');
+                  });
               }}
               className="mb-4 flex flex-col gap-2"
             >

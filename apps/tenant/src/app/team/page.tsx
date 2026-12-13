@@ -7,6 +7,7 @@ import { canTenant, type TenantRole } from '@counterdesk/contracts/permissions';
 import { AppShell } from '../../components/ui/app-shell';
 import {
   Button,
+  ConfirmDialog,
   ErrorBanner,
   ForbiddenState,
   LoadingRows,
@@ -37,6 +38,13 @@ export default function TeamPage() {
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<
+    | { type: 'deactivate'; member: TeamMember }
+    | { type: 'role'; member: TeamMember; nextRole: TenantRole }
+    | null
+  >(null);
+  const [confirming, setConfirming] = useState(false);
   const [limitReached, setLimitReached] = useState(false);
 
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -109,21 +117,27 @@ export default function TeamPage() {
     }
   };
 
-  const handleRoleChange = async (userId: string, nextRole: TenantRole) => {
+  const handleRoleChange = async (member: TeamMember, nextRole: TenantRole) => {
+    setError(null);
+    setMessage(null);
     try {
-      await authedFetch(`/api/v1/team/${userId}`, {
+      await authedFetch(`/api/v1/team/${member.user_id}`, {
         method: 'PATCH',
         body: { role: nextRole },
       });
+      setMessage(`Updated ${member.name}'s role to ${nextRole}.`);
       await loadTeam();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not change role');
     }
   };
 
-  const handleDeactivate = async (userId: string) => {
+  const handleDeactivate = async (member: TeamMember) => {
+    setError(null);
+    setMessage(null);
     try {
-      await authedFetch(`/api/v1/team/${userId}`, { method: 'DELETE' });
+      await authedFetch(`/api/v1/team/${member.user_id}`, { method: 'DELETE' });
+      setMessage(`Deactivated ${member.name}.`);
       await loadTeam();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not deactivate user');
@@ -171,6 +185,14 @@ export default function TeamPage() {
           ) : null}
 
           {error ? <ErrorBanner message={error} onRetry={() => void loadTeam()} /> : null}
+          {message ? (
+            <div
+              role="status"
+              className="rounded-lg border border-[var(--cd-status-green-fg)] bg-[var(--cd-status-green-bg)] px-4 py-3 text-sm text-[var(--cd-status-green-fg)]"
+            >
+              {message}
+            </div>
+          ) : null}
 
           {loading ? (
             <LoadingRows count={4} />
@@ -201,9 +223,12 @@ export default function TeamPage() {
                         <select
                           aria-label={`Role for ${m.name}`}
                           value={m.role}
-                          onChange={(e) =>
-                            void handleRoleChange(m.user_id, e.target.value as TenantRole)
-                          }
+                          onChange={(e) => {
+                            const nextRole = e.target.value as TenantRole;
+                            if (nextRole !== m.role) {
+                              setPendingAction({ type: 'role', member: m, nextRole });
+                            }
+                          }}
                           className="min-h-[40px] rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-2.5 text-xs capitalize"
                         >
                           <option value="owner">owner</option>
@@ -221,7 +246,7 @@ export default function TeamPage() {
                         <Button
                           variant="danger"
                           className="min-h-[40px] px-3 text-xs"
-                          onClick={() => void handleDeactivate(m.user_id)}
+                          onClick={() => setPendingAction({ type: 'deactivate', member: m })}
                         >
                           Deactivate
                         </Button>
@@ -332,6 +357,40 @@ export default function TeamPage() {
           </div>
         </form>
       </ModalDialog>
+      <ConfirmDialog
+        open={pendingAction !== null}
+        title={
+          pendingAction?.type === 'deactivate'
+            ? `Deactivate ${pendingAction.member.name}?`
+            : pendingAction?.type === 'role'
+              ? `Change role for ${pendingAction.member.name}?`
+              : ''
+        }
+        description={
+          pendingAction?.type === 'deactivate'
+            ? `${pendingAction.member.name} will immediately lose access to this workspace.`
+            : pendingAction?.type === 'role'
+              ? `Change ${pendingAction.member.name}'s role from ${pendingAction.member.role} to ${pendingAction.nextRole}? Their permissions will update immediately.`
+              : ''
+        }
+        confirmLabel={pendingAction?.type === 'deactivate' ? 'Deactivate' : 'Change role'}
+        variant={pendingAction?.type === 'deactivate' ? 'danger' : 'primary'}
+        loading={confirming}
+        onConfirm={async () => {
+          if (!pendingAction) {
+            return;
+          }
+          setConfirming(true);
+          if (pendingAction.type === 'deactivate') {
+            await handleDeactivate(pendingAction.member);
+          } else {
+            await handleRoleChange(pendingAction.member, pendingAction.nextRole);
+          }
+          setConfirming(false);
+          setPendingAction(null);
+        }}
+        onClose={() => setPendingAction(null)}
+      />
     </AppShell>
   );
 }
