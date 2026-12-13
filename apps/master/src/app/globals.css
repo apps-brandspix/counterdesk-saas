@@ -1,8 +1,22 @@
+@import 'tailwindcss';
 @import '@counterdesk/ui-tokens/tokens.css';
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@theme {
+  --color-accent: var(--cd-accent);
+  --color-bg: var(--cd-bg);
+  --color-surface: var(--cd-surface);
+  --color-border: var(--cd-border);
+  --color-text: var(--cd-text);
+  --color-muted: var(--cd-text-muted);
+  --color-sidebar: var(--cd-sidebar-bg);
+  --color-sidebar-fg: var(--cd-sidebar-fg);
+  --color-sidebar-muted: var(--cd-sidebar-muted);
+  --radius-sm: var(--cd-radius-sm);
+  --radius-md: var(--cd-radius-md);
+  --radius-lg: var(--cd-radius-lg);
+  --font-sans: var(--cd-font-sans);
+  --font-mono: var(--cd-font-mono);
+}
 
 @layer base {
   html,

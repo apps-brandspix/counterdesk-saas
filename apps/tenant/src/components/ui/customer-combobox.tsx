@@ -9,11 +9,13 @@ export interface CustomerOption {
   phone_e164: string;
 }
 
+const EMPTY_CUSTOMERS: CustomerOption[] = [];
+
 export function CustomerCombobox({
   id,
   value,
   onChange,
-  initialCustomers = [],
+  initialCustomers = EMPTY_CUSTOMERS,
   required = false,
 }: {
   id?: string;
