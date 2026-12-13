@@ -36,12 +36,13 @@ A *tenant* is one business. A *customer* is a record of that business and never 
 
 Targets: Android 8+, iOS 14+, current Chrome, Edge, Safari, Firefox.
 
-### Proposed layout (not created yet)
+### Current workspace layout
 ```
-apps/api      apps/mobile (Flutter)      apps/admin (Next.js)
-packages/contract (openapi.yaml)         infra/
+apps/api              apps/tenant (Next.js)     apps/master (Next.js)
+packages/contracts    packages/ui               packages/ui-tokens
+infra/                tests/e2e
 ```
-No build or test commands exist yet. Whoever scaffolds an app adds them to this file.
+Run & test commands: `pnpm dev`, `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`.
 
 ## 4. Rules that must never be broken
 **Tenancy and security**
