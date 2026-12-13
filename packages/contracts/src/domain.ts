@@ -87,3 +87,37 @@ export function formatMinorCurrency(
     maximumFractionDigits: amountMinor % 100 === 0 ? 0 : 2,
   }).format(amountMinor / 100);
 }
+
+/**
+ * Parses a decimal money input string into integer minor units (e.g. paise) without float math.
+ * Accepts commas (e.g. "1,600"), up to 2 decimal places. Rejects negatives and >2 decimals.
+ */
+export function parseMoneyToMinor(text: string, _currency = 'INR'): number | null {
+  const cleaned = text.trim().replace(/,/g, '');
+  if (!cleaned || !/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(cleaned)) {
+    return null;
+  }
+  const [wholePart = '0', fracPart = ''] = cleaned.split('.');
+  const paddedFrac = fracPart.padEnd(2, '0');
+  const minor = Number(wholePart || '0') * 100 + Number(paddedFrac);
+  if (!Number.isSafeInteger(minor) || minor < 0) {
+    return null;
+  }
+  return minor;
+}
+
+/**
+ * Formats integer minor units (e.g. paise) for editable text inputs without float math.
+ */
+export function minorToInput(minor: number, _currency = 'INR'): string {
+  if (!Number.isFinite(minor) || minor < 0) {
+    return '0';
+  }
+  const intMinor = Math.trunc(minor);
+  const whole = Math.floor(intMinor / 100);
+  const frac = intMinor % 100;
+  if (frac === 0) {
+    return String(whole);
+  }
+  return `${whole}.${String(frac).padStart(2, '0')}`;
+}

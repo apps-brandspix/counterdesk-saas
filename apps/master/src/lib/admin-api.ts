@@ -87,6 +87,8 @@ export async function masterRequest<T>(
   return (await res.json()) as T;
 }
 
+export { minorToInput, parseMoneyToMinor } from '@counterdesk/contracts/domain';
+
 export function formatMasterMoney(amountMinor: number, currency = 'INR'): string {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',

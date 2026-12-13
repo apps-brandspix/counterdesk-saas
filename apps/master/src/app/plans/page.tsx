@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { canPlatform } from '@counterdesk/contracts/permissions';
 import { MasterShell } from '../../components/master-shell';
-import { formatMasterMoney } from '../../lib/admin-api';
+import { formatMasterMoney, minorToInput, parseMoneyToMinor } from '../../lib/admin-api';
 import { useMasterAuth } from '../../lib/master-auth-context';
 
 interface PlanRow {
@@ -47,7 +47,7 @@ export default function MasterPlansPage() {
 
   const startEdit = (plan: PlanRow) => {
     setEditing(plan);
-    setMonthlyRupees(String(Math.round(plan.price_monthly_minor / 100)));
+    setMonthlyRupees(minorToInput(plan.price_monthly_minor, plan.currency));
     setMaxUsers(plan.limits.max_users === null || plan.limits.max_users === undefined ? '' : String(plan.limits.max_users));
     setMaxAppts(
       plan.limits.max_appointments_per_month === null || plan.limits.max_appointments_per_month === undefined
@@ -65,11 +65,17 @@ export default function MasterPlansPage() {
     e.preventDefault();
     if (!editing) return;
     setError(null);
+    const priceMonthlyMinor =
+      monthlyRupees.trim() === '' ? 0 : parseMoneyToMinor(monthlyRupees, editing.currency);
+    if (priceMonthlyMinor === null) {
+      setError('Enter a valid non-negative price with up to 2 decimal places.');
+      return;
+    }
     try {
       await authedFetch(`/admin/v1/plans/${editing.id}`, {
         method: 'PATCH',
         body: {
-          price_monthly_minor: Math.max(0, Math.round(Number(monthlyRupees || '0') * 100)),
+          price_monthly_minor: priceMonthlyMinor,
           limits: {
             max_users: maxUsers.trim() ? Number(maxUsers) : null,
             max_appointments_per_month: maxAppts.trim() ? Number(maxAppts) : null,
@@ -156,8 +162,8 @@ export default function MasterPlansPage() {
                 Monthly price ({editing.currency})
               </label>
               <input
-                type="number"
-                min={0}
+                type="text"
+                inputMode="decimal"
                 value={monthlyRupees}
                 onChange={(e) => setMonthlyRupees(e.target.value)}
                 className="min-h-[38px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono"

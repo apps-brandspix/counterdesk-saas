@@ -1,3 +1,5 @@
+export { minorToInput, parseMoneyToMinor } from '@counterdesk/contracts/domain';
+
 export function formatMoney(amountMinor: number, currency = 'INR', locale = 'en-IN'): string {
   return new Intl.NumberFormat(locale, {
     style: 'currency',

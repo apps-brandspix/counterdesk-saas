@@ -18,7 +18,7 @@ import {
 } from '../../../components/ui/primitives';
 import { WhatsAppComposerModal } from '../../../components/ui/whatsapp-composer';
 import { useAuth } from '../../../lib/auth-context';
-import { formatMoney } from '../../../lib/format';
+import { formatMoney, parseMoneyToMinor } from '../../../lib/format';
 
 interface CardDetail {
   id: string;
@@ -133,12 +133,17 @@ export default function CardDetailPage() {
     if (!card) {
       return;
     }
+    const amountMinor = parseMoneyToMinor(payAmountRupees, currency);
+    if (amountMinor === null || amountMinor <= 0) {
+      setError('Enter a valid positive payment amount with up to 2 decimal places.');
+      return;
+    }
     try {
       await authedFetch(`/api/v1/cards/${card.id}/payments`, {
         method: 'POST',
         idempotencyKey: `pay-${card.id}-${Date.now()}`,
         body: {
-          amount_minor: Math.round(Number(payAmountRupees || '0') * 100),
+          amount_minor: amountMinor,
           method: payMethod,
           note: payNote || undefined,
         },
@@ -402,8 +407,8 @@ export default function CardDetailPage() {
               Amount ({currency})
             </label>
             <input
-              type="number"
-              min={1}
+              type="text"
+              inputMode="decimal"
               required
               value={payAmountRupees}
               onChange={(e) => setPayAmountRupees(e.target.value)}

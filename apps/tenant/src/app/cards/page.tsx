@@ -18,7 +18,7 @@ import {
 } from '../../components/ui/primitives';
 import { ApiClientError } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
-import { formatMoney } from '../../lib/format';
+import { formatMoney, parseMoneyToMinor } from '../../lib/format';
 
 interface ServiceCardItem {
   id: string;
@@ -119,6 +119,14 @@ export default function CardsPage() {
     setSaving(true);
     setError(null);
     try {
+      const amountMinor = amountRupees.trim() === '' ? 0 : parseMoneyToMinor(amountRupees, currency);
+      const advanceMinor =
+        advanceRupees.trim() === '' ? 0 : parseMoneyToMinor(advanceRupees, currency);
+      if (amountMinor === null || advanceMinor === null) {
+        setError('Enter valid non-negative amounts with up to 2 decimal places.');
+        setSaving(false);
+        return;
+      }
       await authedFetch('/api/v1/cards', {
         method: 'POST',
         idempotencyKey: `card-${Date.now()}`,
@@ -126,8 +134,8 @@ export default function CardsPage() {
           customer_id: customerId,
           item: itemText,
           issue: issueText || undefined,
-          amount_minor: Math.max(0, Math.round(Number(amountRupees || '0') * 100)),
-          advance_minor: Math.max(0, Math.round(Number(advanceRupees || '0') * 100)),
+          amount_minor: amountMinor,
+          advance_minor: advanceMinor,
           due_on: dueOn || null,
           visits_total: visitsTotal ? Number(visitsTotal) : null,
           warranty_days: warrantyDays ? Number(warrantyDays) : null,
@@ -372,8 +380,8 @@ export default function CardsPage() {
                 Total ({currency})
               </label>
               <input
-                type="number"
-                min={0}
+                type="text"
+                inputMode="decimal"
                 value={amountRupees}
                 onChange={(e) => setAmountRupees(e.target.value)}
                 className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono text-sm"
@@ -384,8 +392,8 @@ export default function CardsPage() {
                 Advance ({currency})
               </label>
               <input
-                type="number"
-                min={0}
+                type="text"
+                inputMode="decimal"
                 value={advanceRupees}
                 onChange={(e) => setAdvanceRupees(e.target.value)}
                 className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono text-sm"

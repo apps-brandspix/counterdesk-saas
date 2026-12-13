@@ -18,7 +18,7 @@ import {
 import { WhatsAppComposerModal, type TemplateKey } from '../../components/ui/whatsapp-composer';
 import { ApiClientError } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
-import { formatMoney, formatTimeInZone } from '../../lib/format';
+import { formatMoney, formatTimeInZone, minorToInput, parseMoneyToMinor } from '../../lib/format';
 
 type ApptStatus = 'booked' | 'confirmed' | 'done' | 'cancelled' | 'no_show';
 
@@ -205,7 +205,7 @@ export default function BookingsPage() {
     setDateInput(toDateKey(dt));
     setTimeInput(`${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`);
     setPractitionerId(item.practitioner_user_id ?? '');
-    setChargeRupees(String(Math.round(item.price_minor / 100)));
+    setChargeRupees(minorToInput(item.price_minor, currency));
     setStatusInput(item.status);
     setNotes(item.notes ?? '');
     setModalOpen(true);
@@ -228,7 +228,13 @@ export default function BookingsPage() {
       }
 
       const startsAt = new Date(`${dateInput}T${timeInput}:00`).toISOString();
-      const priceMinor = Math.max(0, Math.round(Number(chargeRupees || '0') * 100));
+      const trimmedCharge = chargeRupees.trim();
+      const priceMinor = trimmedCharge === '' ? 0 : parseMoneyToMinor(trimmedCharge, currency);
+      if (priceMinor === null) {
+        setError('Enter a valid non-negative amount with up to 2 decimal places.');
+        setSaving(false);
+        return;
+      }
 
       if (editing) {
         const res = await authedFetch<{ double_booking_warning?: boolean }>(
@@ -638,8 +644,8 @@ export default function BookingsPage() {
               </label>
               <input
                 id="appt-charge"
-                type="number"
-                min={0}
+                type="text"
+                inputMode="decimal"
                 value={chargeRupees}
                 onChange={(e) => setChargeRupees(e.target.value)}
                 className="min-h-[44px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono text-sm"
