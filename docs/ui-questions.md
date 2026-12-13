@@ -19,3 +19,19 @@
 - **Context:** `AGENTS.md` §12 item 5 notes that practitioners have `cards.create` but not `customers.view`, so they cannot list/search customers when creating a card.
 - **Question:** Should practitioners be granted a minimal customer search/picker capability (or `customers.view`), or should "New card" remain hidden for practitioners?
 - **Current default applied:** Removed the raw "Customer UUID" input and hid "New card" when `!canTenant(role, 'customers.view')`.
+
+## F-15: Separate origins for tenant, master, and API
+- **Context:** Currently `apps/tenant` (`basePath: '/app'`), `apps/master` (`basePath: '/admin'`), and API share one origin (`localhost:3000`). Spec §4 requires master dashboard on its own domain.
+- **Question:** Confirm target hostnames (`app.`, `admin.`, `api.`), removal of `basePath`, CORS/nginx updates, and whether `/api/admin/v1` should be restored to `/admin/v1`.
+
+## F-16 (cookies): HttpOnly refresh token cookie
+- **Context:** Access and refresh tokens are currently stored in `localStorage`. Nonce-based CSP is now in place.
+- **Question:** Confirm moving refresh tokens to an `HttpOnly; Secure; SameSite` cookie set by the API and keeping access tokens in memory.
+
+## F-12: Verified OTP signup token
+- **Context:** OTP verify currently drops the verified destination/code when redirecting to `/setup`.
+- **Question:** Should `POST /api/v1/auth/verify-otp` return a short-lived signup token to carry to `/setup` and submit with `POST /api/v1/tenants`?
+
+## F-19: Remove initial password fields from invite & setup
+- **Context:** Spec uses OTP login; `team/page.tsx` and `setup/page.tsx` currently have optional password fields.
+- **Question:** Confirm removing the initial password field from Team invite and Setup (default: hide field, keep API support).
