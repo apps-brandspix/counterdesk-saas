@@ -124,7 +124,7 @@ export default function CustomerDetailPage() {
   }
 
   const currency = me.active_tenant?.currency ?? 'INR';
-  const tz = me.active_tenant?.timezone ?? 'Asia/Kolkata';
+  const tz = me.active_tenant?.timezone ?? 'UTC';
 
   return (
     <AppShell

@@ -112,7 +112,7 @@ export default function TodayPage() {
   }
 
   const role = me.role;
-  const tz = me.active_tenant?.timezone ?? 'Asia/Kolkata';
+  const tz = me.active_tenant?.timezone ?? 'UTC';
   const currency = me.active_tenant?.currency ?? 'INR';
   const cardLabel = me.preset?.card_label ?? 'Service card';
   const readyLabel =

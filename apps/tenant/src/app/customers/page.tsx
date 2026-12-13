@@ -96,7 +96,7 @@ export default function CustomersPage() {
   const allowed = canTenant(me.role, 'customers.view');
   const currency = me.active_tenant?.currency ?? 'INR';
   const countryCode = me.active_tenant?.country_code ?? '91';
-  const tz = me.active_tenant?.timezone ?? 'Asia/Kolkata';
+  const tz = me.active_tenant?.timezone ?? 'UTC';
 
   return (
     <AppShell

@@ -27,7 +27,7 @@ export function formatCustomerMeta(params: {
     if (!Number.isNaN(dt.getTime())) {
       parts.push(
         `last ${new Intl.DateTimeFormat('en-IN', {
-          timeZone: params.timeZone ?? 'Asia/Kolkata',
+          timeZone: params.timeZone ?? 'UTC',
           day: 'numeric',
           month: 'short',
         }).format(dt)}`,
@@ -37,7 +37,7 @@ export function formatCustomerMeta(params: {
   return parts.join(' · ');
 }
 
-export function formatTimeInZone(iso: string, timeZone = 'Asia/Kolkata'): string {
+export function formatTimeInZone(iso: string, timeZone: string): string {
   const dt = new Date(iso);
   if (Number.isNaN(dt.getTime())) {
     return '';
@@ -49,7 +49,7 @@ export function formatTimeInZone(iso: string, timeZone = 'Asia/Kolkata'): string
   }).format(dt);
 }
 
-export function formatDateInZone(iso: string, timeZone = 'Asia/Kolkata'): string {
+export function formatDateInZone(iso: string, timeZone: string): string {
   const dt = new Date(iso);
   if (Number.isNaN(dt.getTime())) {
     return '';
@@ -60,6 +60,82 @@ export function formatDateInZone(iso: string, timeZone = 'Asia/Kolkata'): string
     day: 'numeric',
     month: 'short',
   }).format(dt);
+}
+
+function getZonedParts(dt: Date, timeZone: string) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(dt);
+  const map: Record<string, string> = {};
+  for (const p of parts) {
+    if (p.type !== 'literal') {
+      map[p.type] = p.value;
+    }
+  }
+  return {
+    year: Number(map['year']),
+    month: Number(map['month']),
+    day: Number(map['day']),
+    hour: Number(map['hour'] === '24' ? '0' : map['hour']),
+    minute: Number(map['minute']),
+    second: Number(map['second']),
+  };
+}
+
+export function dayKeyInZone(isoOrDate: string | Date, timeZone: string): string {
+  const dt = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
+  if (Number.isNaN(dt.getTime())) {
+    return '';
+  }
+  const { year, month, day } = getZonedParts(dt, timeZone);
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+export function timeKeyInZone(isoOrDate: string | Date, timeZone: string): string {
+  const dt = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
+  if (Number.isNaN(dt.getTime())) {
+    return '';
+  }
+  const { hour, minute } = getZonedParts(dt, timeZone);
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+export function todayInZone(timeZone: string): string {
+  return dayKeyInZone(new Date(), timeZone);
+}
+
+export function zonedLocalToIso(dateKey: string, time: string, timeZone: string): string {
+  const [yStr = '1970', mStr = '1', dStr = '1'] = dateKey.split('-');
+  const [hStr = '0', minStr = '0'] = time.split(':');
+  const year = Number(yStr);
+  const month = Number(mStr);
+  const day = Number(dStr);
+  const hour = Number(hStr);
+  const minute = Number(minStr);
+
+  const guessMs = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  const p1 = getZonedParts(new Date(guessMs), timeZone);
+  const zonedMs1 = Date.UTC(p1.year, p1.month - 1, p1.day, p1.hour, p1.minute, p1.second);
+  const targetMs1 = guessMs - (zonedMs1 - guessMs);
+
+  const p2 = getZonedParts(new Date(targetMs1), timeZone);
+  const zonedMs2 = Date.UTC(p2.year, p2.month - 1, p2.day, p2.hour, p2.minute, p2.second);
+  const finalMs = targetMs1 - (zonedMs2 - guessMs);
+
+  return new Date(finalMs).toISOString();
+}
+
+export function addDaysToDayKey(dayKey: string, delta: number): string {
+  const [yStr = '1970', mStr = '1', dStr = '1'] = dayKey.split('-');
+  const dt = new Date(Date.UTC(Number(yStr), Number(mStr) - 1, Number(dStr) + delta));
+  return dt.toISOString().slice(0, 10);
 }
 
 export function getInitials(name: string): string {

@@ -18,7 +18,17 @@ import {
 import { WhatsAppComposerModal, type TemplateKey } from '../../components/ui/whatsapp-composer';
 import { ApiClientError } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
-import { formatMoney, formatTimeInZone, minorToInput, parseMoneyToMinor } from '../../lib/format';
+import {
+  addDaysToDayKey,
+  dayKeyInZone,
+  formatMoney,
+  formatTimeInZone,
+  minorToInput,
+  parseMoneyToMinor,
+  timeKeyInZone,
+  todayInZone,
+  zonedLocalToIso,
+} from '../../lib/format';
 
 type ApptStatus = 'booked' | 'confirmed' | 'done' | 'cancelled' | 'no_show';
 
@@ -67,16 +77,8 @@ const STATUS_LABELS: Record<ApptStatus, string> = {
   no_show: 'No-show',
 };
 
-function toDateKey(d: Date): string {
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
-}
-
-export default function BookingsPage() {
-  const { me, authedFetch } = useAuth();
-  const [selectedDay, setSelectedDay] = useState<string>(() => toDateKey(new Date()));
+  const tz = me?.active_tenant?.timezone ?? 'UTC';
+  const [selectedDay, setSelectedDay] = useState<string>(() => todayInZone(tz));
   const [statusFilter, setStatusFilter] = useState<ApptStatus | 'all'>('all');
   const [items, setItems] = useState<AppointmentItem[]>([]);
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
@@ -93,7 +95,7 @@ export default function BookingsPage() {
   const [newCustName, setNewCustName] = useState('');
   const [newCustPhone, setNewCustPhone] = useState('');
   const [service, setService] = useState('');
-  const [dateInput, setDateInput] = useState(() => toDateKey(new Date()));
+  const [dateInput, setDateInput] = useState(() => todayInZone(tz));
   const [timeInput, setTimeInput] = useState('10:00');
   const [practitionerId, setPractitionerId] = useState('');
   const [chargeRupees, setChargeRupees] = useState('0');
@@ -112,12 +114,9 @@ export default function BookingsPage() {
   }>({ open: false, refId: '', templateKey: 'confirm', phoneE164: '' });
 
   const weekDays = useMemo(() => {
-    const anchor = new Date(`${selectedDay}T00:00:00`);
-    const days: Date[] = [];
+    const days: string[] = [];
     for (let offset = -3; offset <= 3; offset += 1) {
-      const d = new Date(anchor);
-      d.setDate(anchor.getDate() + offset);
-      days.push(d);
+      days.push(addDaysToDayKey(selectedDay, offset));
     }
     return days;
   }, [selectedDay]);
@@ -129,9 +128,9 @@ export default function BookingsPage() {
     setLoading(true);
     setError(null);
     try {
-      const from = new Date(`${weekDays[0] ? toDateKey(weekDays[0]) : selectedDay}T00:00:00`).toISOString();
-      const lastDay = weekDays[weekDays.length - 1];
-      const to = new Date(`${lastDay ? toDateKey(lastDay) : selectedDay}T23:59:59`).toISOString();
+      const from = zonedLocalToIso(weekDays[0] ?? selectedDay, '00:00', tz);
+      const lastDay = weekDays[weekDays.length - 1] ?? selectedDay;
+      const to = zonedLocalToIso(addDaysToDayKey(lastDay, 1), '00:00', tz);
       const res = await authedFetch<{ items: AppointmentItem[] }>(
         `/api/v1/appointments?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=100`,
       );
@@ -150,7 +149,7 @@ export default function BookingsPage() {
     } finally {
       setLoading(false);
     }
-  }, [me, weekDays, selectedDay, authedFetch]);
+  }, [me, weekDays, selectedDay, tz, authedFetch]);
 
   useEffect(() => {
     void loadBookings();
@@ -165,15 +164,15 @@ export default function BookingsPage() {
   const countsByDay = useMemo(() => {
     const map = new Map<string, number>();
     for (const item of items) {
-      const key = toDateKey(new Date(item.starts_at));
+      const key = dayKeyInZone(item.starts_at, tz);
       map.set(key, (map.get(key) ?? 0) + 1);
     }
     return map;
-  }, [items]);
+  }, [items, tz]);
 
   const visibleItems = useMemo(() => {
     return items.filter((item) => {
-      if (toDateKey(new Date(item.starts_at)) !== selectedDay) {
+      if (dayKeyInZone(item.starts_at, tz) !== selectedDay) {
         return false;
       }
       if (statusFilter !== 'all' && item.status !== statusFilter) {
@@ -181,7 +180,7 @@ export default function BookingsPage() {
       }
       return true;
     });
-  }, [items, selectedDay, statusFilter]);
+  }, [items, selectedDay, statusFilter, tz]);
 
   function openCreateModal() {
     inlineCustKeyRef.current = crypto.randomUUID();
@@ -203,13 +202,12 @@ export default function BookingsPage() {
   }
 
   function openEditModal(item: AppointmentItem) {
-    const dt = new Date(item.starts_at);
     setEditing(item);
     setCustomerId(item.customer_id);
     setInlineNewCust(false);
     setService(item.service);
-    setDateInput(toDateKey(dt));
-    setTimeInput(`${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`);
+    setDateInput(dayKeyInZone(item.starts_at, tz));
+    setTimeInput(timeKeyInZone(item.starts_at, tz));
     setPractitionerId(item.practitioner_user_id ?? '');
     setChargeRupees(minorToInput(item.price_minor, currency));
     setStatusInput(item.status);
@@ -238,7 +236,7 @@ export default function BookingsPage() {
         }
       }
 
-      const startsAt = new Date(`${dateInput}T${timeInput}:00`).toISOString();
+      const startsAt = zonedLocalToIso(dateInput, timeInput, tz);
       const trimmedCharge = chargeRupees.trim();
       const priceMinor = trimmedCharge === '' ? 0 : parseMoneyToMinor(trimmedCharge, currency);
       if (priceMinor === null) {
@@ -322,14 +320,11 @@ export default function BookingsPage() {
   }
 
   const role = me.role;
-  const tz = me.active_tenant?.timezone ?? 'Asia/Kolkata';
   const currency = me.active_tenant?.currency ?? 'INR';
   const practitionerLabel = me.preset?.practitioner_label ?? 'Practitioner';
 
   const shiftDay = (delta: number) => {
-    const d = new Date(`${selectedDay}T00:00:00`);
-    d.setDate(d.getDate() + delta);
-    setSelectedDay(toDateKey(d));
+    setSelectedDay(addDaysToDayKey(selectedDay, delta));
   };
 
   return (
@@ -363,7 +358,7 @@ export default function BookingsPage() {
             <Button variant="secondary" aria-label="Previous day" onClick={() => shiftDay(-1)}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <Button variant="secondary" onClick={() => setSelectedDay(toDateKey(new Date()))}>
+            <Button variant="secondary" onClick={() => setSelectedDay(todayInZone(tz))}>
               Today
             </Button>
             <Button variant="secondary" aria-label="Next day" onClick={() => shiftDay(1)}>
@@ -374,10 +369,14 @@ export default function BookingsPage() {
         </div>
 
         <div className="grid grid-cols-7 gap-1.5">
-          {weekDays.map((day) => {
-            const key = toDateKey(day);
+          {weekDays.map((key) => {
             const active = key === selectedDay;
             const count = countsByDay.get(key) ?? 0;
+            const dayNum = Number(key.slice(8, 10));
+            const weekdayLabel = new Intl.DateTimeFormat('en-IN', {
+              timeZone: tz,
+              weekday: 'short',
+            }).format(new Date(zonedLocalToIso(key, '12:00', tz)));
             return (
               <button
                 key={key}
@@ -394,9 +393,9 @@ export default function BookingsPage() {
                     active ? 'text-[var(--cd-accent-fg)]' : 'text-[var(--cd-text-muted)]'
                   }`}
                 >
-                  {day.toLocaleDateString('en-US', { weekday: 'short' })}
+                  {weekdayLabel}
                 </span>
-                <span className="font-mono text-sm font-semibold">{day.getDate()}</span>
+                <span className="font-mono text-sm font-semibold">{dayNum}</span>
                 <span
                   className={`text-[10px] ${
                     active ? 'text-[var(--cd-accent-fg)]' : 'text-[var(--cd-text-muted)]'
