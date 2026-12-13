@@ -21,12 +21,14 @@ import { useAuth } from '../../lib/auth-context';
 import {
   addDaysToDayKey,
   dayKeyInZone,
+  formatDateInZone,
   formatMoney,
   formatTimeInZone,
   minorToInput,
   parseMoneyToMinor,
   timeKeyInZone,
   todayInZone,
+  weekStartDayKey,
   zonedLocalToIso,
 } from '../../lib/format';
 
@@ -81,6 +83,11 @@ const STATUS_LABELS: Record<ApptStatus, string> = {
   const [selectedDay, setSelectedDay] = useState<string>(() => todayInZone(tz));
   const [statusFilter, setStatusFilter] = useState<ApptStatus | 'all'>('all');
   const [items, setItems] = useState<AppointmentItem[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const weekCacheRef = useRef<Map<string, { items: AppointmentItem[]; nextCursor: string | null }>>(
+    new Map(),
+  );
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [team, setTeam] = useState<TeamOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -113,29 +120,21 @@ const STATUS_LABELS: Record<ApptStatus, string> = {
     phoneE164: string;
   }>({ open: false, refId: '', templateKey: 'confirm', phoneE164: '' });
 
+  const weekStart = useMemo(() => weekStartDayKey(selectedDay), [selectedDay]);
+
   const weekDays = useMemo(() => {
     const days: string[] = [];
-    for (let offset = -3; offset <= 3; offset += 1) {
-      days.push(addDaysToDayKey(selectedDay, offset));
+    for (let offset = 0; offset < 7; offset += 1) {
+      days.push(addDaysToDayKey(weekStart, offset));
     }
     return days;
-  }, [selectedDay]);
+  }, [weekStart]);
 
-  const loadBookings = useCallback(async () => {
+  const loadLookups = useCallback(async () => {
     if (!me) {
       return;
     }
-    setLoading(true);
-    setError(null);
     try {
-      const from = zonedLocalToIso(weekDays[0] ?? selectedDay, '00:00', tz);
-      const lastDay = weekDays[weekDays.length - 1] ?? selectedDay;
-      const to = zonedLocalToIso(addDaysToDayKey(lastDay, 1), '00:00', tz);
-      const res = await authedFetch<{ items: AppointmentItem[] }>(
-        `/api/v1/appointments?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=100`,
-      );
-      setItems(res.items);
-
       if (canTenant(me.role, 'customers.view')) {
         const custRes = await authedFetch<{ items: CustomerOption[] }>('/api/v1/customers?limit=100');
         setCustomers(custRes.items);
@@ -144,12 +143,67 @@ const STATUS_LABELS: Record<ApptStatus, string> = {
         const teamRes = await authedFetch<{ items: TeamOption[] }>('/api/v1/team');
         setTeam(teamRes.items.filter((m) => m.status === 'active'));
       }
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load appointments');
-    } finally {
-      setLoading(false);
+    } catch {
+      // Lookups failure is surfaced if user opens create modal or via main error
     }
-  }, [me, weekDays, selectedDay, tz, authedFetch]);
+  }, [me, authedFetch]);
+
+  const loadBookings = useCallback(
+    async (options?: { force?: boolean; cursor?: string }) => {
+      if (!me) {
+        return;
+      }
+      const cacheKey = `${weekStart}:${tz}`;
+      if (!options?.force && !options?.cursor) {
+        const cached = weekCacheRef.current.get(cacheKey);
+        if (cached) {
+          setItems(cached.items);
+          setNextCursor(cached.nextCursor);
+          setLoading(false);
+          return;
+        }
+      }
+
+      if (options?.cursor) {
+        setLoadingMore(true);
+      } else {
+        setLoading(true);
+      }
+      setError(null);
+      try {
+        const from = zonedLocalToIso(weekStart, '00:00', tz);
+        const to = zonedLocalToIso(addDaysToDayKey(weekStart, 7), '00:00', tz);
+        const cursorParam = options?.cursor
+          ? `&cursor=${encodeURIComponent(options.cursor)}`
+          : '';
+        const res = await authedFetch<{ items: AppointmentItem[]; next_cursor?: string | null }>(
+          `/api/v1/appointments?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=100${cursorParam}`,
+        );
+        const nextCur = res.next_cursor ?? null;
+        if (options?.cursor) {
+          setItems((prev) => {
+            const merged = [...prev, ...res.items];
+            weekCacheRef.current.set(cacheKey, { items: merged, nextCursor: nextCur });
+            return merged;
+          });
+        } else {
+          setItems(res.items);
+          weekCacheRef.current.set(cacheKey, { items: res.items, nextCursor: nextCur });
+        }
+        setNextCursor(nextCur);
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Failed to load appointments');
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    },
+    [me, weekStart, tz, authedFetch],
+  );
+
+  useEffect(() => {
+    void loadLookups();
+  }, [loadLookups]);
 
   useEffect(() => {
     void loadBookings();
@@ -290,7 +344,7 @@ const STATUS_LABELS: Record<ApptStatus, string> = {
       inlineCustKeyRef.current = crypto.randomUUID();
       createdInlineCustIdRef.current = null;
       setModalOpen(false);
-      await loadBookings();
+      await loadBookings({ force: true });
     } catch (err: unknown) {
       if (err instanceof ApiClientError && err.code === 'plan_limit_reached') {
         setError(`${err.message} Go to Billing to upgrade.`);
@@ -309,7 +363,7 @@ const STATUS_LABELS: Record<ApptStatus, string> = {
         ifMatch: item.version,
         body: { status: 'done' },
       });
-      await loadBookings();
+      await loadBookings({ force: true });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not update status');
     }
@@ -323,9 +377,10 @@ const STATUS_LABELS: Record<ApptStatus, string> = {
   const currency = me.active_tenant?.currency ?? 'INR';
   const practitionerLabel = me.preset?.practitioner_label ?? 'Practitioner';
 
-  const shiftDay = (delta: number) => {
-    setSelectedDay(addDaysToDayKey(selectedDay, delta));
+  const shiftWeek = (deltaWeeks: number) => {
+    setSelectedDay(addDaysToDayKey(selectedDay, deltaWeeks * 7));
   };
+  const selectedDayFormatted = formatDateInZone(zonedLocalToIso(selectedDay, '12:00', tz), tz);
 
   return (
     <AppShell
@@ -347,7 +402,7 @@ const STATUS_LABELS: Record<ApptStatus, string> = {
 
       {error ? (
         <div className="mb-4">
-          <ErrorBanner message={error} onRetry={() => void loadBookings()} />
+          <ErrorBanner message={error} onRetry={() => void loadBookings({ force: true })} />
         </div>
       ) : null}
 
@@ -355,17 +410,17 @@ const STATUS_LABELS: Record<ApptStatus, string> = {
       <div className="mb-4 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1">
-            <Button variant="secondary" aria-label="Previous day" onClick={() => shiftDay(-1)}>
+            <Button variant="secondary" aria-label="Previous week" onClick={() => shiftWeek(-1)}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <Button variant="secondary" onClick={() => setSelectedDay(todayInZone(tz))}>
               Today
             </Button>
-            <Button variant="secondary" aria-label="Next day" onClick={() => shiftDay(1)}>
+            <Button variant="secondary" aria-label="Next week" onClick={() => shiftWeek(1)}>
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
-          <span className="text-sm font-medium text-[var(--cd-text)]">{selectedDay}</span>
+          <span className="text-sm font-medium text-[var(--cd-text)]">{selectedDayFormatted}</span>
         </div>
 
         <div className="grid grid-cols-7 gap-1.5">
@@ -508,6 +563,17 @@ const STATUS_LABELS: Record<ApptStatus, string> = {
               </li>
             ))}
           </ul>
+          {nextCursor ? (
+            <div className="border-t border-[var(--cd-border)] p-3 text-center">
+              <Button
+                variant="secondary"
+                disabled={loadingMore}
+                onClick={() => void loadBookings({ cursor: nextCursor })}
+              >
+                {loadingMore ? 'Loading...' : 'Load more'}
+              </Button>
+            </div>
+          ) : null}
         </SurfaceCard>
       )}
 
@@ -727,7 +793,7 @@ const STATUS_LABELS: Record<ApptStatus, string> = {
         refId={composer.refId}
         templateKey={composer.templateKey}
         phoneE164={composer.phoneE164}
-        onLogged={() => void loadBookings()}
+        onLogged={() => void loadBookings({ force: true })}
       />
     </AppShell>
   );

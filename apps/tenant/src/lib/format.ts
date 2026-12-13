@@ -138,6 +138,17 @@ export function addDaysToDayKey(dayKey: string, delta: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
+/**
+ * Returns the Monday (ISO week start) YYYY-MM-DD for a given YYYY-MM-DD dayKey.
+ */
+export function weekStartDayKey(dayKey: string): string {
+  const [yStr = '1970', mStr = '1', dStr = '1'] = dayKey.split('-');
+  const dt = new Date(Date.UTC(Number(yStr), Number(mStr) - 1, Number(dStr)));
+  const day = dt.getUTCDay(); // 0=Sun, 1=Mon, ...
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  return addDaysToDayKey(dayKey, diffToMonday);
+}
+
 export function getInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) {
