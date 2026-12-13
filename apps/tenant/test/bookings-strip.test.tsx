@@ -78,7 +78,26 @@ describe('Bookings fixed week strip & caching (F-06)', () => {
   it('keeps the 7-day strip fixed and does not refetch when clicking another day in the same week', async () => {
     mockAuthedFetch.mockImplementation(async (path: string) => {
       if (path.startsWith('/api/v1/appointments')) {
-        return { items: [], next_cursor: 'cur-2' };
+        return {
+          items: [
+            {
+              id: 'a1',
+              customer_id: 'c1',
+              customer_name: 'Priya',
+              customer_phone_e164: '+919876543210',
+              practitioner_user_id: null,
+              practitioner_name: null,
+              service: 'Screen replacement',
+              starts_at: new Date().toISOString(),
+              price_minor: 150000,
+              status: 'booked',
+              notes: null,
+              reminder_opened_at: null,
+              version: 1,
+            },
+          ],
+          next_cursor: 'cur-2',
+        };
       }
       return { items: [] };
     });

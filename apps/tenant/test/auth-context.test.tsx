@@ -106,6 +106,7 @@ describe('AuthProvider (F-02)', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('loading').textContent).toBe('false');
+      expect(capturedCtx).not.toBeNull();
     });
 
     expect(screen.getByTestId('user').textContent).toBe('Rajesh');

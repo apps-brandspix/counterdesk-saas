@@ -22,6 +22,7 @@ import {
   canMarkAppointmentDone,
   getAppointmentWhatsAppAction,
 } from '../../lib/appointment-actions';
+import { ApiClientError } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
 import {
   addDaysToDayKey,

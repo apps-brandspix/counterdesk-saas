@@ -65,12 +65,12 @@ describe('Idempotency-Key stability on retry (F-04)', () => {
     render(<CustomersPage />);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /new customer/i })).toBeTruthy();
+      expect(screen.getAllByRole('button', { name: /new customer/i }).length).toBeGreaterThan(0);
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /new customer/i }));
-    fireEvent.change(screen.getByPlaceholderText('e.g. Priya Nair'), { target: { value: 'Priya' } });
-    fireEvent.change(screen.getByPlaceholderText('+919876543210'), {
+    fireEvent.click(screen.getAllByRole('button', { name: /new customer/i })[0]!);
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Priya' } });
+    fireEvent.change(screen.getByLabelText('WhatsApp number'), {
       target: { value: '+919876543210' },
     });
 
