@@ -2,21 +2,21 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 
 export const DESIGN_TOKENS = {
   accent: '#0e7a58',
-  highlight: '#f38b54',
+  highlight: '#ff8b56',
   light: {
     bg: '#f2f5f3',
     surface: '#ffffff',
-    surfaceMuted: '#f8faf9',
+    surfaceMuted: '#f4f1ea',
     surfaceTinted: '#e4f3ed',
-    surfaceWarm: '#f7f4ef',
+    surfaceWarm: '#f8f4ec',
     text: '#0f1b15',
     textMuted: '#5b6b63',
     border: '#dde5e0',
   },
   dark: {
     bg: '#0d1511',
-    surface: '#16211b',
-    surfaceMuted: '#1b2821',
+    surface: '#16221c',
+    surfaceMuted: '#1c2b23',
     surfaceTinted: '#132a20',
     surfaceWarm: '#1a241e',
     text: '#e7efea',
@@ -25,8 +25,8 @@ export const DESIGN_TOKENS = {
   },
   radii: {
     sm: '14px',
-    md: '16px',
-    lg: '22px',
+    md: '18px',
+    lg: '24px',
     pill: '9999px',
   },
   touchMinPx: 48,

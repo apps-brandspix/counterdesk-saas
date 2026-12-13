@@ -9,21 +9,25 @@
   --cd-accent-subtle: #e4f3ed;
 
   --cd-bg: #f2f5f3;
+  --cd-canvas-warm: #f6f3ec;
   --cd-surface: #ffffff;
-  --cd-surface-muted: #f8faf9;
+  --cd-surface-muted: #f4f1ea;
   --cd-surface-tinted: #e4f3ed;
-  --cd-surface-warm: #f7f4ef;
-  --cd-highlight: #f38b54;
+  --cd-surface-sage: #b8e7c0;
+  --cd-surface-warm: #f8f4ec;
+  --cd-brand-deep: #083825;
+  --cd-highlight: #ff8b56;
+  --cd-highlight-strong: #f26522;
   --cd-highlight-fg: #0f1b15;
   --cd-highlight-subtle: #fdece2;
   --cd-highlight-text: #a5430b;
-  --cd-sidebar-bg: #0d1511;
+  --cd-sidebar-bg: #0b1611;
   --cd-sidebar-fg: #e7efea;
   --cd-sidebar-muted: #93a59b;
-  --cd-rail-bg: #0d1511;
+  --cd-rail-bg: #0b1611;
   --cd-rail-fg: #e7efea;
   --cd-rail-muted: #93a59b;
-  --cd-rail-border: rgba(255, 255, 255, 0.1);
+  --cd-rail-border: rgba(255, 255, 255, 0.08);
 
   /* Typography */
   --cd-text: #0f1b15;
@@ -49,13 +53,14 @@
   --cd-font-sans: var(--font-inter, 'Inter'), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --cd-font-mono: var(--font-mono, 'JetBrains Mono'), ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Radii (ref mood: soft rounded cards 20-24px, controls 14-16px, pills) */
+  /* Radii (ref mood: soft floating cards 24px, squircles 18px, pills) */
   --cd-radius-sm: 14px;
-  --cd-radius-md: 16px;
-  --cd-radius-lg: 22px;
+  --cd-radius-md: 18px;
+  --cd-radius-lg: 24px;
   --cd-radius-pill: 9999px;
-  --cd-shadow-card: 0 2px 12px -2px rgba(15, 27, 21, 0.06);
-  --cd-shadow-float: 0 12px 32px -8px rgba(13, 21, 17, 0.14);
+  --cd-shadow-card: 0 10px 30px -12px rgba(15, 27, 21, 0.08), 0 2px 6px -1px rgba(15, 27, 21, 0.04);
+  --cd-shadow-float: 0 18px 40px -12px rgba(11, 22, 17, 0.24);
+  --cd-card-border: rgba(15, 27, 21, 0.05);
 
   /* Spacing (4px grid) */
   --cd-space-1: 4px;
@@ -81,21 +86,26 @@
   --cd-accent-subtle: #142c22;
 
   --cd-bg: #0d1511;
-  --cd-surface: #16211b;
-  --cd-surface-muted: #1b2821;
+  --cd-canvas-warm: #121c17;
+  --cd-surface: #16221c;
+  --cd-surface-muted: #1c2b23;
   --cd-surface-tinted: #132a20;
+  --cd-surface-sage: #183a2a;
   --cd-surface-warm: #1a241e;
-  --cd-highlight: #f38b54;
+  --cd-brand-deep: #072217;
+  --cd-highlight: #ff8b56;
+  --cd-highlight-strong: #ff7738;
   --cd-highlight-fg: #0f1b15;
   --cd-highlight-subtle: #381e12;
   --cd-highlight-text: #fdba74;
-  --cd-sidebar-bg: #0a100d;
+  --cd-sidebar-bg: #08100c;
   --cd-sidebar-fg: #e7efea;
   --cd-sidebar-muted: #93a59b;
-  --cd-rail-bg: #0a100d;
+  --cd-rail-bg: #08100c;
   --cd-rail-fg: #e7efea;
   --cd-rail-muted: #93a59b;
-  --cd-rail-border: rgba(255, 255, 255, 0.1);
+  --cd-rail-border: rgba(255, 255, 255, 0.08);
+  --cd-card-border: rgba(255, 255, 255, 0.07);
 
   --cd-text: #e7efea;
   --cd-text-muted: #93a59b;
@@ -128,21 +138,26 @@
     --cd-accent-subtle: #142c22;
 
     --cd-bg: #0d1511;
-    --cd-surface: #16211b;
-    --cd-surface-muted: #1b2821;
+    --cd-canvas-warm: #121c17;
+    --cd-surface: #16221c;
+    --cd-surface-muted: #1c2b23;
     --cd-surface-tinted: #132a20;
+    --cd-surface-sage: #183a2a;
     --cd-surface-warm: #1a241e;
-    --cd-highlight: #f38b54;
+    --cd-brand-deep: #072217;
+    --cd-highlight: #ff8b56;
+    --cd-highlight-strong: #ff7738;
     --cd-highlight-fg: #0f1b15;
     --cd-highlight-subtle: #381e12;
     --cd-highlight-text: #fdba74;
-    --cd-sidebar-bg: #0a100d;
+    --cd-sidebar-bg: #08100c;
     --cd-sidebar-fg: #e7efea;
     --cd-sidebar-muted: #93a59b;
-    --cd-rail-bg: #0a100d;
+    --cd-rail-bg: #08100c;
     --cd-rail-fg: #e7efea;
     --cd-rail-muted: #93a59b;
-    --cd-rail-border: rgba(255, 255, 255, 0.1);
+    --cd-rail-border: rgba(255, 255, 255, 0.08);
+    --cd-card-border: rgba(255, 255, 255, 0.07);
 
     --cd-text: #e7efea;
     --cd-text-muted: #93a59b;

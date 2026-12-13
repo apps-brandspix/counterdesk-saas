@@ -2,7 +2,7 @@
 
 import React from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { ArrowRight, Plus, Search, X } from 'lucide-react';
+import { ArrowRight, Plus, Search, X, Zap } from 'lucide-react';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
@@ -55,7 +55,7 @@ export function IconButton({
     <button
       type="button"
       aria-label={label}
-      className={`inline-flex h-12 w-12 min-h-[48px] min-w-[48px] items-center justify-center rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text)] transition-colors hover:bg-[var(--cd-surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      className={`inline-flex h-12 w-12 min-h-[48px] min-w-[48px] items-center justify-center rounded-full border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-all hover:-translate-y-0.5 hover:bg-[var(--cd-surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       {...props}
     >
       {children}
@@ -83,7 +83,7 @@ export function StatusPill({ tone, children }: { tone: PillTone; children: React
   );
 }
 
-export type SurfaceTone = 'default' | 'tinted' | 'warm' | 'dark';
+export type SurfaceTone = 'default' | 'tinted' | 'sage' | 'warm' | 'dark';
 
 export function SurfaceCard({
   tone = 'default',
@@ -95,10 +95,13 @@ export function SurfaceCard({
   children: React.ReactNode;
 }) {
   const tones: Record<SurfaceTone, string> = {
-    default: 'border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text)]',
-    tinted: 'border-[var(--cd-border)] bg-[var(--cd-surface-tinted)] text-[var(--cd-text)]',
-    warm: 'border-[var(--cd-border)] bg-[var(--cd-surface-warm)] text-[var(--cd-text)]',
-    dark: 'border-white/10 bg-[var(--cd-rail-bg)] text-[var(--cd-rail-fg)]',
+    default:
+      'border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] text-[var(--cd-text)]',
+    tinted:
+      'border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface-tinted)] text-[var(--cd-text)]',
+    sage: 'border-transparent bg-[var(--cd-surface-sage)] text-[var(--cd-text)]',
+    warm: 'border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] text-[var(--cd-text)]',
+    dark: 'border-white/10 bg-[var(--cd-brand-deep,var(--cd-rail-bg))] text-[var(--cd-rail-fg)]',
   };
   return (
     <div
@@ -475,8 +478,9 @@ export function RadialSegmentedGauge({
   eyebrow,
   label,
   sublabel,
-  segments = 12,
+  segments = 11,
   tone = 'highlight',
+  onDark = false,
 }: {
   value: number;
   max: number;
@@ -486,31 +490,19 @@ export function RadialSegmentedGauge({
   sublabel?: string;
   segments?: number;
   tone?: 'accent' | 'highlight';
+  onDark?: boolean;
 }) {
   const safeMax = Math.max(1, max);
   const clamped = Math.max(0, Math.min(value, safeMax));
   const filledCount = Math.round((clamped / safeMax) * segments);
   const activeColor = tone === 'highlight' ? 'var(--cd-highlight)' : 'var(--cd-accent)';
 
-  const cx = 110;
-  const cy = 104;
-  const radius = 84;
-  const totalSpanDeg = 180;
-  const gapDeg = 4;
-  const segDeg = (totalSpanDeg - gapDeg * (segments - 1)) / segments;
-
-  const describeArcSegment = (startDeg: number, endDeg: number, rOuter: number, rInner: number) => {
-    const toRad = (deg: number) => ((180 - deg) * Math.PI) / 180;
-    const x1 = cx + rOuter * Math.cos(toRad(startDeg));
-    const y1 = cy - rOuter * Math.sin(toRad(startDeg));
-    const x2 = cx + rOuter * Math.cos(toRad(endDeg));
-    const y2 = cy - rOuter * Math.sin(toRad(endDeg));
-    const x3 = cx + rInner * Math.cos(toRad(endDeg));
-    const y3 = cy - rInner * Math.sin(toRad(endDeg));
-    const x4 = cx + rInner * Math.cos(toRad(startDeg));
-    const y4 = cy - rInner * Math.sin(toRad(startDeg));
-    return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${rOuter} ${rOuter} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)} L ${x3.toFixed(2)} ${y3.toFixed(2)} A ${rInner} ${rInner} 0 0 0 ${x4.toFixed(2)} ${y4.toFixed(2)} Z`;
-  };
+  const cx = 120;
+  const cy = 116;
+  const rMid = 84;
+  const totalSpanDeg = 196;
+  const startOffset = -8;
+  const stepDeg = totalSpanDeg / segments;
 
   return (
     <div
@@ -519,35 +511,80 @@ export function RadialSegmentedGauge({
       aria-valuemin={0}
       aria-valuemax={safeMax}
       aria-label={`${label}: ${displayValue ?? value} of ${max}`}
-      className="relative mx-auto flex w-full max-w-[240px] flex-col items-center"
+      className="relative mx-auto flex w-full max-w-[260px] flex-col items-center"
     >
-      <svg viewBox="0 0 220 122" className="w-full overflow-visible" aria-hidden="true">
+      <svg viewBox="0 0 240 138" className="w-full overflow-visible" aria-hidden="true">
         {Array.from({ length: segments }).map((_, idx) => {
-          const start = idx * (segDeg + gapDeg);
-          const end = start + segDeg;
+          const midDeg = startOffset + idx * stepDeg + stepDeg / 2;
+          const angleRad = ((180 - midDeg) * Math.PI) / 180;
+          const x = cx + rMid * Math.cos(angleRad);
+          const y = cy - rMid * Math.sin(angleRad);
+          const rotDeg = midDeg - 90;
           const active = idx < filledCount;
           return (
-            <path
+            <rect
               key={idx}
-              d={describeArcSegment(start, end, radius, radius - 22)}
-              fill={active ? activeColor : 'var(--cd-border)'}
-              opacity={active ? 1 : 0.75}
+              x={x - 10}
+              y={y - 17}
+              width={20}
+              height={34}
+              rx={7}
+              ry={7}
+              transform={`rotate(${rotDeg.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})`}
+              fill={active ? activeColor : onDark ? 'rgba(255,255,255,0.12)' : 'var(--cd-surface-muted)'}
+              stroke={active ? 'none' : onDark ? 'rgba(255,255,255,0.14)' : 'var(--cd-border)'}
+              strokeWidth={active ? 0 : 1}
             />
           );
         })}
       </svg>
-      <div className="-mt-14 flex flex-col items-center text-center">
+      <div className="-mt-16 flex flex-col items-center text-center">
+        <span
+          className={`mb-1 inline-flex h-6 w-6 items-center justify-center rounded-full ${
+            onDark
+              ? 'bg-white/15 text-[var(--cd-highlight)]'
+              : tone === 'highlight'
+                ? 'bg-[var(--cd-highlight-subtle)] text-[var(--cd-highlight-text)]'
+                : 'bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]'
+          }`}
+        >
+          <Zap className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+        </span>
         {eyebrow ? (
-          <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--cd-text-muted)]">
+          <span
+            className={`text-xs font-medium ${
+              onDark ? 'text-white/75' : 'text-[var(--cd-text-muted)]'
+            }`}
+          >
             {eyebrow}
           </span>
         ) : null}
-        <span className="mt-0.5 font-[family-name:var(--cd-font-display)] text-2xl font-bold tabular-nums text-[var(--cd-text)] sm:text-3xl">
+        <span
+          className={`mt-0.5 font-[family-name:var(--cd-font-display)] text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${
+            onDark ? 'text-white' : 'text-[var(--cd-text)]'
+          }`}
+        >
           {displayValue ?? value}
         </span>
-        <span className="mt-0.5 text-xs font-medium text-[var(--cd-text)]">{label}</span>
+        <span
+          className={`mt-1 text-xs font-semibold ${
+            onDark
+              ? 'text-[#fdba74]'
+              : tone === 'highlight'
+                ? 'text-[var(--cd-highlight-text)]'
+                : 'text-[var(--cd-accent-text)]'
+          }`}
+        >
+          {label}
+        </span>
         {sublabel ? (
-          <span className="text-[11px] text-[var(--cd-text-muted)]">{sublabel}</span>
+          <span
+            className={`mt-0.5 text-[11px] ${
+              onDark ? 'text-white/70' : 'text-[var(--cd-text-muted)]'
+            }`}
+          >
+            {sublabel}
+          </span>
         ) : null}
       </div>
     </div>
@@ -555,7 +592,7 @@ export function RadialSegmentedGauge({
 }
 
 /**
- * Full-width subtle quick-add pill strip placed under hero metrics.
+ * Full-width subtle quick-add pill strip placed under hero metrics (202822.png).
  */
 export function QuickActionBar({
   label,
@@ -570,7 +607,7 @@ export function QuickActionBar({
     <button
       type="button"
       onClick={onClick}
-      className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] px-4 text-sm font-medium text-[var(--cd-text)] transition-colors hover:border-[var(--cd-border-strong)] hover:bg-[var(--cd-accent-subtle)] hover:text-[var(--cd-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)] ${className}`}
+      className={`flex min-h-[50px] w-full items-center justify-center gap-2 rounded-[18px] bg-[var(--cd-surface-muted)] px-4 text-sm font-semibold text-[var(--cd-text)] transition-all hover:bg-[var(--cd-accent-subtle)] hover:text-[var(--cd-accent-text)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)] ${className}`}
     >
       <Plus className="h-4 w-4" aria-hidden="true" />
       <span>{label}</span>
@@ -597,7 +634,7 @@ export function PillSearchBar({
   className?: string;
 }) {
   return (
-    <div className={`flex items-center gap-2 ${className}`}>
+    <div className={`flex items-center gap-2.5 ${className}`}>
       <div className="relative flex-1">
         <Search
           className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--cd-text-muted)]"
@@ -609,7 +646,7 @@ export function PillSearchBar({
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           aria-label={ariaLabel}
-          className="min-h-[48px] w-full rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface)] pl-11 pr-4 text-sm text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-colors placeholder:text-[var(--cd-text-muted)] focus:border-[var(--cd-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+          className="min-h-[50px] w-full rounded-full border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] pl-11 pr-4 text-sm text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-colors placeholder:text-[var(--cd-text-muted)] focus:border-[var(--cd-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
         />
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
@@ -621,10 +658,12 @@ export interface FilterChipOption<T extends string = string> {
   key: T;
   label: string;
   count?: number;
+  icon?: React.ReactNode;
 }
 
 /**
- * Touch-friendly horizontal filter chip rail that scrolls cleanly on mobile and wraps on desktop.
+ * Touch-friendly horizontal filter rail: renders squircle icon tiles when icons are passed (202822.png),
+ * or sleek floating pills otherwise.
  */
 export function FilterChipRail<T extends string>({
   options,
@@ -637,6 +676,59 @@ export function FilterChipRail<T extends string>({
   onChange: (value: T) => void;
   ariaLabel?: string;
 }) {
+  const hasIcons = options.some((opt) => Boolean(opt.icon));
+
+  if (hasIcons) {
+    return (
+      <div
+        role="group"
+        aria-label={ariaLabel}
+        className="-mx-1 flex items-start gap-3 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0"
+      >
+        {options.map((opt) => {
+          const active = opt.key === value;
+          return (
+            <button
+              key={opt.key}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onChange(opt.key)}
+              className="group flex min-w-[68px] shrink-0 flex-col items-center gap-1.5 focus-visible:outline-none"
+            >
+              <span
+                className={`relative inline-flex h-14 w-14 items-center justify-center rounded-[18px] border shadow-[var(--cd-shadow-card)] transition-all group-focus-visible:ring-2 group-focus-visible:ring-[var(--cd-focus-ring)] ${
+                  active
+                    ? 'border-[var(--cd-accent)] bg-[var(--cd-accent)] text-white shadow-md'
+                    : 'border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] text-[var(--cd-text)] group-hover:-translate-y-0.5'
+                }`}
+              >
+                {opt.icon}
+                {typeof opt.count === 'number' ? (
+                  <span
+                    className={`absolute -right-1.5 -top-1.5 inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums shadow-sm ${
+                      active
+                        ? 'bg-[var(--cd-highlight)] text-[var(--cd-highlight-fg)]'
+                        : 'bg-[var(--cd-surface-tinted)] text-[var(--cd-accent-text)]'
+                    }`}
+                  >
+                    {opt.count}
+                  </span>
+                ) : null}
+              </span>
+              <span
+                className={`max-w-[78px] truncate text-[11px] font-medium ${
+                  active ? 'font-semibold text-[var(--cd-text)]' : 'text-[var(--cd-text-muted)]'
+                }`}
+              >
+                {opt.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
     <div
       role="group"
@@ -651,10 +743,10 @@ export function FilterChipRail<T extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(opt.key)}
-            className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border px-4 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)] ${
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border px-4 text-xs font-medium shadow-[var(--cd-shadow-card)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)] ${
               active
                 ? 'border-[var(--cd-accent)] bg-[var(--cd-accent)] text-[var(--cd-accent-fg)]'
-                : 'border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text-muted)] hover:border-[var(--cd-border-strong)] hover:text-[var(--cd-text)]'
+                : 'border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] text-[var(--cd-text-muted)] hover:-translate-y-0.5 hover:text-[var(--cd-text)]'
             }`}
           >
             <span>{opt.label}</span>

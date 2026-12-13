@@ -3,7 +3,16 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowUpRight, Plus } from 'lucide-react';
+import {
+  ArrowUpRight,
+  CheckCircle2,
+  Clock,
+  Inbox,
+  Layers,
+  PackageCheck,
+  Plus,
+  Wrench,
+} from 'lucide-react';
 import { CARD_STATUS_KEYS, type CardStatusKey } from '@counterdesk/contracts/domain';
 import { canTenant } from '@counterdesk/contracts/permissions';
 import { AppShell } from '../../components/ui/app-shell';
@@ -264,17 +273,32 @@ function CardsPageContent() {
           value={statusFilter}
           onChange={setStatusFilter}
           options={[
-            { key: 'all', label: 'All', count: statusFilter === 'all' ? items.length : undefined },
-            ...statuses.map((st) => ({
-              key: st.key,
-              label: st.label,
-              count:
-                statusFilter === 'all'
-                  ? items.filter((item) => item.status === st.key).length
-                  : statusFilter === st.key
-                    ? items.length
-                    : undefined,
-            })),
+            {
+              key: 'all',
+              label: 'All',
+              icon: <Layers className="h-5 w-5" aria-hidden="true" />,
+              count: statusFilter === 'all' ? items.length : undefined,
+            },
+            ...statuses.map((st) => {
+              const iconMap: Record<CardStatusKey, React.ReactNode> = {
+                new: <Inbox className="h-5 w-5" aria-hidden="true" />,
+                working: <Wrench className="h-5 w-5" aria-hidden="true" />,
+                waiting: <Clock className="h-5 w-5" aria-hidden="true" />,
+                ready: <CheckCircle2 className="h-5 w-5" aria-hidden="true" />,
+                closed: <PackageCheck className="h-5 w-5" aria-hidden="true" />,
+              };
+              return {
+                key: st.key,
+                label: st.label,
+                icon: iconMap[st.key],
+                count:
+                  statusFilter === 'all'
+                    ? items.filter((item) => item.status === st.key).length
+                    : statusFilter === st.key
+                      ? items.length
+                      : undefined,
+              };
+            }),
           ]}
         />
 
@@ -304,7 +328,7 @@ function CardsPageContent() {
                   href={`${getWorkspaceLinks(me.role).cards}/${card.id}`}
                   className="group block min-w-0"
                 >
-                  <SurfaceCard className="flex h-full min-w-0 flex-col justify-between gap-3.5 transition-all group-hover:border-[var(--cd-accent)]">
+                  <SurfaceCard className="flex h-full min-w-0 flex-col justify-between gap-3.5 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[0_16px_36px_-10px_rgba(14,122,88,0.16)]">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-3">
                         <Avatar name={card.customer_name} />

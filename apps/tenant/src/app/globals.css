@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@counterdesk/ui-tokens/tokens.css';
+@source "../../../../packages/ui/src";
 
 @theme {
   --color-accent: var(--cd-accent);
@@ -22,7 +23,10 @@
 @layer base {
   html,
   body {
-    background-color: var(--cd-bg);
+    background-color: var(--cd-canvas-warm, var(--cd-bg));
+    background-image:
+      radial-gradient(circle at 10% 0%, rgba(14, 122, 88, 0.07), transparent 40%),
+      radial-gradient(circle at 92% 8%, rgba(255, 139, 86, 0.08), transparent 36%);
     color: var(--cd-text);
     font-family: var(--cd-font-sans);
     min-height: 100dvh;

@@ -11,6 +11,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  Sparkles,
   Sun,
 } from 'lucide-react';
 import { canTenant } from '@counterdesk/contracts/permissions';
@@ -200,7 +201,7 @@ function AppShellFrame({
     <div className="flex min-h-[100dvh] bg-[var(--cd-bg)] text-[var(--cd-text)]">
       {/* Tablet Slim Rail (640px-1023px) & Laptop/PC Collapsible Sidebar (>= 1024px) */}
       <aside
-        className={`hidden shrink-0 flex-col justify-between border-r border-[var(--cd-rail-border)] bg-[var(--cd-rail-bg)] p-3 text-[var(--cd-rail-fg)] transition-[width] duration-200 sm:sticky sm:top-0 sm:flex sm:h-[100dvh] lg:p-4 ${railWidthClass}`}
+        className={`hidden shrink-0 flex-col justify-between border-r border-[var(--cd-rail-border)] bg-[var(--cd-rail-bg)] bg-[radial-gradient(circle_at_top_left,rgba(14,122,88,0.28),transparent_55%)] p-3 text-[var(--cd-rail-fg)] transition-[width] duration-200 sm:sticky sm:top-0 sm:flex sm:h-[100dvh] lg:p-4 ${railWidthClass}`}
       >
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--cd-rail-border)] pb-3">
@@ -245,11 +246,11 @@ function AppShellFrame({
               const active = item.exact
                 ? pathname === item.href
                 : pathname === item.href || pathname.startsWith(`${item.href}/`);
-              const linkClass = `flex min-h-[48px] items-center justify-center gap-3 rounded-full px-3 text-sm font-medium transition-colors ${
+              const linkClass = `flex min-h-[48px] items-center justify-center gap-3 rounded-full px-3 text-sm font-medium transition-all ${
                 railCollapsed ? '' : 'lg:justify-start lg:px-4'
               } ${
                 active
-                  ? 'bg-[var(--cd-accent)] text-[var(--cd-accent-fg)] shadow-sm'
+                  ? 'bg-[var(--cd-accent)] text-[var(--cd-accent-fg)] shadow-[0_6px_18px_rgba(14,122,88,0.38)]'
                   : 'text-[var(--cd-rail-muted)] hover:bg-white/10 hover:text-[var(--cd-rail-fg)]'
               }`;
 
@@ -338,7 +339,7 @@ function AppShellFrame({
       </aside>
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col pb-24 sm:pb-0">
+      <div className="flex min-w-0 flex-1 flex-col pb-28 sm:pb-0">
         {/* Status Banners */}
         {me.session.is_read_only ? (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cd-status-amber-fg)] bg-[var(--cd-status-amber-bg)] px-4 py-2 text-xs font-medium text-[var(--cd-status-amber-fg)]">
@@ -413,18 +414,28 @@ function AppShellFrame({
         ) : null}
 
         <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-4 sm:px-6 sm:py-6 min-[1600px]:max-w-[1560px]">
-          <header className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--cd-border)] pb-4">
+          <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="mb-1 flex items-center gap-2 sm:hidden">
-                <span className="inline-flex items-center rounded-full bg-[var(--cd-surface-tinted)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--cd-accent-text)]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--cd-surface)] px-3 py-1 text-[11px] font-semibold text-[var(--cd-accent-text)] shadow-[var(--cd-shadow-card)]">
+                  <Sparkles className="h-3 w-3 text-[var(--cd-highlight)]" aria-hidden="true" />
                   {tenant?.name ?? 'Counter Desk'}
                 </span>
               </div>
-              <h1 className="truncate font-[family-name:var(--cd-font-display)] text-2xl font-bold tracking-tight text-[var(--cd-text)] sm:text-[28px]">
+              <h1 className="truncate font-[family-name:var(--cd-font-display)] text-2xl font-bold tracking-tight text-[var(--cd-text)] sm:text-[30px]">
                 {title}
               </h1>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={links.cards}
+                className="hidden items-center gap-2 rounded-full border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] px-3.5 py-2 text-xs font-medium text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-transform hover:-translate-y-0.5 sm:inline-flex"
+              >
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--cd-highlight)] font-mono text-[10px] font-bold text-[var(--cd-highlight-fg)]">
+                  {usage.open_cards}
+                </span>
+                <span>Open cards</span>
+              </Link>
               {primaryAction}
               <IconButton
                 label="Toggle theme"
@@ -436,7 +447,7 @@ function AppShellFrame({
               <Link
                 href={mobileAvatarHref}
                 aria-label="Account and settings"
-                className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-full sm:hidden"
+                className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-full shadow-[var(--cd-shadow-card)] sm:hidden"
               >
                 <Avatar name={me.user.name} />
               </Link>
@@ -447,10 +458,10 @@ function AppShellFrame({
         </main>
       </div>
 
-      {/* Mobile Floating/Docked Bottom Tab Bar (< 640px) with Center Quick-Create */}
+      {/* Mobile Floating Pill Bottom Dock (< 640px) with Center Coral Quick-Create (202822.png) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around rounded-t-[24px] border-t border-white/10 bg-[var(--cd-rail-bg)] px-2 py-1.5 pb-[calc(0.4rem+env(safe-area-inset-bottom))] text-[var(--cd-rail-fg)] shadow-[var(--cd-shadow-float)] sm:hidden"
+        className="fixed inset-x-3 bottom-3 z-40 flex items-center justify-around rounded-[28px] border border-white/10 bg-[var(--cd-rail-bg)] px-2 py-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] text-[var(--cd-rail-fg)] shadow-[var(--cd-shadow-float)] sm:hidden"
       >
         {leftMobileNav.map((item) => {
           const Icon = item.icon;
@@ -484,7 +495,7 @@ function AppShellFrame({
             type="button"
             aria-label="Quick create"
             onClick={() => setQuickCreateOpen(true)}
-            className="mx-1 inline-flex h-12 w-12 min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-[16px] bg-[var(--cd-highlight)] text-[var(--cd-highlight-fg)] shadow-md transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="mx-1 inline-flex h-12 w-12 min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-[16px] bg-[var(--cd-highlight)] text-[var(--cd-highlight-fg)] shadow-[0_8px_20px_rgba(255,139,86,0.45)] transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             <Plus className="h-5 w-5 stroke-[2.5]" />
           </button>

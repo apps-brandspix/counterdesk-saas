@@ -171,7 +171,7 @@ export default function TodayPage() {
         <div className="flex flex-col gap-6">
           {/* Hero Gauge + Bento KPI Grid (inspired by 202822 + 202902) */}
           <section className="grid grid-cols-1 gap-4 lg:grid-cols-[340px_1fr] xl:grid-cols-[380px_1fr]">
-            <SurfaceCard tone="warm" className="flex flex-col justify-between gap-4">
+            <SurfaceCard className="flex flex-col justify-between gap-4">
               <RadialSegmentedGauge
                 value={data.counters.appointments_done}
                 max={Math.max(1, data.counters.appointments_today)}
@@ -209,11 +209,17 @@ export default function TodayPage() {
                 value={data.counters.open_cards}
                 sublabel={`${data.counters.ready_cards} ready`}
               />
-              <StatTile
-                label="Balance due"
-                value={formatMoney(data.counters.balance_due_minor, currency)}
-                sublabel="on open cards"
-              />
+              <SurfaceCard tone="sage" className="flex min-w-0 flex-col justify-center p-5">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#083825] dark:text-[#a7f3d0]">
+                  Balance due
+                </p>
+                <p className="mt-1.5 truncate font-[family-name:var(--cd-font-display)] text-2xl font-bold tabular-nums text-[#083825] dark:text-white sm:text-3xl">
+                  {formatMoney(data.counters.balance_due_minor, currency)}
+                </p>
+                <p className="mt-1 text-xs text-[#0b5c43] dark:text-[#6ee7b7]">
+                  on open cards
+                </p>
+              </SurfaceCard>
             </div>
           </section>
 
@@ -250,7 +256,7 @@ export default function TodayPage() {
                   {data.today_schedule.map((row) => (
                     <li
                       key={row.id}
-                      className="flex items-center justify-between gap-2 rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3"
+                      className="flex items-center justify-between gap-2 rounded-[18px] bg-[var(--cd-surface-muted)] p-3"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <Avatar name={row.customer_name} />
@@ -304,7 +310,7 @@ export default function TodayPage() {
                   {data.tomorrow_reminders.map((row) => (
                     <li
                       key={row.id}
-                      className="flex items-center justify-between gap-2 rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3"
+                      className="flex items-center justify-between gap-2 rounded-[18px] bg-[var(--cd-surface-muted)] p-3"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <Avatar name={row.customer_name} />
@@ -363,7 +369,7 @@ export default function TodayPage() {
                   {data.ready_for_pickup.map((card) => (
                     <li
                       key={card.id}
-                      className="flex items-center justify-between gap-2 rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3"
+                      className="flex items-center justify-between gap-2 rounded-[18px] bg-[var(--cd-surface-muted)] p-3"
                     >
                       <div className="min-w-0">
                         <Link

@@ -124,7 +124,7 @@ function MasterShellFrame({
   const renderSidebarBody = (forceExpanded = false) => {
     const labelClass = forceExpanded ? '' : labelVisClass;
     return (
-      <div className="flex h-full flex-col justify-between border-r border-[var(--cd-rail-border)] bg-[var(--cd-rail-bg)] p-3 text-[var(--cd-rail-fg)] lg:p-4">
+      <div className="flex h-full flex-col justify-between border-r border-[var(--cd-rail-border)] bg-[var(--cd-rail-bg)] bg-[radial-gradient(circle_at_top_left,rgba(14,122,88,0.28),transparent_55%)] p-3 text-[var(--cd-rail-fg)] lg:p-4">
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--cd-rail-border)] pb-3">
             <div className={`min-w-0 ${forceExpanded ? '' : railCollapsed ? 'mx-auto' : 'mx-auto lg:mx-0'}`}>
@@ -169,9 +169,9 @@ function MasterShellFrame({
                 : pathname === item.href || pathname.startsWith(`${item.href}/`);
               const itemClass = `flex min-h-[48px] items-center ${
                 forceExpanded ? 'justify-start px-4' : railCollapsed ? 'justify-center px-3' : 'justify-center px-3 lg:justify-start lg:px-4'
-              } gap-3 rounded-full text-sm font-medium transition-colors ${
+              } gap-3 rounded-full text-sm font-medium transition-all ${
                 active
-                  ? 'bg-[var(--cd-accent)] text-white shadow-sm'
+                  ? 'bg-[var(--cd-accent)] text-white shadow-[0_6px_18px_rgba(14,122,88,0.38)]'
                   : 'text-[var(--cd-rail-muted)] hover:bg-white/10 hover:text-[var(--cd-rail-fg)]'
               }`;
               return (
@@ -254,7 +254,7 @@ function MasterShellFrame({
       ) : null}
 
       <main className="mx-auto min-w-0 w-full max-w-[1480px] flex-1 px-4 py-5 sm:px-6 min-[1600px]:max-w-[1600px]">
-        <header className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--cd-border)] pb-4">
+        <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -262,7 +262,7 @@ function MasterShellFrame({
               aria-expanded={drawerOpen}
               aria-controls="master-mobile-drawer"
               onClick={() => setDrawerOpen((v) => !v)}
-              className="inline-flex h-12 w-12 min-h-[48px] min-w-[48px] items-center justify-center rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface)] sm:hidden"
+              className="inline-flex h-12 w-12 min-h-[48px] min-w-[48px] items-center justify-center rounded-full border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] shadow-[var(--cd-shadow-card)] sm:hidden"
             >
               {drawerOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -270,7 +270,7 @@ function MasterShellFrame({
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cd-text-muted)] sm:hidden">
                 {config.realmLabel}
               </p>
-              <h1 className="truncate font-[family-name:var(--cd-font-display)] text-2xl font-bold tracking-tight text-[var(--cd-text)] sm:text-[28px]">
+              <h1 className="truncate font-[family-name:var(--cd-font-display)] text-2xl font-bold tracking-tight text-[var(--cd-text)] sm:text-[30px]">
                 {title}
               </h1>
             </div>

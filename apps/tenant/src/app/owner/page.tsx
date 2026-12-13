@@ -236,11 +236,11 @@ export default function OwnerOverviewPage() {
         <LoadingRows count={4} />
       ) : (
         <div className="flex flex-col gap-6">
-          {/* Owner Executive Header (tinted sage card inspired by 202902) */}
-          <SurfaceCard tone="tinted" className="flex flex-wrap items-center justify-between gap-4 p-5">
+          {/* Owner Executive Header (sage card inspired by 202902) */}
+          <SurfaceCard tone="sage" className="flex flex-wrap items-center justify-between gap-4 p-5">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="font-[family-name:var(--cd-font-display)] text-lg font-bold text-[var(--cd-text)]">
+                <p className="font-[family-name:var(--cd-font-display)] text-lg font-bold text-[#083825] dark:text-white">
                   {tenant?.name ?? 'Your business'}
                 </p>
                 <StatusPill tone="green">{me.preset?.label ?? 'Service business'}</StatusPill>
@@ -250,28 +250,28 @@ export default function OwnerOverviewPage() {
                   </StatusPill>
                 ) : null}
               </div>
-              <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
+              <p className="mt-1 text-xs text-[#0b5c43] dark:text-[#a7f3d0]">
                 Complete tenant control for revenue, operations, team, billing, and business configuration.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href={links.reports}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface)] px-4 text-xs font-medium text-[var(--cd-text)] transition-colors hover:bg-[var(--cd-surface-muted)]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--cd-surface)] px-4 text-xs font-semibold text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-transform hover:-translate-y-0.5"
               >
                 <BarChart3 className="h-3.5 w-3.5" />
                 Reports
               </Link>
               <Link
                 href={links.billing}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface)] px-4 text-xs font-medium text-[var(--cd-text)] transition-colors hover:bg-[var(--cd-surface-muted)]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--cd-surface)] px-4 text-xs font-semibold text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-transform hover:-translate-y-0.5"
               >
                 <Receipt className="h-3.5 w-3.5" />
                 Billing
               </Link>
               <Link
                 href={links.settings}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface)] px-4 text-xs font-medium text-[var(--cd-text)] transition-colors hover:bg-[var(--cd-surface-muted)]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--cd-surface)] px-4 text-xs font-semibold text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-transform hover:-translate-y-0.5"
               >
                 <Settings className="h-3.5 w-3.5" />
                 Settings
@@ -281,7 +281,7 @@ export default function OwnerOverviewPage() {
 
           {/* Hero Gauge + 5 Bento KPI Tiles */}
           <section className="grid grid-cols-1 gap-4 lg:grid-cols-[340px_1fr] xl:grid-cols-[360px_1fr]">
-            <SurfaceCard tone="warm" className="flex flex-col justify-between gap-4">
+            <SurfaceCard className="flex flex-col justify-between gap-4">
               <RadialSegmentedGauge
                 value={today.counters.appointments_done}
                 max={Math.max(1, today.counters.appointments_today)}
@@ -342,7 +342,7 @@ export default function OwnerOverviewPage() {
                 </Link>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3.5">
+                <div className="rounded-[18px] bg-[var(--cd-surface-muted)] p-3.5">
                   <p className="text-xs text-[var(--cd-text-muted)]">Collected payments</p>
                   <p className="mt-1 font-mono text-base font-semibold text-[var(--cd-text)]">
                     {formatMoney(collectedMinor, currency)}
@@ -351,7 +351,7 @@ export default function OwnerOverviewPage() {
                     {paymentRowsCount} payment entries
                   </p>
                 </div>
-                <div className="rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3.5">
+                <div className="rounded-[18px] bg-[var(--cd-surface-muted)] p-3.5">
                   <p className="text-xs text-[var(--cd-text-muted)]">Closed card value</p>
                   <p className="mt-1 font-mono text-base font-semibold text-[var(--cd-text)]">
                     {formatMoney(closedSummary.closed_revenue_minor, currency)}
@@ -360,7 +360,7 @@ export default function OwnerOverviewPage() {
                     {closedSummary.closed_count} completed
                   </p>
                 </div>
-                <div className="rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3.5">
+                <div className="rounded-[18px] bg-[var(--cd-surface-muted)] p-3.5">
                   <p className="text-xs text-[var(--cd-text-muted)]">Open balance due</p>
                   <p className="mt-1 font-mono text-base font-semibold text-[var(--cd-text)]">
                     {formatMoney(today.counters.balance_due_minor, currency)}

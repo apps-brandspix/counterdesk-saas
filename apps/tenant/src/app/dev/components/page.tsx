@@ -26,7 +26,7 @@ import {
   SyncStatusLine,
   UsageBar,
 } from '@counterdesk/ui';
-import { Bell, Search } from 'lucide-react';
+import { Bell, CheckCircle2, Layers, Search, Wrench } from 'lucide-react';
 
 export default function DevComponentsPage() {
   const [modalOpen, setModalOpen] = useState(false);
@@ -103,9 +103,9 @@ export default function DevComponentsPage() {
           value={chip}
           onChange={setChip}
           options={[
-            { key: 'all', label: 'All', count: 14 },
-            { key: 'working', label: 'Working', count: 6 },
-            { key: 'ready', label: 'Ready', count: 3 },
+            { key: 'all', label: 'All', icon: <Layers className="h-5 w-5" />, count: 14 },
+            { key: 'working', label: 'Working', icon: <Wrench className="h-5 w-5" />, count: 6 },
+            { key: 'ready', label: 'Ready', icon: <CheckCircle2 className="h-5 w-5" />, count: 3 },
           ]}
         />
         <QuickActionBar label="Quick add record" onClick={() => setModalOpen(true)} />
@@ -138,6 +138,7 @@ export default function DevComponentsPage() {
               eyebrow="Today"
               label="Appointments completed"
               sublabel="64% complete"
+              onDark
             />
           </SurfaceCard>
         }

@@ -3,11 +3,18 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, ArrowRight, ShieldCheck, Store, Wrench } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ShieldCheck, Sparkles, Store, Wrench } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
 import { getHomeRouteForRole } from '../../lib/role-routing';
-import { Button, ErrorBanner, Input, SurfaceCard } from '../../components/ui/primitives';
+import {
+  Button,
+  ErrorBanner,
+  Input,
+  RadialSegmentedGauge,
+  SegmentedProgress,
+  SurfaceCard,
+} from '../../components/ui/primitives';
 
 const OTP_LENGTH = 6;
 
@@ -61,149 +68,208 @@ function AccountSelectionWelcome() {
   const [signingOut, setSigningOut] = useState(false);
 
   return (
-    <main className="flex min-h-[100dvh] flex-col justify-center bg-[var(--cd-bg)] px-4 py-6 sm:px-6 lg:px-10">
-      <div className="mx-auto w-full max-w-6xl">
-        {me ? (
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[var(--cd-radius-lg)] border border-[var(--cd-border)] bg-[var(--cd-surface)] px-5 py-3.5 text-xs shadow-[var(--cd-shadow-card)]">
-            <span className="text-[var(--cd-text)]">
-              Signed in as <strong>{me.user.name}</strong> ({me.role}). Choose a card below to switch accounts or resume your workspace.
-            </span>
+    <main className="grid min-h-[100dvh] grid-cols-1 bg-[var(--cd-canvas-warm)] lg:grid-cols-[1.18fr_0.82fr]">
+      {/* Left Editorial Zone (Warm Ivory Canvas — inspired by 203307.png) */}
+      <div className="flex flex-col justify-between px-5 py-6 sm:px-10 sm:py-8 lg:px-14 lg:py-10">
+        <div>
+          <nav
+            aria-label="Workspace overview"
+            className="flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="inline-flex items-center gap-2.5">
+              <span
+                aria-hidden="true"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-[14px] bg-[var(--cd-brand-deep)] font-[family-name:var(--cd-font-display)] text-sm font-bold text-white shadow-[var(--cd-shadow-card)]"
+              >
+                CD
+              </span>
+              <span className="font-[family-name:var(--cd-font-display)] text-base font-bold tracking-tight text-[var(--cd-text)]">
+                Counter Desk
+              </span>
+            </div>
+
             <div className="flex items-center gap-2">
+              <span className="hidden rounded-full bg-[var(--cd-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--cd-text-muted)] shadow-[var(--cd-shadow-card)] sm:inline-flex">
+                Repair · Clinics · Parlours
+              </span>
               <Link
-                href={getHomeRouteForRole(me.role)}
-                className="inline-flex min-h-[44px] items-center rounded-full bg-[var(--cd-accent)] px-4 font-medium text-[var(--cd-accent-fg)] hover:bg-[var(--cd-accent-hover)]"
+                href="/setup"
+                className="inline-flex min-h-[42px] items-center rounded-full bg-[var(--cd-surface)] px-4 text-xs font-semibold text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-transform hover:-translate-y-0.5 lg:hidden"
               >
-                Open {me.role} workspace
+                Create workspace
               </Link>
-              <button
-                type="button"
-                disabled={signingOut}
-                onClick={() => {
-                  setSigningOut(true);
-                  void logout().finally(() => setSigningOut(false));
-                }}
-                className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--cd-border)] px-4 font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
-              >
-                {signingOut ? 'Signing out...' : 'Sign out'}
-              </button>
             </div>
-          </div>
-        ) : null}
+          </nav>
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[0.92fr_1.35fr] lg:items-stretch">
-          {/* Editorial Dark-Forest Brand Hero (inspired by 203307 + 202902) */}
-          <header className="flex flex-col justify-between rounded-[28px] bg-[var(--cd-rail-bg)] p-6 text-[var(--cd-rail-fg)] shadow-[var(--cd-shadow-float)] sm:p-8 lg:p-10">
-            <div>
-              <div className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5">
-                <span
-                  aria-hidden="true"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--cd-accent)] font-[family-name:var(--cd-font-display)] text-xs font-bold text-white"
+          {me ? (
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-[var(--cd-radius-lg)] border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] px-5 py-3.5 text-xs shadow-[var(--cd-shadow-card)]">
+              <span className="text-[var(--cd-text)]">
+                Signed in as <strong>{me.user.name}</strong> ({me.role}). Choose a card below to switch accounts or resume your workspace.
+              </span>
+              <div className="flex items-center gap-2">
+                <Link
+                  href={getHomeRouteForRole(me.role)}
+                  className="inline-flex min-h-[40px] items-center rounded-full bg-[var(--cd-accent)] px-4 font-medium text-[var(--cd-accent-fg)] hover:bg-[var(--cd-accent-hover)]"
                 >
-                  CD
-                </span>
-                <span className="font-[family-name:var(--cd-font-display)] text-sm font-bold tracking-tight text-white">
-                  Counter Desk
-                </span>
+                  Open {me.role} workspace
+                </Link>
+                <button
+                  type="button"
+                  disabled={signingOut}
+                  onClick={() => {
+                    setSigningOut(true);
+                    void logout().finally(() => setSigningOut(false));
+                  }}
+                  className="inline-flex min-h-[40px] items-center rounded-full border border-[var(--cd-border)] px-4 font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-muted)]"
+                >
+                  {signingOut ? 'Signing out...' : 'Sign out'}
+                </button>
               </div>
-
-              <h1 className="mt-6 font-[family-name:var(--cd-font-display)] text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl">
-                Welcome to Counter Desk
-              </h1>
-              <p className="mt-2.5 text-sm leading-relaxed text-[var(--cd-rail-muted)] sm:text-base">
-                One platform. Everything your business needs.
-              </p>
-              <p className="mt-4 inline-flex items-center rounded-full bg-[var(--cd-accent)]/20 px-3.5 py-1.5 text-xs font-medium text-[#6ee7b7]">
-                Choose how you want to sign in.
-              </p>
             </div>
+          ) : null}
 
-            <div className="mt-8 hidden flex-col gap-3 border-t border-white/10 pt-5 lg:flex">
-              <div className="flex flex-wrap gap-2 text-[11px] font-medium text-[var(--cd-rail-muted)]">
-                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">
-                  Mobile Repair
-                </span>
-                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">
-                  Clinics
-                </span>
-                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">
-                  Parlours &amp; Studios
-                </span>
-              </div>
-              <p className="text-xs text-[var(--cd-rail-muted)]">
-                14-day trial, no card needed.
-              </p>
+          {/* Editorial Headline + Skewed Ribbon (203307.png signature look) */}
+          <header className="mt-8 max-w-2xl sm:mt-10">
+            <span className="inline-block -rotate-1 rounded-[10px] bg-[var(--cd-brand-deep)] px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-white shadow-sm">
+              14-day trial · No card needed
+            </span>
+            <h1 className="mt-4 font-[family-name:var(--cd-font-display)] text-4xl font-bold leading-[1.05] tracking-tight text-[var(--cd-text)] sm:text-5xl">
+              Welcome to Counter Desk
+            </h1>
+            <p className="mt-3 text-base text-[var(--cd-text-muted)] sm:text-lg">
+              One platform. Everything your business needs.
+            </p>
+            <div className="mt-5 flex items-center gap-3">
+              <span className="h-[2px] w-16 rounded-full bg-[var(--cd-text)]/20" aria-hidden="true" />
+              <Sparkles className="h-4 w-4 text-[var(--cd-highlight)]" aria-hidden="true" />
+              <span className="text-xs font-semibold text-[var(--cd-accent-text)]">
+                Choose how you want to sign in.
+              </span>
+              <span className="h-[2px] flex-1 max-w-[120px] rounded-full bg-[var(--cd-text)]/20" aria-hidden="true" />
             </div>
           </header>
 
-          {/* Right Panel: Account Selection Bento Cards */}
-          <div className="flex flex-col justify-between gap-5">
-            <section
-              aria-label="Account sign-in options"
-              className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"
-            >
-              {ACCOUNT_CARDS.map((card, index) => {
-                const Icon = card.icon;
-                const ctaClasses =
-                  'inline-flex min-h-[48px] w-full items-center justify-between gap-2 rounded-full bg-[var(--cd-accent)] pl-5 pr-2.5 py-2 text-sm font-medium text-[var(--cd-accent-fg)] transition-colors hover:bg-[var(--cd-accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--cd-surface)]';
-                const spanClass =
-                  index === 2 ? 'sm:col-span-2 lg:col-span-1 xl:col-span-2' : '';
+          {/* Account Selection Floating Bento Cards */}
+          <section
+            aria-label="Account sign-in options"
+            className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-3"
+          >
+            {ACCOUNT_CARDS.map((card) => {
+              const Icon = card.icon;
+              const ctaClasses =
+                'inline-flex min-h-[48px] w-full items-center justify-between gap-2 whitespace-nowrap rounded-full bg-[var(--cd-accent)] pl-4 pr-1.5 py-2 text-[11px] font-semibold text-[var(--cd-accent-fg)] transition-all hover:bg-[var(--cd-accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)] xl:text-xs';
 
-                return (
-                  <article
-                    key={card.id}
-                    className={`flex h-full flex-col justify-between rounded-[var(--cd-radius-lg)] border border-[var(--cd-border)] bg-[var(--cd-surface)] p-6 shadow-[var(--cd-shadow-card)] transition-colors hover:border-[var(--cd-border-strong)] ${spanClass}`}
-                  >
-                    <div>
-                      <div
-                        className={`inline-flex h-12 w-12 items-center justify-center rounded-[16px] ${card.iconContainerClass}`}
-                      >
-                        <Icon className="h-5 w-5" aria-hidden="true" />
-                      </div>
-                      <h2 className="mt-4 font-[family-name:var(--cd-font-display)] text-lg font-semibold text-[var(--cd-text)]">
-                        {card.title}
-                      </h2>
-                      <p className="mt-1.5 text-sm leading-relaxed text-[var(--cd-text-muted)]">
-                        {card.description}
-                      </p>
-                    </div>
-
-                    <div className="mt-6 pt-1">
-                      {card.external ? (
-                        <a href={card.href} className={ctaClasses}>
-                          <span>{card.cta}</span>
-                          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[var(--cd-accent)]">
-                            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                          </span>
-                        </a>
-                      ) : (
-                        <Link href={card.href} className={ctaClasses}>
-                          <span>{card.cta}</span>
-                          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[var(--cd-accent)]">
-                            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                          </span>
-                        </Link>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
-            </section>
-
-            <footer className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--cd-radius-lg)] border border-[var(--cd-border)] bg-[var(--cd-surface-tinted)] px-5 py-3.5 text-xs text-[var(--cd-text-muted)]">
-              <span>14-day trial, no card needed.</span>
-              <span>
-                New business?{' '}
-                <Link
-                  href="/setup"
-                  className="font-semibold text-[var(--cd-accent-text)] underline underline-offset-2 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+              return (
+                <article
+                  key={card.id}
+                  className="flex h-full flex-col justify-between rounded-[var(--cd-radius-lg)] border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] p-5 shadow-[var(--cd-shadow-card)] transition-all hover:-translate-y-0.5"
                 >
-                  Create workspace
-                </Link>
-              </span>
-            </footer>
-          </div>
+                  <div>
+                    <div
+                      className={`inline-flex h-12 w-12 items-center justify-center rounded-[16px] ${card.iconContainerClass}`}
+                    >
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <h2 className="mt-4 font-[family-name:var(--cd-font-display)] text-lg font-bold text-[var(--cd-text)]">
+                      {card.title}
+                    </h2>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[var(--cd-text-muted)]">
+                      {card.description}
+                    </p>
+                  </div>
+
+                  <div className="mt-5 pt-1">
+                    {card.external ? (
+                      <a href={card.href} className={ctaClasses}>
+                        <span>{card.cta}</span>
+                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[var(--cd-accent)]">
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                      </a>
+                    ) : (
+                      <Link href={card.href} className={ctaClasses}>
+                        <span>{card.cta}</span>
+                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[var(--cd-accent)]">
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                      </Link>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </section>
         </div>
+
+        <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 pt-4 text-xs text-[var(--cd-text-muted)]">
+          <span>Offline-ready mobile app · Instant web desk</span>
+          <span>
+            New business?{' '}
+            <Link
+              href="/setup"
+              className="font-semibold text-[var(--cd-accent-text)] underline underline-offset-2 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+            >
+              Create workspace
+            </Link>
+          </span>
+        </footer>
       </div>
+
+      {/* Right Deep Forest-Emerald Showcase Panel (203307.png + 202822.png + 202902.png) */}
+      <aside
+        aria-hidden="true"
+        className="hidden flex-col justify-between bg-[var(--cd-brand-deep)] bg-[radial-gradient(circle_at_top_right,rgba(14,122,88,0.45),transparent_55%)] p-10 text-white lg:flex"
+      >
+        <div className="flex items-center justify-end gap-3">
+          <Link
+            href="/setup"
+            tabIndex={-1}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white px-5 text-xs font-bold uppercase tracking-wider text-[var(--cd-brand-deep)] shadow-md transition-transform hover:-translate-y-0.5"
+          >
+            Create workspace
+          </Link>
+        </div>
+
+        {/* Framed Live Preview Showcase Card */}
+        <div className="mx-auto flex w-full max-w-sm flex-col items-center">
+          <div className="w-full rounded-[28px] bg-[var(--cd-canvas-warm)] p-5 text-[var(--cd-text)] shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="rounded-full bg-[var(--cd-surface-sage)] px-3 py-1 text-[11px] font-bold text-[#083825]">
+                Today · Live Desk
+              </span>
+              <span className="rounded-full bg-[var(--cd-highlight)] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[var(--cd-highlight-fg)]">
+                98% synced
+              </span>
+            </div>
+            <RadialSegmentedGauge
+              value={14}
+              max={18}
+              displayValue="14/18"
+              eyebrow="Appointments"
+              label="Goal 18 today"
+              tone="highlight"
+            />
+            <div className="mt-3 rounded-[18px] bg-[var(--cd-surface)] p-3.5 shadow-[var(--cd-shadow-card)]">
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span>RC-1042 · Screen Repair</span>
+                <span className="font-mono text-[var(--cd-accent-text)]">Ready</span>
+              </div>
+              <div className="mt-2">
+                <SegmentedProgress currentStep={4} totalSteps={5} />
+              </div>
+            </div>
+          </div>
+
+          <p className="mt-6 text-center font-[family-name:var(--cd-font-display)] text-sm italic text-white/85">
+            &ldquo;Bookings, customer cards, and WhatsApp follow-ups — in one calm desk.&rdquo;
+          </p>
+        </div>
+
+        <div className="flex items-center justify-between text-[11px] text-white/60">
+          <span>WCAG 2.1 AA · Dark mode ready</span>
+          <span>INR / Global</span>
+        </div>
+      </aside>
     </main>
   );
 }
