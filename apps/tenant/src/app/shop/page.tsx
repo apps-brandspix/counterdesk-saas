@@ -28,11 +28,6 @@ interface PresetOption {
   label: string;
 }
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
-
 export default function ShopPage() {
   const { me, authedFetch, refreshMe } = useAuth();
   const [name, setName] = useState('');
