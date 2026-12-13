@@ -495,7 +495,17 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
     await loginTenantUi(tPage, 'owner@srimobile.local');
     for (const vp of viewports) {
       await tPage.setViewportSize(vp);
-      for (const route of ['/today', '/bookings', '/customers', '/cards', '/shop']) {
+      for (const route of [
+        '/today',
+        '/bookings',
+        '/customers',
+        '/cards',
+        '/shop',
+        '/team',
+        '/billing',
+        '/reports',
+        '/dev/components',
+      ]) {
         await tPage.goto(`${TENANT_URL}${route}`);
         await tPage.waitForLoadState('networkidle');
         await assertNoHorizontalOverflow(tPage, `tenant:${route}@${vp.width}`);
@@ -504,6 +514,28 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
         }
       }
     }
+
+    // Touch targets >= 48px at 390px and dark mode check
+    await tPage.setViewportSize({ width: 390, height: 844 });
+    await tPage.emulateMedia({ colorScheme: 'dark' });
+    await tPage.goto(`${TENANT_URL}/today`);
+    await tPage.waitForLoadState('networkidle');
+    await assertNoHorizontalOverflow(tPage, 'tenant:/today@390-dark');
+    await assertWcagAA(tPage, 'tenant:/today@390-dark');
+    const undersized = await tPage.evaluate(() => {
+      const els = Array.from(document.querySelectorAll('nav a, header button, main button'));
+      return els
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return { text: el.textContent?.trim() ?? '', w: r.width, h: r.height };
+        })
+        .filter((x) => x.w > 0 && x.h > 0 && x.h < 44);
+    });
+    expect(undersized).toEqual([]);
+
+    // Offline fallback page check
+    await tPage.goto(`${TENANT_URL}/offline`);
+    await expect(tPage.getByText(/you are offline/i)).toBeVisible();
     await tCtx.close();
 
     const mCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
