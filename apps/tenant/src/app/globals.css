@@ -11,6 +11,7 @@
   --radius-sm: var(--cd-radius-sm);
   --radius-md: var(--cd-radius-md);
   --radius-lg: var(--cd-radius-lg);
+  --font-display: var(--cd-font-display);
   --font-sans: var(--cd-font-sans);
   --font-mono: var(--cd-font-mono);
 }
