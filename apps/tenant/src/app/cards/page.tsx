@@ -20,7 +20,7 @@ import {
 } from '../../components/ui/primitives';
 import { ApiClientError } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
-import { formatMoney, parseMoneyToMinor } from '../../lib/format';
+import { formatDateInZone, formatMoney, parseMoneyToMinor } from '../../lib/format';
 
 interface ServiceCardItem {
   id: string;
@@ -349,7 +349,9 @@ function CardsPageContent() {
                         <strong className="font-mono text-[var(--cd-text)]">
                           {formatMoney(card.balance_minor, currency)}
                         </strong>
-                        {card.due_on ? ` · Due ${String(card.due_on).slice(0, 10)}` : ''}
+                        {card.due_on
+                          ? ` · Due ${formatDateInZone(String(card.due_on), me.active_tenant?.timezone ?? 'UTC')}`
+                          : ''}
                       </span>
                       {preset?.has_visits && card.visits_total !== null ? (
                         <span className="font-mono">

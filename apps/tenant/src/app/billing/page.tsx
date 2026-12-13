@@ -14,7 +14,7 @@ import {
 } from '../../components/ui/primitives';
 import { API_BASE_URL } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
-import { formatMoney } from '../../lib/format';
+import { formatDateInZone, formatMoney } from '../../lib/format';
 
 interface PlanItem {
   id: string;
@@ -242,7 +242,7 @@ export default function BillingPage() {
                 {overview.subscription.plan_name} ({overview.subscription.billing_period})
               </h2>
               <p className="text-xs text-[var(--cd-text-muted)]">
-                Period ends {String(overview.subscription.current_period_end).slice(0, 10)}
+                Period ends {formatDateInZone(String(overview.subscription.current_period_end), me.active_tenant?.timezone ?? 'UTC')}
               </p>
             </div>
             <StatusPill tone={overview.subscription.status === 'active' ? 'green' : 'blue'}>
@@ -365,7 +365,7 @@ export default function BillingPage() {
                         {inv.number}
                       </p>
                       <p className="text-xs text-[var(--cd-text-muted)]">
-                        {String(inv.issued_at).slice(0, 10)} · Tax{' '}
+                        {formatDateInZone(String(inv.issued_at), me.active_tenant?.timezone ?? 'UTC')} · Tax{' '}
                         {formatMoney(inv.tax_minor, inv.currency)} · Total{' '}
                         {formatMoney(inv.total_minor, inv.currency)}
                       </p>
@@ -391,7 +391,7 @@ export default function BillingPage() {
                 {overview.payments.map((p) => (
                   <li key={p.id} className="flex items-center justify-between py-2 text-xs">
                     <span>
-                      {String(p.created_at).slice(0, 10)} · {p.gateway.toUpperCase()} ·{' '}
+                      {formatDateInZone(String(p.created_at), me.active_tenant?.timezone ?? 'UTC')} · {p.gateway.toUpperCase()} ·{' '}
                       {p.status}
                       {p.failure_reason ? ` (${p.failure_reason})` : ''}
                     </span>

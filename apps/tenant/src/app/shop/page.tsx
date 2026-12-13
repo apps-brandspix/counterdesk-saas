@@ -14,6 +14,7 @@ import {
   SurfaceCard,
 } from '../../components/ui/primitives';
 import { useAuth } from '../../lib/auth-context';
+import i18n from '../../lib/i18n';
 
 interface TemplateItem {
   key: 'confirm' | 'reminder' | 'status' | 'thanks';
@@ -45,6 +46,7 @@ export default function ShopPage() {
 
   const [presets, setPresets] = useState<PresetOption[]>([]);
   const [templates, setTemplates] = useState<TemplateItem[]>([]);
+  const [activeTplKey, setActiveTplKey] = useState<'confirm' | 'reminder' | 'status' | 'thanks'>('confirm');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -378,18 +380,38 @@ export default function ShopPage() {
               <h2 className="text-sm font-semibold text-[var(--cd-text)]">
                 WhatsApp message templates
               </h2>
-              <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
-                Placeholders:{' '}
-                <span className="font-mono">
-                  {TEMPLATE_PLACEHOLDERS.map((p) => `{${p}}`).join(' ')}
-                </span>
-              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-[var(--cd-text-muted)]">
+                <span>Tap a placeholder to insert:</span>
+                {TEMPLATE_PLACEHOLDERS.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    disabled={!canTenant(role, 'templates.edit')}
+                    onClick={() => {
+                      const token = `{${p}}`;
+                      setTemplates((prev) =>
+                        prev.map((item, idx) =>
+                          idx === 0 || item.key === activeTplKey
+                            ? {
+                                ...item,
+                                body: item.body ? `${item.body} ${token}` : token,
+                              }
+                            : item,
+                        ),
+                      );
+                    }}
+                    className="min-h-[32px] rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] px-2.5 font-mono text-[11px] text-[var(--cd-text)] hover:border-[var(--cd-accent)]"
+                  >
+                    {`{${p}}`}
+                  </button>
+                ))}
+              </div>
               <div className="mt-4 flex flex-col gap-4">
                 {templates.map((tpl) => (
                   <div key={tpl.key} className="border-t border-[var(--cd-border)] pt-3">
                     <div className="mb-1.5 flex items-center justify-between">
-                      <span className="text-xs font-semibold uppercase tracking-wide text-[var(--cd-text)]">
-                        {tpl.key}
+                      <span className="text-xs font-semibold tracking-wide text-[var(--cd-text)]">
+                        {i18n.t(`templates.${tpl.key}`, { defaultValue: tpl.key })}
                       </span>
                       {canTenant(role, 'templates.edit') && tpl.is_custom ? (
                         <button
@@ -403,10 +425,11 @@ export default function ShopPage() {
                       ) : null}
                     </div>
                     <textarea
-                      aria-label={`${tpl.key} WhatsApp template`}
+                      aria-label={`${i18n.t(`templates.${tpl.key}`, { defaultValue: tpl.key })} WhatsApp template`}
                       rows={2}
                       disabled={!canTenant(role, 'templates.edit')}
                       value={tpl.body}
+                      onFocus={() => setActiveTplKey(tpl.key)}
                       onChange={(e) =>
                         setTemplates((prev) =>
                           prev.map((p) => (p.key === tpl.key ? { ...p, body: e.target.value } : p)),
@@ -421,7 +444,7 @@ export default function ShopPage() {
                           variant="secondary"
                           onClick={() => void handleSaveTemplate(tpl.key, tpl.body)}
                         >
-                          Save {tpl.key}
+                          Save {i18n.t(`templates.${tpl.key}`, { defaultValue: tpl.key })}
                         </Button>
                       </div>
                     ) : null}

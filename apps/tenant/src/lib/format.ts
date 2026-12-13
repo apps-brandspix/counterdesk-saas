@@ -1,3 +1,5 @@
+import i18n from './i18n';
+
 export { minorToInput, parseMoneyToMinor } from '@counterdesk/contracts/domain';
 
 export function formatMoney(amountMinor: number, currency = 'INR', locale = 'en-IN'): string {
@@ -8,8 +10,23 @@ export function formatMoney(amountMinor: number, currency = 'INR', locale = 'en-
   }).format(amountMinor / 100);
 }
 
-export function formatCount(count: number, singular: string, plural: string): string {
-  return `${count} ${count === 1 ? singular : plural}`;
+export function formatNumber(value: number, locale = 'en-IN'): string {
+  return new Intl.NumberFormat(locale).format(value);
+}
+
+const COUNT_KEYS: Record<string, string> = {
+  visit: 'counts.visit',
+  card: 'counts.card',
+  record: 'counts.record',
+  'open card': 'counts.open_card',
+};
+
+export function formatCount(count: number, singular: string, _plural?: string): string {
+  const key = COUNT_KEYS[singular];
+  if (key) {
+    return i18n.t(key, { count });
+  }
+  return i18n.t('counts.record', { count });
 }
 
 export function formatCustomerMeta(params: {
@@ -49,16 +66,38 @@ export function formatTimeInZone(iso: string, timeZone: string): string {
   }).format(dt);
 }
 
-export function formatDateInZone(iso: string, timeZone: string): string {
+export function formatDateInZone(
+  iso: string,
+  timeZone: string,
+  locale = 'en-IN',
+): string {
   const dt = new Date(iso);
   if (Number.isNaN(dt.getTime())) {
     return '';
   }
-  return new Intl.DateTimeFormat('en-IN', {
+  return new Intl.DateTimeFormat(locale, {
     timeZone,
     weekday: 'short',
     day: 'numeric',
     month: 'short',
+  }).format(dt);
+}
+
+export function formatDateTimeInZone(
+  iso: string,
+  timeZone: string,
+  locale = 'en-IN',
+): string {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) {
+    return '';
+  }
+  return new Intl.DateTimeFormat(locale, {
+    timeZone,
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
   }).format(dt);
 }
 

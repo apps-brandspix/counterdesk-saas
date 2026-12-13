@@ -1,0 +1,23 @@
+{
+  "counts": {
+    "visit_one": "{{count}} visit",
+    "visit_other": "{{count}} visits",
+    "card_one": "{{count}} card",
+    "card_other": "{{count}} cards",
+    "record_one": "{{count}} record",
+    "record_other": "{{count}} records",
+    "open_card_one": "{{count}} open card",
+    "open_card_other": "{{count}} open cards"
+  },
+  "templates": {
+    "confirm": "Confirm booking",
+    "reminder": "Reminder",
+    "status": "Status update",
+    "thanks": "Thank you"
+  },
+  "common": {
+    "lastVisit": "last {{date}}",
+    "save": "Save",
+    "cancel": "Cancel"
+  }
+}
