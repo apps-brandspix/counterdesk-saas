@@ -15,6 +15,7 @@ import {
   SurfaceCard,
 } from '../../components/ui/primitives';
 import { WhatsAppComposerModal, type TemplateKey } from '../../components/ui/whatsapp-composer';
+import { getAppointmentWhatsAppAction } from '../../lib/appointment-actions';
 import { useAuth } from '../../lib/auth-context';
 import { formatCount, formatMoney, formatTimeInZone } from '../../lib/format';
 
@@ -219,24 +220,27 @@ export default function TodayPage() {
                           {formatTimeInZone(row.starts_at, tz)} · {row.service}
                         </p>
                       </div>
-                      {canWhatsApp ? (
-                        <Button
-                          variant="secondary"
-                          className="min-h-[38px] shrink-0 px-2.5 text-xs"
-                          onClick={() =>
-                            setComposer({
-                              open: true,
-                              refType: 'appointment',
-                              refId: row.id,
-                              templateKey: row.status === 'done' ? 'thanks' : 'confirm',
-                              phoneE164: row.customer_phone_e164,
-                            })
-                          }
-                        >
-                          <MessageSquare className="h-3.5 w-3.5" />
-                          {row.status === 'done' ? 'Thanks' : 'Message'}
-                        </Button>
-                      ) : null}
+                      {(() => {
+                        const waAction = getAppointmentWhatsAppAction(row.status);
+                        return waAction && canWhatsApp ? (
+                          <Button
+                            variant="secondary"
+                            className="min-h-[38px] shrink-0 px-2.5 text-xs"
+                            onClick={() =>
+                              setComposer({
+                                open: true,
+                                refType: 'appointment',
+                                refId: row.id,
+                                templateKey: waAction.templateKey,
+                                phoneE164: row.customer_phone_e164,
+                              })
+                            }
+                          >
+                            <MessageSquare className="h-3.5 w-3.5" />
+                            {waAction.label}
+                          </Button>
+                        ) : null;
+                      })()}
                     </li>
                   ))}
                 </ul>
@@ -318,7 +322,9 @@ export default function TodayPage() {
                           {card.item} · Balance {formatMoney(card.balance_minor, currency)}
                         </p>
                       </div>
-                      {canWhatsApp ? (
+                      {card.notify_opened_at ? (
+                        <StatusPill tone="green">Message opened</StatusPill>
+                      ) : canWhatsApp ? (
                         <Button
                           variant="secondary"
                           className="min-h-[38px] shrink-0 px-2.5 text-xs"
@@ -333,7 +339,7 @@ export default function TodayPage() {
                           }
                         >
                           <MessageSquare className="h-3.5 w-3.5" />
-                          {card.notify_opened_at ? 'Opened' : 'Notify'}
+                          Notify
                         </Button>
                       ) : null}
                     </li>

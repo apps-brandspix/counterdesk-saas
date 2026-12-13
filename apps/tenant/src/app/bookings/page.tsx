@@ -16,7 +16,10 @@ import {
   type PillTone,
 } from '../../components/ui/primitives';
 import { WhatsAppComposerModal, type TemplateKey } from '../../components/ui/whatsapp-composer';
-import { ApiClientError } from '../../lib/api';
+import {
+  canMarkAppointmentDone,
+  getAppointmentWhatsAppAction,
+} from '../../lib/appointment-actions';
 import { useAuth } from '../../lib/auth-context';
 import {
   addDaysToDayKey,
@@ -523,24 +526,28 @@ const STATUS_LABELS: Record<ApptStatus, string> = {
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
-                  {canTenant(role, 'messages.open_whatsapp') ? (
-                    <Button
-                      variant="secondary"
-                      className="min-h-[40px] px-3 text-xs"
-                      onClick={() =>
-                        setComposer({
-                          open: true,
-                          refId: item.id,
-                          templateKey: item.status === 'done' ? 'thanks' : 'confirm',
-                          phoneE164: item.customer_phone_e164,
-                        })
-                      }
-                    >
-                      <MessageSquare className="h-3.5 w-3.5" />
-                      {item.status === 'done' ? 'Say thanks' : 'Message'}
-                    </Button>
-                  ) : null}
-                  {item.status !== 'done' && canTenant(role, 'appointments.edit') ? (
+                  {(() => {
+                    const waAction = getAppointmentWhatsAppAction(item.status);
+                    return waAction && canTenant(role, 'messages.open_whatsapp') ? (
+                      <Button
+                        variant="secondary"
+                        className="min-h-[40px] px-3 text-xs"
+                        onClick={() =>
+                          setComposer({
+                            open: true,
+                            refId: item.id,
+                            templateKey: waAction.templateKey,
+                            phoneE164: item.customer_phone_e164,
+                          })
+                        }
+                      >
+                        <MessageSquare className="h-3.5 w-3.5" />
+                        {waAction.label}
+                      </Button>
+                    ) : null;
+                  })()}
+                  {canMarkAppointmentDone(item.status, item.starts_at, tz) &&
+                  canTenant(role, 'appointments.edit') ? (
                     <Button
                       variant="secondary"
                       className="min-h-[40px] px-3 text-xs"
