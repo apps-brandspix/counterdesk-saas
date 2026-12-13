@@ -271,7 +271,7 @@ export default function CardDetailPage() {
           </SurfaceCard>
 
           {/* Money tiles */}
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <StatTile label="Total" value={formatMoney(card.amount_minor, currency)} />
             <StatTile label="Advance paid" value={formatMoney(card.advance_minor, currency)} />
             <StatTile label="Balance" value={formatMoney(card.balance_minor, currency)} />

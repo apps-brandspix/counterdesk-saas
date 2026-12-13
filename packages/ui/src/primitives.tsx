@@ -103,11 +103,11 @@ export function StatTile({
   sublabel?: string;
 }) {
   return (
-    <SurfaceCard className="p-5">
+    <SurfaceCard className="min-w-0 p-5">
       <p className="text-xs font-medium uppercase tracking-wide text-[var(--cd-text-muted)]">
         {label}
       </p>
-      <p className="mt-1.5 font-[family-name:var(--cd-font-display)] text-3xl font-bold tabular-nums text-[var(--cd-text)]">
+      <p className="mt-1.5 truncate font-[family-name:var(--cd-font-display)] text-2xl font-bold tabular-nums text-[var(--cd-text)] sm:text-3xl">
         {value}
       </p>
       {sublabel ? (
