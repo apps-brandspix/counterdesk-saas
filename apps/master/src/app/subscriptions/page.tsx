@@ -3,7 +3,17 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { canPlatform } from '@counterdesk/contracts/permissions';
-import { Button, FilterChipRail, Select, StatusPill, SurfaceCard, type PillTone } from '@counterdesk/ui';
+import {
+  Avatar,
+  Button,
+  FilterChipRail,
+  ListCard,
+  Select,
+  StatusPill,
+  SurfaceCard,
+  TiltedLabelTag,
+  type PillTone,
+} from '@counterdesk/ui';
 import { MasterShell } from '../../components/master-shell';
 import { useMasterAuth } from '../../lib/master-auth-context';
 
@@ -127,6 +137,19 @@ export default function MasterSubscriptionsPage() {
         </div>
       ) : null}
 
+      <SurfaceCard tone="blush" className="mb-5 flex flex-wrap items-center justify-between gap-3 p-6">
+        <div>
+          <TiltedLabelTag tone="burgundy">Recurring Plans</TiltedLabelTag>
+          <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold">
+            Active{' '}
+            <span className="font-[family-name:var(--cd-font-serif)] font-normal italic">
+              subscriptions
+            </span>{' '}
+            ({filtered.length})
+          </h2>
+        </div>
+      </SurfaceCard>
+
       <div className="mb-5">
         <FilterChipRail
           ariaLabel="Filter subscriptions by status"
@@ -141,64 +164,53 @@ export default function MasterSubscriptionsPage() {
         />
       </div>
 
-      <SurfaceCard className="overflow-hidden p-0">
-        <div
-          tabIndex={0}
-          role="region"
-          aria-label="Subscriptions table"
-          className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
-        >
-          <table className="w-full border-collapse text-left text-xs">
-            <thead>
-              <tr className="border-b border-[var(--cd-border)] bg-[var(--cd-surface-muted)] text-[var(--cd-text-muted)]">
-                <th className="px-4 py-3.5">Business</th>
-                <th className="px-4 py-3.5">Plan</th>
-                <th className="px-4 py-3.5">Billing</th>
-                <th className="px-4 py-3.5">Gateway</th>
-                <th className="px-4 py-3.5">Status</th>
-                <th className="px-4 py-3.5">Period ends</th>
-                {canManage ? <th className="px-4 py-3.5">Action</th> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((s) => (
-                <tr key={s.id} className="border-b border-[var(--cd-border)] last:border-b-0 hover:bg-[var(--cd-surface-muted)]">
-                  <td className="px-4 py-3 font-semibold">
-                    <Link href={`/tenants/${s.tenant_id}`} className="hover:underline">
-                      {s.tenant_name}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3">{s.plan_name}</td>
-                  <td className="px-4 py-3 capitalize">{s.billing_period}ly</td>
-                  <td className="px-4 py-3 uppercase">{s.gateway}</td>
-                  <td className="px-4 py-3">
-                    <StatusPill tone={SUB_TONES[s.status] ?? 'grey'}>{s.status}</StatusPill>
-                  </td>
-                  <td className="px-4 py-3 font-mono text-[var(--cd-text-muted)]">
-                    {s.current_period_end ? String(s.current_period_end).slice(0, 10) : '—'}
-                  </td>
-                  {canManage ? (
-                    <td className="px-4 py-3">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() => {
-                          setEditing(s);
-                          setNextPlanId(s.plan_id);
-                          setNextStatus(s.status);
-                        }}
-                        className="min-h-[38px] px-3.5 text-xs"
-                      >
-                        Manage
-                      </Button>
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </SurfaceCard>
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Subscriptions list"
+        className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+      >
+        {filtered.map((s) => (
+          <ListCard
+            key={s.id}
+            leading={<Avatar name={s.tenant_name} size="sm" tone="blush" />}
+            title={
+              <Link href={`/tenants/${s.tenant_id}`} className="hover:underline">
+                {s.tenant_name}
+              </Link>
+            }
+            subtitle={
+              <span className="capitalize">
+                {s.plan_name} · {s.billing_period}ly · {s.gateway.toUpperCase()}
+              </span>
+            }
+            footer={
+              <span className="font-mono text-[11px]">
+                Ends: {s.current_period_end ? String(s.current_period_end).slice(0, 10) : '—'}
+              </span>
+            }
+            action={
+              <div className="flex items-center gap-2">
+                <StatusPill tone={SUB_TONES[s.status] ?? 'grey'}>{s.status}</StatusPill>
+                {canManage ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      setEditing(s);
+                      setNextPlanId(s.plan_id);
+                      setNextStatus(s.status);
+                    }}
+                    className="min-h-[40px] px-3.5 text-xs"
+                  >
+                    Manage
+                  </Button>
+                ) : null}
+              </div>
+            }
+          />
+        ))}
+      </div>
 
       {editing && canManage ? (
         <SurfaceCard className="mt-5 max-w-md p-6">

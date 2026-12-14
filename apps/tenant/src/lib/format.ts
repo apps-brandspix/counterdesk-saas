@@ -21,12 +21,13 @@ const COUNT_KEYS: Record<string, string> = {
   'open card': 'counts.open_card',
 };
 
-export function formatCount(count: number, singular: string, _plural?: string): string {
+export function formatCount(count: number, singular: string, plural?: string): string {
   const key = COUNT_KEYS[singular];
   if (key) {
     return i18n.t(key, { count });
   }
-  return i18n.t('counts.record', { count });
+  const unit = count === 1 ? singular : (plural ?? `${singular}s`);
+  return `${formatNumber(count)} ${unit}`;
 }
 
 export function formatCustomerMeta(params: {

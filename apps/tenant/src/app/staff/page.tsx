@@ -2,16 +2,31 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CalendarPlus, CreditCard, Plus, UserCheck, Users } from 'lucide-react';
+import {
+  ArrowRight,
+  CalendarPlus,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  Plus,
+  UserCheck,
+  Users,
+} from 'lucide-react';
 import { CARD_STATUS_KEYS, type CardStatusKey } from '@counterdesk/contracts/domain';
 import { canTenant } from '@counterdesk/contracts/permissions';
-import { SegmentedProgress } from '@counterdesk/ui';
+import {
+  ListCard,
+  SegmentedArcGauge,
+  SegmentedProgress,
+  SparkleDivider,
+  TileCard,
+  TiltedLabelTag,
+} from '@counterdesk/ui';
 import { AppShell } from '../../components/ui/app-shell';
 import {
   Avatar,
   ErrorBanner,
   LoadingRows,
-  RadialSegmentedGauge,
   StatusPill,
   SurfaceCard,
   type PillTone,
@@ -120,16 +135,18 @@ export default function StaffDashboardPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href={`${links.appointments}?new=1`}
-            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--cd-accent)] px-5 text-sm font-medium text-[var(--cd-accent-fg)] transition-colors hover:bg-[var(--cd-accent-hover)]"
+            className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--cd-cta)] pl-5 pr-2 text-sm font-bold text-white shadow-[var(--cd-shadow-orange)] transition-transform hover:-translate-y-0.5"
           >
-            <Plus className="h-4 w-4" />
-            Appointment
+            <span>Appointment</span>
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-[var(--cd-cta)]">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+            </span>
           </Link>
           <Link
             href={`${links.cards}?new=1`}
-            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] px-4 text-sm font-medium text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-colors hover:bg-[var(--cd-surface-muted)]"
+            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] px-5 text-sm font-semibold text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-transform hover:-translate-y-0.5"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4" aria-hidden="true" />
             {cardLabel}
           </Link>
         </div>
@@ -144,190 +161,224 @@ export default function StaffDashboardPage() {
       {loading || !today ? (
         <LoadingRows count={4} />
       ) : (
-        <div className="flex flex-col gap-5">
-          {/* Hero Gauge + Front-Desk Quick Intake Dock */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_1fr]">
+        <div className="flex flex-col gap-6">
+          {/* Hero Row: Ref 1 Segmented Shift Gauge + Ref 2 TileCards with corner '+' action */}
+          <section className="grid grid-cols-1 gap-5 lg:grid-cols-[330px_1fr]">
             <SurfaceCard className="flex flex-col justify-center">
-              <RadialSegmentedGauge
+              <div className="mb-2 flex items-center justify-between">
+                <TiltedLabelTag tone="mint">Reception Desk</TiltedLabelTag>
+                <span className="font-mono text-xs font-bold text-[var(--cd-orange-text)]">
+                  {completedWork} handoffs
+                </span>
+              </div>
+              <SegmentedArcGauge
                 value={today.counters.appointments_done}
                 max={Math.max(1, today.counters.appointments_today)}
                 displayValue={`${today.counters.appointments_done}/${today.counters.appointments_today}`}
-                eyebrow="Front desk"
-                label="Today check-ins"
-                sublabel={`${completedWork} shift handoffs`}
+                eyebrow="Check-ins"
+                label={`${today.counters.ready_cards} ready for pickup`}
+                sublabel={`${pendingCards.length} cards in progress`}
                 tone="highlight"
               />
             </SurfaceCard>
 
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Link href={`${links.appointments}?new=1`} className="block">
-                <SurfaceCard className="flex h-full flex-col justify-between gap-3 transition-transform hover:-translate-y-0.5">
-                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-[16px] bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]">
-                    <CalendarPlus className="h-5 w-5" />
+                <TileCard
+                  tone="default"
+                  cornerAction={
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--cd-cta)] text-white shadow-sm">
+                      <Plus className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  }
+                >
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-[18px] bg-[var(--cd-surface-tinted)] text-[var(--cd-accent-text)]">
+                    <CalendarPlus className="h-5 w-5" aria-hidden="true" />
                   </span>
-                  <div>
-                    <p className="font-[family-name:var(--cd-font-display)] text-base font-bold text-[var(--cd-text)]">
-                      Book walk-in / slot
-                    </p>
-                    <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
-                      {today.counters.appointments_today} scheduled today ({today.counters.appointments_done} done)
-                    </p>
-                  </div>
-                </SurfaceCard>
+                  <p className="mt-4 font-[family-name:var(--cd-font-display)] text-lg font-extrabold">
+                    Book walk-in / slot
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
+                    {today.counters.appointments_today} today · {today.counters.appointments_done}{' '}
+                    done
+                  </p>
+                </TileCard>
               </Link>
 
               <Link href={`${links.cards}?new=1`} className="block">
-                <SurfaceCard tone="warm" className="flex h-full flex-col justify-between gap-3 transition-transform hover:-translate-y-0.5">
-                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-[16px] bg-[var(--cd-highlight-subtle)] text-[var(--cd-highlight-text)]">
-                    <CreditCard className="h-5 w-5" />
+                <TileCard
+                  tone="peach"
+                  cornerAction={
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[var(--cd-orange-text)] shadow-sm">
+                      <Plus className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  }
+                >
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-[18px] bg-white text-[var(--cd-orange-text)]">
+                    <CreditCard className="h-5 w-5" aria-hidden="true" />
                   </span>
-                  <div>
-                    <p className="font-[family-name:var(--cd-font-display)] text-base font-bold text-[var(--cd-text)]">
-                      Open new {cardLabel.toLowerCase()}
-                    </p>
-                    <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
-                      {pendingCards.length} in progress · {today.counters.ready_cards} ready for pickup
-                    </p>
-                  </div>
-                </SurfaceCard>
+                  <p className="mt-4 font-[family-name:var(--cd-font-display)] text-lg font-extrabold">
+                    Open {cardLabel.toLowerCase()}
+                  </p>
+                  <p className="mt-1 text-xs opacity-80">
+                    {pendingCards.length} active · {today.counters.ready_cards} ready
+                  </p>
+                </TileCard>
               </Link>
 
               {canTenant(me.role, 'customers.view') ? (
                 <Link href={links.customers} className="block">
-                  <SurfaceCard tone="sage" className="flex h-full flex-col justify-between gap-3 transition-transform hover:-translate-y-0.5">
-                    <span className="inline-flex h-12 w-12 items-center justify-center rounded-[16px] bg-white/80 text-[#083825]">
-                      <Users className="h-5 w-5" />
+                  <TileCard
+                    tone="mint"
+                    cornerAction={
+                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#06301D] text-white">
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                    }
+                  >
+                    <span className="inline-flex h-12 w-12 items-center justify-center rounded-[18px] bg-[#06301D] text-[#B7E8C0]">
+                      <Users className="h-5 w-5" aria-hidden="true" />
                     </span>
-                    <div>
-                      <p className="font-[family-name:var(--cd-font-display)] text-base font-bold text-[#083825] dark:text-white">
-                        Customer intake lookup
-                      </p>
-                      <p className="mt-1 text-xs text-[#0b5c43] dark:text-[#a7f3d0]">
-                        {completedWork} shift handoffs completed
-                      </p>
-                    </div>
-                  </SurfaceCard>
+                    <p className="mt-4 font-[family-name:var(--cd-font-display)] text-lg font-extrabold">
+                      Customer lookup
+                    </p>
+                    <p className="mt-1 text-xs opacity-80">Directory &amp; WhatsApp</p>
+                  </TileCard>
                 </Link>
               ) : null}
-            </div>
-          </div>
 
-          {/* 7/12 Reception Check-In Table + 5/12 Service Card Handoff Queue */}
-          <div className="grid gap-4 lg:grid-cols-12">
-            <SurfaceCard className="overflow-hidden p-0 lg:col-span-7">
-              <div className="flex items-center justify-between px-5 py-4">
-                <h2 className="flex items-center gap-2 font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
-                  <UserCheck className="h-4 w-4 text-[var(--cd-accent-text)]" />
-                  Reception check-in queue (Today)
+              <Link href={links.today} className="block">
+                <TileCard
+                  tone="default"
+                  cornerAction={
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--cd-charcoal)] text-white">
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  }
+                >
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-[18px] bg-[var(--cd-charcoal)] text-[#B7E8C0]">
+                    <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <p className="mt-4 font-[family-name:var(--cd-font-display)] text-lg font-extrabold">
+                    Today desk
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
+                    {completedWork} shift handoffs
+                  </p>
+                </TileCard>
+              </Link>
+            </div>
+          </section>
+
+          <SparkleDivider label="Check-Ins & Pickup Handoffs" />
+
+          <div className="grid gap-6 lg:grid-cols-12">
+            <div className="flex flex-col gap-3.5 lg:col-span-6">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 font-[family-name:var(--cd-font-display)] text-xl font-extrabold text-[var(--cd-text)]">
+                  <UserCheck className="h-5 w-5 text-[var(--cd-accent-text)]" aria-hidden="true" />
+                  Reception check-in queue
                 </h2>
                 <Link
-                  href={links.today}
-                  className="rounded-full bg-[var(--cd-surface-tinted)] px-3 py-1 text-xs font-medium text-[var(--cd-accent-text)]"
+                  href={links.appointments}
+                  className="rounded-full bg-[var(--cd-surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--cd-accent-text)] shadow-[var(--cd-shadow-card)]"
                 >
-                  Open Today desk
+                  Bookings calendar
                 </Link>
               </div>
               {today.today_schedule.length === 0 ? (
-                <p className="p-4 text-sm text-[var(--cd-text-muted)]">No appointments today.</p>
+                <SurfaceCard className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--cd-surface-tinted)] text-[var(--cd-accent-text)]">
+                      <Clock className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-[var(--cd-text)]">
+                        Counter is clear for walk-ins
+                      </p>
+                      <p className="text-xs text-[var(--cd-text-muted)]">
+                        No scheduled check-ins remaining today.
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    href={`${links.appointments}?new=1`}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--cd-cta)] px-4 text-xs font-bold text-white"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    Add check-in
+                  </Link>
+                </SurfaceCard>
               ) : (
-                <div
-                  tabIndex={0}
-                  role="region"
-                  aria-label="Reception check-in queue"
-                  className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
-                >
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-[var(--cd-border)] bg-[var(--cd-surface-muted)] text-[var(--cd-text-muted)]">
-                        <th className="px-4 py-2.5">Slot</th>
-                        <th className="px-4 py-2.5">Customer</th>
-                        <th className="px-4 py-2.5">Service</th>
-                        <th className="px-4 py-2.5">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {today.today_schedule.map((item) => (
-                        <tr
-                          key={item.id}
-                          className="border-b border-[var(--cd-border)] last:border-b-0"
-                        >
-                          <td className="px-4 py-2.5 font-mono text-[var(--cd-text)]">
-                            {formatTimeInZone(item.starts_at, tz)}
-                          </td>
-                          <td className="px-4 py-2.5 font-medium text-[var(--cd-text)]">
-                            {item.customer_name}
-                          </td>
-                          <td className="px-4 py-2.5 text-[var(--cd-text-muted)]">
-                            {item.service}
-                          </td>
-                          <td className="px-4 py-2.5">
-                            <StatusPill tone={APPT_TONES[item.status] ?? 'grey'}>
-                              {item.status}
-                            </StatusPill>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="flex flex-col gap-3">
+                  {today.today_schedule.map((item) => (
+                    <ListCard
+                      key={item.id}
+                      leading={<Avatar name={item.customer_name} tone="mint" />}
+                      title={item.customer_name}
+                      subtitle={item.service}
+                      metric={formatTimeInZone(item.starts_at, tz)}
+                      metricSublabel={item.status}
+                      action={
+                        <StatusPill tone={APPT_TONES[item.status] ?? 'grey'}>
+                          {item.status}
+                        </StatusPill>
+                      }
+                    />
+                  ))}
                 </div>
               )}
-            </SurfaceCard>
+            </div>
 
-            <div className="flex flex-col gap-4 lg:col-span-5">
-              <SurfaceCard className="flex flex-col gap-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-[var(--cd-text)]">
-                    Active {cardLabel.toLowerCase()} handoffs
-                  </h2>
-                  <Link
-                    href={links.cards}
-                    className="text-xs font-medium text-[var(--cd-accent-text)]"
-                  >
-                    All cards
-                  </Link>
-                </div>
-                {activeCards.length === 0 ? (
+            <div className="flex flex-col gap-3.5 lg:col-span-6">
+              <div className="flex items-center justify-between">
+                <h2 className="font-[family-name:var(--cd-font-display)] text-xl font-extrabold text-[var(--cd-text)]">
+                  Pickup &amp; {cardLabel.toLowerCase()} handoffs
+                </h2>
+                <Link
+                  href={links.cards}
+                  className="rounded-full bg-[var(--cd-surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--cd-accent-text)] shadow-[var(--cd-shadow-card)]"
+                >
+                  All cards
+                </Link>
+              </div>
+              {activeCards.length === 0 ? (
+                <SurfaceCard>
                   <p className="text-sm text-[var(--cd-text-muted)]">No active cards in queue.</p>
-                ) : (
-                  <ul className="flex flex-col gap-2.5">
-                    {activeCards.slice(0, 6).map((card) => {
+                </SurfaceCard>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {[...activeCards]
+                    .sort((a, b) => (a.status === 'ready' ? -1 : b.status === 'ready' ? 1 : 0))
+                    .slice(0, 6)
+                    .map((card) => {
                       const stepIdx = CARD_STATUS_KEYS.indexOf(card.status);
+                      const stageLabel = statusLabels.get(card.status) ?? card.status;
                       return (
-                        <li
-                          key={card.id}
-                          className="rounded-[18px] bg-[var(--cd-surface-muted)] p-3.5 transition-colors hover:bg-[var(--cd-surface-tinted)]"
-                        >
-                          <Link href={`${links.cards}/${card.id}`} className="block">
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex min-w-0 items-center gap-2.5">
-                                <Avatar name={card.customer_name} />
-                                <p className="truncate text-sm font-semibold text-[var(--cd-text)]">
-                                  <span className="font-mono text-xs text-[var(--cd-accent-text)]">
-                                    {card.number}
-                                  </span>{' '}
-                                  {card.customer_name}
-                                </p>
+                        <Link key={card.id} href={`${links.cards}/${card.id}`} className="block">
+                          <ListCard
+                            leading={<Avatar name={card.customer_name} tone="peach" />}
+                            title={`${card.number} · ${card.customer_name}`}
+                            subtitle={`${card.item} · ${formatDateInZone(card.updated_at, tz)}`}
+                            metric={`Step ${stepIdx + 1}/5`}
+                            metricSublabel={stageLabel}
+                            footer={
+                              <div className="w-44">
+                                <SegmentedProgress
+                                  currentStep={stepIdx + 1}
+                                  totalSteps={CARD_STATUS_KEYS.length}
+                                />
                               </div>
-                              <StatusPill tone={CARD_TONES[card.status]}>
-                                {statusLabels.get(card.status) ?? card.status}
-                              </StatusPill>
-                            </div>
-                            <p className="mt-1 truncate text-xs text-[var(--cd-text-muted)]">
-                              {card.item} · {formatDateInZone(card.updated_at, tz)}
-                            </p>
-                            <div className="mt-2.5">
-                              <SegmentedProgress
-                                currentStep={stepIdx + 1}
-                                totalSteps={CARD_STATUS_KEYS.length}
-                              />
-                            </div>
-                          </Link>
-                        </li>
+                            }
+                            action={
+                              <StatusPill tone={CARD_TONES[card.status]}>{stageLabel}</StatusPill>
+                            }
+                          />
+                        </Link>
                       );
                     })}
-                  </ul>
-                )}
-              </SurfaceCard>
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -14,10 +14,13 @@ import {
   EmptyState,
   ErrorBanner,
   FilterChipRail,
+  ListCard,
   LoadingRows,
   ModalDialog,
+  PillButton,
   StatusPill,
   SurfaceCard,
+  TiltedLabelTag,
   type PillTone,
 } from '../../components/ui/primitives';
 import { WhatsAppComposerModal, type TemplateKey } from '../../components/ui/whatsapp-composer';
@@ -433,6 +436,28 @@ function BookingsPageContent() {
         </div>
       ) : null}
 
+      {/* Hero Moment: Forest + Mint 7-Day Strip & Schedule Header */}
+      <SurfaceCard tone="dark" className="mb-5 flex flex-wrap items-center justify-between gap-4 p-6">
+        <div>
+          <TiltedLabelTag tone="mint">Weekly Booking Strip</TiltedLabelTag>
+          <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold text-white sm:text-3xl">
+            {selectedDayFormatted}{' '}
+            <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#B7E8C0]">
+              schedule
+            </span>
+          </h2>
+          <p className="mt-1 text-xs text-white/75">
+            {visibleItems.length} bookings shown · Same-slot conflicts warn without blocking
+          </p>
+        </div>
+        {canTenant(role, 'appointments.create') ? (
+          <PillButton variant="orange" withArrow onClick={openCreateModal}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            New appointment
+          </PillButton>
+        ) : null}
+      </SurfaceCard>
+
       {/* Day navigator + 7-day pill strip */}
       <SurfaceCard className="mb-5 flex flex-col gap-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -457,7 +482,7 @@ function BookingsPageContent() {
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
-          <span className="font-[family-name:var(--cd-font-display)] text-sm font-semibold text-[var(--cd-text)]">
+          <span className="font-[family-name:var(--cd-font-display)] text-sm font-bold text-[var(--cd-text)]">
             {selectedDayFormatted}
           </span>
         </div>
@@ -476,24 +501,24 @@ function BookingsPageContent() {
                 key={key}
                 type="button"
                 onClick={() => setSelectedDay(key)}
-                className={`flex min-h-[64px] flex-col items-center justify-center rounded-[var(--cd-radius-md)] border px-1 py-2 text-xs transition-colors ${
+                className={`flex min-h-[68px] flex-col items-center justify-center rounded-[22px] border px-1 py-2 text-xs transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)] ${
                   active
-                    ? 'border-[var(--cd-accent)] bg-[var(--cd-accent)] text-[var(--cd-accent-fg)] shadow-sm'
-                    : 'border-[var(--cd-border)] bg-[var(--cd-surface-muted)] text-[var(--cd-text)] hover:border-[var(--cd-border-strong)]'
+                    ? 'border-[var(--cd-orange)] bg-[var(--cd-orange)] text-[#1D1F1E] shadow-[var(--cd-shadow-orange)]'
+                    : 'border-[var(--cd-border)] bg-[var(--cd-surface-warm)] text-[var(--cd-text)] hover:border-[var(--cd-border-strong)]'
                 }`}
               >
                 <span
-                  className={`text-[10px] font-medium uppercase ${
-                    active ? 'text-[var(--cd-accent-fg)]' : 'text-[var(--cd-text-muted)]'
+                  className={`text-[10px] font-bold uppercase ${
+                    active ? 'text-[#1D1F1E]' : 'text-[var(--cd-text-muted)]'
                   }`}
                 >
                   {weekdayLabel}
                 </span>
-                <span className="font-mono text-sm font-bold">{dayNum}</span>
+                <span className="font-mono text-base font-extrabold">{dayNum}</span>
                 <span
-                  className={`rounded-full px-1.5 font-mono text-[10px] ${
+                  className={`rounded-full px-2 font-mono text-[10px] font-bold ${
                     active
-                      ? 'bg-white/20 text-white'
+                      ? 'bg-[#1D1F1E] text-white'
                       : count > 0
                         ? 'bg-[var(--cd-surface-tinted)] text-[var(--cd-accent-text)]'
                         : 'text-[var(--cd-text-muted)]'
@@ -527,86 +552,80 @@ function BookingsPageContent() {
           description="Select another date in the 7-day strip or create a new appointment."
           action={
             canTenant(role, 'appointments.create') ? (
-              <Button variant="primary" withArrow onClick={openCreateModal}>
+              <PillButton variant="orange" withArrow onClick={openCreateModal}>
                 + New appointment
-              </Button>
+              </PillButton>
             ) : null
           }
         />
       ) : (
         <div className="flex flex-col gap-3">
-          <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-            {visibleItems.map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--cd-radius-lg)] border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 shadow-[var(--cd-shadow-card)]"
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <Avatar name={item.customer_name} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-[var(--cd-surface-muted)] px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--cd-text)]">
-                        {formatTimeInZone(item.starts_at, tz)}
+          <ul className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+            {visibleItems.map((item) => {
+              const waAction = getAppointmentWhatsAppAction(item.status);
+              return (
+                <li key={item.id}>
+                  <ListCard
+                    leading={<Avatar name={item.customer_name} tone="mint" />}
+                    title={item.customer_name}
+                    subtitle={
+                      <span>
+                        {item.service}
+                        {item.practitioner_name ? ` · ${item.practitioner_name}` : ''}
                       </span>
-                      <StatusPill tone={STATUS_TONE[item.status]}>
-                        {STATUS_LABELS[item.status]}
-                      </StatusPill>
-                    </div>
-                    <p className="mt-1.5 truncate text-sm font-semibold text-[var(--cd-text)]">
-                      {item.customer_name}
-                    </p>
-                    <p className="truncate text-xs text-[var(--cd-text-muted)]">
-                      {item.service}
-                      {item.practitioner_name ? ` · ${item.practitioner_name}` : ''}
-                      {item.price_minor > 0 ? ` · ${formatMoney(item.price_minor, currency)}` : ''}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  {(() => {
-                    const waAction = getAppointmentWhatsAppAction(item.status);
-                    return waAction && canTenant(role, 'messages.open_whatsapp') ? (
-                      <Button
-                        variant="secondary"
-                        className="min-h-[42px] px-3.5 text-xs"
-                        onClick={() =>
-                          setComposer({
-                            open: true,
-                            refId: item.id,
-                            templateKey: waAction.templateKey,
-                            phoneE164: item.customer_phone_e164,
-                          })
-                        }
-                      >
-                        <MessageSquare className="h-3.5 w-3.5" />
-                        {waAction.label}
-                      </Button>
-                    ) : null;
-                  })()}
-                  {canMarkAppointmentDone(item.status, item.starts_at, tz) &&
-                  canTenant(role, 'appointments.edit') ? (
-                    <Button
-                      variant="secondary"
-                      className="min-h-[42px] px-3.5 text-xs"
-                      onClick={() => void markDone(item)}
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                      Done
-                    </Button>
-                  ) : null}
-                  {canTenant(role, 'appointments.edit') ? (
-                    <Button
-                      variant="ghost"
-                      className="min-h-[42px] px-3 text-xs"
-                      onClick={() => openEditModal(item)}
-                    >
-                      Edit
-                    </Button>
-                  ) : null}
-                </div>
-              </li>
-            ))}
+                    }
+                    metric={formatTimeInZone(item.starts_at, tz)}
+                    metricSublabel={
+                      item.price_minor > 0
+                        ? formatMoney(item.price_minor, currency)
+                        : STATUS_LABELS[item.status]
+                    }
+                    footer={<StatusPill tone={STATUS_TONE[item.status]}>{STATUS_LABELS[item.status]}</StatusPill>}
+                    action={
+                      <div className="flex flex-wrap items-center gap-2">
+                        {waAction && canTenant(role, 'messages.open_whatsapp') ? (
+                          <PillButton
+                            variant="orange"
+                            className="min-h-[40px] px-3.5 py-1.5 text-xs"
+                            onClick={() =>
+                              setComposer({
+                                open: true,
+                                refId: item.id,
+                                templateKey: waAction.templateKey,
+                                phoneE164: item.customer_phone_e164,
+                              })
+                            }
+                          >
+                            <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{waAction.label}</span>
+                          </PillButton>
+                        ) : null}
+                        {canMarkAppointmentDone(item.status, item.starts_at, tz) &&
+                        canTenant(role, 'appointments.edit') ? (
+                          <Button
+                            variant="secondary"
+                            className="min-h-[40px] px-3.5 py-1.5 text-xs"
+                            onClick={() => void markDone(item)}
+                          >
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            Done
+                          </Button>
+                        ) : null}
+                        {canTenant(role, 'appointments.edit') ? (
+                          <Button
+                            variant="ghost"
+                            className="min-h-[40px] px-3 py-1.5 text-xs"
+                            onClick={() => openEditModal(item)}
+                          >
+                            Edit
+                          </Button>
+                        ) : null}
+                      </div>
+                    }
+                  />
+                </li>
+              );
+            })}
           </ul>
           {nextCursor ? (
             <div className="pt-2 text-center">

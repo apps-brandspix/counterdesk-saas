@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { canPlatform } from '@counterdesk/contracts/permissions';
-import { Button, Input, SurfaceCard } from '@counterdesk/ui';
+import { Button, Input, SurfaceCard, TiltedLabelTag } from '@counterdesk/ui';
 import { MasterShell } from '../../components/master-shell';
 import { formatMasterMoney, minorToInput, parseMoneyToMinor } from '../../lib/admin-api';
 import { useMasterAuth } from '../../lib/master-auth-context';
@@ -95,9 +95,21 @@ export default function MasterPlansPage() {
 
   return (
     <MasterShell title="Plans & pricing">
-      <p className="mb-4 text-xs text-[var(--cd-text-muted)]">
-        Limits are editable without a release. New prices apply to new subscribers only.
-      </p>
+      <SurfaceCard tone="blush" className="mb-5 flex flex-wrap items-center justify-between gap-4 p-6">
+        <div>
+          <TiltedLabelTag tone="burgundy">Live Plan Catalog</TiltedLabelTag>
+          <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold">
+            Pricing tiers &amp;{' '}
+            <span className="font-[family-name:var(--cd-font-serif)] font-normal italic">
+              editable
+            </span>{' '}
+            limits
+          </h2>
+          <p className="mt-1 text-xs opacity-85">
+            Limits are editable without a release. New prices apply to new subscribers only.
+          </p>
+        </div>
+      </SurfaceCard>
 
       {error ? (
         <div className="mb-4 rounded-md border border-[var(--cd-status-red-fg)] bg-[var(--cd-status-red-bg)] px-4 py-3 text-sm text-[var(--cd-status-red-fg)]">

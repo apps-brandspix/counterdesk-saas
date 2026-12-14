@@ -5,7 +5,15 @@ import Link from 'next/link';
 import { CheckCircle2, ClipboardCheck, Plus, Wrench } from 'lucide-react';
 import { CARD_STATUS_KEYS, type CardStatusKey } from '@counterdesk/contracts/domain';
 import { canTenant } from '@counterdesk/contracts/permissions';
-import { SegmentedProgress } from '@counterdesk/ui';
+import {
+  CounterHeroPeekIllustration,
+  ListCard,
+  OverlapHeroCard,
+  SegmentedArcGauge,
+  SegmentedProgress,
+  SparkleDivider,
+  TiltedLabelTag,
+} from '@counterdesk/ui';
 import { AppShell } from '../../components/ui/app-shell';
 import {
   Avatar,
@@ -107,43 +115,43 @@ export default function PractitionerDashboardPage() {
     list: OwnCardRow[],
     emptyText: string,
   ) => (
-    <SurfaceCard className="flex flex-col gap-3 p-4">
+    <SurfaceCard tone="warm" className="flex flex-col gap-3 p-5">
       <div className="flex items-center justify-between px-1">
-        <h2 className="font-[family-name:var(--cd-font-display)] text-sm font-semibold text-[var(--cd-text)]">
+        <h2 className="font-[family-name:var(--cd-font-display)] text-base font-extrabold text-[var(--cd-text)]">
           {heading}
         </h2>
         <StatusPill tone={badgeTone}>{list.length}</StatusPill>
       </div>
       {list.length === 0 ? (
-        <p className="rounded-[18px] bg-[var(--cd-surface-muted)] p-4 text-xs text-[var(--cd-text-muted)]">
+        <p className="rounded-[22px] bg-[var(--cd-surface)] p-4 text-xs text-[var(--cd-text-muted)]">
           {emptyText}
         </p>
       ) : (
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-3">
           {list.map((card) => {
             const stepIdx = CARD_STATUS_KEYS.indexOf(card.status);
             return (
               <Link
                 key={card.id}
                 href={`${links.cards}/${card.id}`}
-                className="block rounded-[18px] bg-[var(--cd-surface-muted)] p-3.5 transition-all hover:-translate-y-0.5 hover:bg-[var(--cd-surface-tinted)]"
+                className="cd-hover-lift block rounded-[24px] border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] p-4 shadow-[var(--cd-shadow-card)]"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-semibold text-[var(--cd-accent-text)]">
+                  <span className="font-mono text-xs font-bold text-[var(--cd-orange-text)]">
                     {card.number}
                   </span>
-                  <span className="text-[11px] text-[var(--cd-text-muted)]">
+                  <span className="text-[11px] font-medium text-[var(--cd-text-muted)]">
                     {formatDateInZone(card.updated_at, tz)}
                   </span>
                 </div>
-                <p className="mt-1 truncate text-sm font-semibold text-[var(--cd-text)]">
+                <p className="mt-1.5 truncate font-[family-name:var(--cd-font-display)] text-base font-bold text-[var(--cd-text)]">
                   {card.item}
                 </p>
                 <p className="truncate text-xs text-[var(--cd-text-muted)]">
                   {card.customer_name}
                   {card.issue ? ` · ${card.issue}` : ''}
                 </p>
-                <div className="mt-2.5">
+                <div className="mt-3">
                   <SegmentedProgress
                     currentStep={stepIdx + 1}
                     totalSteps={CARD_STATUS_KEYS.length}
@@ -165,17 +173,19 @@ export default function PractitionerDashboardPage() {
           {canTenant(me.role, 'appointments.create') ? (
             <Link
               href={`${links.appointments}?new=1`}
-              className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--cd-accent)] px-5 text-sm font-medium text-[var(--cd-accent-fg)] transition-colors hover:bg-[var(--cd-accent-hover)]"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--cd-cta)] pl-5 pr-2 text-sm font-bold text-white shadow-[var(--cd-shadow-orange)] transition-transform hover:-translate-y-0.5"
             >
-              <Plus className="h-4 w-4" />
-              My appointment
+              <span>My appointment</span>
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-[var(--cd-cta)]">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+              </span>
             </Link>
           ) : null}
           <Link
             href={links.updates}
-            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] px-4 text-sm font-medium text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-colors hover:bg-[var(--cd-surface-muted)]"
+            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] px-5 text-sm font-semibold text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-transform hover:-translate-y-0.5"
           >
-            <ClipboardCheck className="h-4 w-4" />
+            <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
             Work updates
           </Link>
         </div>
@@ -190,38 +200,58 @@ export default function PractitionerDashboardPage() {
       {loading || !today ? (
         <LoadingRows count={4} />
       ) : (
-        <div className="flex flex-col gap-5">
-          {/* Personal Shift Dark-Emerald Header Card */}
-          <SurfaceCard tone="dark" className="flex flex-wrap items-center justify-between gap-3 p-5">
-            <div className="flex items-center gap-3">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-[16px] bg-white/10 text-[#6ee7b7]">
-                <Wrench className="h-5 w-5" />
-              </span>
-              <div className="text-xs">
-                <p className="font-[family-name:var(--cd-font-display)] text-base font-semibold text-white">
-                  {me.user.name} · Personal Job Pipeline
-                </p>
-                <p className="text-white/70">
-                  Own {cardLabel.toLowerCase()}s &amp; assigned slots only
-                </p>
+        <div className="flex flex-col gap-6">
+          {/* Hero Moment: Ref 2 Overlapping Forest Bench + Ref 1 Segmented Bench Gauge */}
+          <section className="grid grid-cols-1 gap-5 lg:grid-cols-[1.25fr_0.75fr]">
+            <OverlapHeroCard
+              tone="forest"
+              className="mt-0 flex flex-col justify-between gap-5 p-6 sm:p-7"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <TiltedLabelTag tone="mint">{practitionerLabel} Personal Bench</TiltedLabelTag>
+                  <h2 className="mt-4 font-[family-name:var(--cd-font-display)] text-3xl font-extrabold text-white sm:text-4xl">
+                    {me.user.name} ·{' '}
+                    <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#B7E8C0]">
+                      Job Pipeline
+                    </span>
+                  </h2>
+                  <p className="mt-1.5 text-sm text-white/75">
+                    Focused only on your assigned {cardLabel.toLowerCase()}s &amp; time slots.
+                  </p>
+                </div>
+                <CounterHeroPeekIllustration className="hidden h-28 w-40 sm:block" />
               </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <StatusPill tone="blue">
-                {today.counters.appointments_today} appts today
-              </StatusPill>
-              <StatusPill tone="amber">
-                {intakeColumn.length + activeColumn.length} in progress
-              </StatusPill>
-              <StatusPill tone="green">{finishedColumn.length} ready / done</StatusPill>
-            </div>
-          </SurfaceCard>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/14 px-3.5 py-1.5 text-xs font-bold text-white">
+                  <Wrench className="h-3.5 w-3.5 text-[#B7E8C0]" aria-hidden="true" />
+                  {today.counters.appointments_today} appts today
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FF9A6B] px-3.5 py-1.5 text-xs font-bold text-[#1D1F1E]">
+                  {intakeColumn.length + activeColumn.length} in progress
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#B7E8C0] px-3.5 py-1.5 text-xs font-bold text-[#06301D]">
+                  {finishedColumn.length} ready / done
+                </span>
+              </div>
+            </OverlapHeroCard>
+
+            <SurfaceCard className="flex flex-col justify-center">
+              <SegmentedArcGauge
+                value={finishedColumn.length}
+                max={Math.max(1, cards.length)}
+                displayValue={`${finishedColumn.length}/${cards.length}`}
+                eyebrow="Bench done"
+                label={`${cards.length} assigned`}
+                sublabel="Ready & closed cards"
+                tone="highlight"
+              />
+            </SurfaceCard>
+          </section>
 
           {/* 3-Column Job Execution Pipeline */}
-          <section
-            aria-label="Service card pipeline"
-            className="grid gap-4 md:grid-cols-3"
-          >
+          <section aria-label="Service card pipeline" className="grid gap-4 md:grid-cols-3">
             {renderColumn(
               statusLabels.get('new') ?? 'New / Queued',
               'blue',
@@ -242,46 +272,45 @@ export default function PractitionerDashboardPage() {
             )}
           </section>
 
-          {/* My Today Schedule Agenda */}
-          <SurfaceCard className="flex flex-col gap-3">
+          <SparkleDivider label="Today's Assigned Appointments" />
+
+          <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--cd-text)]">
-                <CheckCircle2 className="h-4 w-4 text-[var(--cd-text-muted)]" />
+              <h2 className="flex items-center gap-2 font-[family-name:var(--cd-font-display)] text-lg font-extrabold text-[var(--cd-text)]">
+                <CheckCircle2 className="h-5 w-5 text-[var(--cd-accent-text)]" aria-hidden="true" />
                 My assigned appointments today
               </h2>
               <Link
                 href={links.appointments}
-                className="text-xs font-medium text-[var(--cd-accent-text)]"
+                className="rounded-full bg-[var(--cd-surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--cd-accent-text)] shadow-[var(--cd-shadow-card)]"
               >
                 Open My Appointments
               </Link>
             </div>
             {today.today_schedule.length === 0 ? (
-              <p className="text-sm text-[var(--cd-text-muted)]">
-                No appointments assigned to you today.
-              </p>
+              <SurfaceCard>
+                <p className="text-sm text-[var(--cd-text-muted)]">
+                  No appointments assigned to you today.
+                </p>
+              </SurfaceCard>
             ) : (
-              <ul className="flex flex-col gap-2">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {today.today_schedule.map((row) => (
-                  <li
+                  <ListCard
                     key={row.id}
-                    className="flex items-center justify-between gap-2 rounded-[18px] bg-[var(--cd-surface-muted)] p-3"
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <Avatar name={row.customer_name} />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-[var(--cd-text)]">
-                          {formatTimeInZone(row.starts_at, tz)} · {row.customer_name}
-                        </p>
-                        <p className="truncate text-xs text-[var(--cd-text-muted)]">{row.service}</p>
-                      </div>
-                    </div>
-                    <StatusPill tone={APPT_TONES[row.status] ?? 'grey'}>{row.status}</StatusPill>
-                  </li>
+                    leading={<Avatar name={row.customer_name} tone="mint" />}
+                    title={row.customer_name}
+                    subtitle={row.service}
+                    metric={formatTimeInZone(row.starts_at, tz)}
+                    metricSublabel={row.status}
+                    action={
+                      <StatusPill tone={APPT_TONES[row.status] ?? 'grey'}>{row.status}</StatusPill>
+                    }
+                  />
                 ))}
-              </ul>
+              </div>
             )}
-          </SurfaceCard>
+          </div>
         </div>
       )}
     </AppShell>

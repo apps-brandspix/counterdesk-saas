@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { canPlatform } from '@counterdesk/contracts/permissions';
-import { Button, Input, StatusPill, SurfaceCard } from '@counterdesk/ui';
+import { Button, Input, ListCard, StatusPill, SurfaceCard, TiltedLabelTag } from '@counterdesk/ui';
 import { ConfirmDialog } from '../../components/confirm-dialog';
 import { MasterShell } from '../../components/master-shell';
 import { formatMasterMoney, minorToInput, parseMoneyToMinor } from '../../lib/admin-api';
@@ -99,61 +99,63 @@ export default function MasterBillingPage() {
       ) : null}
 
       <div className="flex flex-col gap-5">
-        <SurfaceCard className="overflow-hidden p-0">
-          <h2 className="px-5 pt-4 pb-3 font-[family-name:var(--cd-font-display)] text-base font-semibold">
+        <SurfaceCard tone="dark" className="flex flex-wrap items-center justify-between gap-4 p-6">
+          <div>
+            <TiltedLabelTag tone="blush">Treasury &amp; Webhooks</TiltedLabelTag>
+            <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold text-white sm:text-3xl">
+              Invoices, coupons &amp;{' '}
+              <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#F3D9D6]">
+                webhooks
+              </span>
+            </h2>
+          </div>
+          <span className="rounded-full bg-[#F3D9D6] px-4 py-1.5 font-mono text-xs font-bold text-[#5C0E1D]">
+            {invoices.length} invoices
+          </span>
+        </SurfaceCard>
+
+        <div className="flex flex-col gap-3">
+          <h2 className="font-[family-name:var(--cd-font-display)] text-lg font-extrabold">
             Invoices ({invoices.length})
           </h2>
           <div
             tabIndex={0}
             role="region"
-            aria-label="Invoices table"
-            className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+            aria-label="Invoices list"
+            className="grid grid-cols-1 gap-3 md:grid-cols-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
           >
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-[var(--cd-border)] bg-[var(--cd-surface-muted)] text-[var(--cd-text-muted)]">
-                  <th className="px-4 py-3">Number</th>
-                  <th className="px-4 py-3">Tenant</th>
-                  <th className="px-4 py-3">Total</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invoices.map((inv) => (
-                  <tr key={inv.id} className="border-b border-[var(--cd-border)] last:border-b-0 hover:bg-[var(--cd-surface-muted)]">
-                    <td className="px-4 py-3 font-mono font-semibold">{inv.number}</td>
-                    <td className="px-4 py-3">{inv.tenant_name}</td>
-                    <td className="px-4 py-3 font-mono">
-                      {formatMasterMoney(inv.total_minor, inv.currency)}
-                    </td>
-                    <td className="px-4 py-3 capitalize">
-                      <StatusPill tone={inv.status === 'paid' ? 'green' : 'grey'}>
-                        {inv.status}
-                      </StatusPill>
-                    </td>
-                    <td className="px-4 py-3">
-                      {role && canPlatform(role, 'billing.refund') && inv.status === 'paid' ? (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          onClick={() => {
-                            setRefundInvoice(inv);
-                            setRefundAmount(minorToInput(inv.total_minor, inv.currency));
-                            setRefundReason('');
-                          }}
-                          className="min-h-[38px] px-3 text-xs"
-                        >
-                          Refund
-                        </Button>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            {invoices.map((inv) => (
+              <ListCard
+                key={inv.id}
+                title={<span className="font-mono">{inv.number}</span>}
+                subtitle={inv.tenant_name}
+                metric={formatMasterMoney(inv.total_minor, inv.currency)}
+                metricSublabel={inv.status}
+                action={
+                  <div className="flex items-center gap-2">
+                    <StatusPill tone={inv.status === 'paid' ? 'green' : 'grey'}>
+                      {inv.status}
+                    </StatusPill>
+                    {role && canPlatform(role, 'billing.refund') && inv.status === 'paid' ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          setRefundInvoice(inv);
+                          setRefundAmount(minorToInput(inv.total_minor, inv.currency));
+                          setRefundReason('');
+                        }}
+                        className="min-h-[38px] px-3 text-xs"
+                      >
+                        Refund
+                      </Button>
+                    ) : null}
+                  </div>
+                }
+              />
+            ))}
           </div>
-        </SurfaceCard>
+        </div>
 
         <div className="grid gap-4 lg:grid-cols-2">
           <SurfaceCard>

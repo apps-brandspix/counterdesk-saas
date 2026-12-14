@@ -5,15 +5,20 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { MessageSquare, Plus } from 'lucide-react';
 import { canTenant } from '@counterdesk/contracts/permissions';
+import {
+  ListCard,
+  PillButton,
+  SegmentedArcGauge,
+  SparkleDivider,
+  TiltedLabelTag,
+} from '@counterdesk/ui';
 import { AppShell } from '../../components/ui/app-shell';
 import {
   Avatar,
-  Button,
   EmptyState,
   ErrorBanner,
   LoadingRows,
   QuickActionBar,
-  RadialSegmentedGauge,
   StatTile,
   StatusPill,
   SurfaceCard,
@@ -133,6 +138,11 @@ export default function TodayPage() {
     data.counters.reminders_tomorrow === 0 &&
     data.counters.open_cards === 0;
 
+  const pct =
+    data && data.counters.appointments_today > 0
+      ? Math.round((data.counters.appointments_done / data.counters.appointments_today) * 100)
+      : 0;
+
   return (
     <AppShell
       title="Today"
@@ -141,18 +151,20 @@ export default function TodayPage() {
           {canTenant(role, 'appointments.create') ? (
             <Link
               href={`${links.appointments}?new=1`}
-              className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--cd-accent)] px-4 text-sm font-medium text-[var(--cd-accent-fg)] transition-colors hover:bg-[var(--cd-accent-hover)]"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--cd-cta)] pl-5 pr-2 text-sm font-bold text-white shadow-[var(--cd-shadow-orange)] transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
             >
-              <Plus className="h-4 w-4" />
-              Appointment
+              <span>Appointment</span>
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-[var(--cd-cta)]">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+              </span>
             </Link>
           ) : null}
           {canTenant(role, 'cards.create') ? (
             <Link
               href={`${links.cards}?new=1`}
-              className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface)] px-4 text-sm font-medium text-[var(--cd-text)] transition-colors hover:bg-[var(--cd-surface-muted)]"
+              className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface)] px-5 text-sm font-semibold text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4" aria-hidden="true" />
               Card
             </Link>
           ) : null}
@@ -169,20 +181,26 @@ export default function TodayPage() {
         <LoadingRows count={4} />
       ) : (
         <div className="flex flex-col gap-6">
-          {/* Hero Gauge + Bento KPI Grid (inspired by 202822 + 202902) */}
-          <section className="grid grid-cols-1 gap-4 lg:grid-cols-[340px_1fr] xl:grid-cols-[380px_1fr]">
-            <SurfaceCard className="flex flex-col justify-between gap-4">
-              <RadialSegmentedGauge
+          {/* Ref 1 Hero Segmented Arc Gauge + Stat Tiles */}
+          <section className="grid grid-cols-1 gap-5 lg:grid-cols-[360px_1fr] xl:grid-cols-[390px_1fr]">
+            <SurfaceCard className="flex flex-col justify-between gap-5">
+              <div className="flex items-center justify-between">
+                <TiltedLabelTag tone="orange">Live Desk</TiltedLabelTag>
+                <span className="text-xs font-bold text-[var(--cd-accent-text)]">
+                  {data.counters.ready_cards} ready
+                </span>
+              </div>
+              <SegmentedArcGauge
                 value={data.counters.appointments_done}
                 max={Math.max(1, data.counters.appointments_today)}
                 displayValue={`${data.counters.appointments_done}/${data.counters.appointments_today}`}
                 eyebrow="Today's progress"
-                label="Appointments completed"
-                sublabel={
+                label={
                   data.counters.appointments_today > 0
-                    ? `${Math.round((data.counters.appointments_done / data.counters.appointments_today) * 100)}% of today's schedule`
+                    ? `${pct}% of today's goal`
                     : 'No appointments booked yet'
                 }
+                sublabel="Appointments completed"
                 tone="highlight"
               />
               {canTenant(role, 'appointments.create') ? (
@@ -193,7 +211,7 @@ export default function TodayPage() {
               ) : null}
             </SurfaceCard>
 
-            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2">
               <StatTile
                 label="Appointments today"
                 value={data.counters.appointments_today}
@@ -203,23 +221,20 @@ export default function TodayPage() {
                 label="Reminders due"
                 value={data.counters.reminders_tomorrow}
                 sublabel="for tomorrow"
+                tone="peach"
               />
               <StatTile
                 label={`Open ${cardLabel.toLowerCase()}s`}
                 value={data.counters.open_cards}
                 sublabel={`${data.counters.ready_cards} ready`}
+                tone="warm"
               />
-              <SurfaceCard tone="sage" className="flex min-w-0 flex-col justify-center p-5">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[#083825] dark:text-[#a7f3d0]">
-                  Balance due
-                </p>
-                <p className="mt-1.5 truncate font-[family-name:var(--cd-font-display)] text-2xl font-bold tabular-nums text-[#083825] dark:text-white sm:text-3xl">
-                  {formatMoney(data.counters.balance_due_minor, currency)}
-                </p>
-                <p className="mt-1 text-xs text-[#0b5c43] dark:text-[#6ee7b7]">
-                  on open cards
-                </p>
-              </SurfaceCard>
+              <StatTile
+                label="Balance due"
+                value={formatMoney(data.counters.balance_due_minor, currency)}
+                sublabel="on open cards"
+                tone="sage"
+              />
             </div>
           </section>
 
@@ -228,188 +243,187 @@ export default function TodayPage() {
               title="No bookings or cards yet"
               description="Load sample records to explore Today, Bookings, Customers, and Cards, or create your first appointment."
               action={
-                <Button variant="primary" withArrow disabled={sampleLoading} onClick={handleLoadSample}>
+                <PillButton
+                  variant="orange"
+                  withArrow
+                  disabled={sampleLoading}
+                  onClick={handleLoadSample}
+                >
                   {sampleLoading ? 'Loading sample data...' : 'Load sample data'}
-                </Button>
+                </PillButton>
               }
             />
           ) : null}
 
-          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {/* Today's schedule */}
-            <SurfaceCard className="flex flex-col gap-3">
+          <SparkleDivider label="Daily Action Queues" />
+
+          <section className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+            {/* Today's schedule (Ref 1 ListCards) */}
+            <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
-                <h2 className="font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
+                <h2 className="font-[family-name:var(--cd-font-display)] text-lg font-extrabold text-[var(--cd-text)]">
                   Today&apos;s schedule
                 </h2>
                 <Link
                   href={links.appointments}
-                  className="rounded-full bg-[var(--cd-surface-tinted)] px-3 py-1 text-xs font-medium text-[var(--cd-accent-text)]"
+                  className="rounded-full bg-[var(--cd-surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--cd-accent-text)] shadow-[var(--cd-shadow-card)]"
                 >
                   View all
                 </Link>
               </div>
               {data.today_schedule.length === 0 ? (
-                <p className="text-sm text-[var(--cd-text-muted)]">No appointments today.</p>
+                <SurfaceCard>
+                  <p className="text-sm text-[var(--cd-text-muted)]">No appointments today.</p>
+                </SurfaceCard>
               ) : (
-                <ul className="flex flex-col gap-2">
-                  {data.today_schedule.map((row) => (
-                    <li
+                <div className="flex flex-col gap-3">
+                  {data.today_schedule.map((row) => {
+                    const waAction = getAppointmentWhatsAppAction(row.status);
+                    return (
+                      <ListCard
+                        key={row.id}
+                        leading={<Avatar name={row.customer_name} tone="mint" />}
+                        title={row.customer_name}
+                        subtitle={row.service}
+                        metric={formatTimeInZone(row.starts_at, tz)}
+                        metricSublabel={row.status}
+                        action={
+                          waAction && canWhatsApp ? (
+                            <PillButton
+                              variant="orange"
+                              className="min-h-[40px] px-3.5 py-1.5 text-xs"
+                              onClick={() =>
+                                setComposer({
+                                  open: true,
+                                  refType: 'appointment',
+                                  refId: row.id,
+                                  templateKey: waAction.templateKey,
+                                  phoneE164: row.customer_phone_e164,
+                                })
+                              }
+                            >
+                              <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>{waAction.label}</span>
+                            </PillButton>
+                          ) : null
+                        }
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Tomorrow's reminders */}
+            <div className="flex flex-col gap-3">
+              <h2 className="font-[family-name:var(--cd-font-display)] text-lg font-extrabold text-[var(--cd-text)]">
+                Tomorrow&apos;s reminders
+              </h2>
+              {data.tomorrow_reminders.length === 0 ? (
+                <SurfaceCard>
+                  <p className="text-sm text-[var(--cd-text-muted)]">
+                    No appointments scheduled for tomorrow.
+                  </p>
+                </SurfaceCard>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {data.tomorrow_reminders.map((row) => (
+                    <ListCard
                       key={row.id}
-                      className="flex items-center justify-between gap-2 rounded-[18px] bg-[var(--cd-surface-muted)] p-3"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <Avatar name={row.customer_name} />
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-[var(--cd-text)]">
-                            {row.customer_name}
-                          </p>
-                          <p className="truncate text-xs text-[var(--cd-text-muted)]">
-                            {formatTimeInZone(row.starts_at, tz)} · {row.service}
-                          </p>
-                        </div>
-                      </div>
-                      {(() => {
-                        const waAction = getAppointmentWhatsAppAction(row.status);
-                        return waAction && canWhatsApp ? (
-                          <Button
-                            variant="secondary"
-                            className="min-h-[40px] shrink-0 whitespace-nowrap px-3 text-xs"
+                      leading={<Avatar name={row.customer_name} tone="peach" />}
+                      title={row.customer_name}
+                      subtitle={row.service}
+                      metric={formatTimeInZone(row.starts_at, tz)}
+                      metricSublabel="Tomorrow"
+                      action={
+                        row.reminder_opened_at ? (
+                          <StatusPill tone="green">Reminder opened</StatusPill>
+                        ) : canWhatsApp ? (
+                          <PillButton
+                            variant="orange"
+                            className="min-h-[40px] px-3.5 py-1.5 text-xs"
                             onClick={() =>
                               setComposer({
                                 open: true,
                                 refType: 'appointment',
                                 refId: row.id,
-                                templateKey: waAction.templateKey,
+                                templateKey: 'reminder',
                                 phoneE164: row.customer_phone_e164,
                               })
                             }
                           >
-                            <MessageSquare className="h-3.5 w-3.5" />
-                            <span>{waAction.label}</span>
-                          </Button>
-                        ) : null;
-                      })()}
-                    </li>
+                            <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Remind</span>
+                          </PillButton>
+                        ) : null
+                      }
+                    />
                   ))}
-                </ul>
+                </div>
               )}
-            </SurfaceCard>
-
-            {/* Tomorrow's reminders */}
-            <SurfaceCard className="flex flex-col gap-3">
-              <h2 className="font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
-                Tomorrow&apos;s reminders
-              </h2>
-              {data.tomorrow_reminders.length === 0 ? (
-                <p className="text-sm text-[var(--cd-text-muted)]">
-                  No appointments scheduled for tomorrow.
-                </p>
-              ) : (
-                <ul className="flex flex-col gap-2">
-                  {data.tomorrow_reminders.map((row) => (
-                    <li
-                      key={row.id}
-                      className="flex items-center justify-between gap-2 rounded-[18px] bg-[var(--cd-surface-muted)] p-3"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <Avatar name={row.customer_name} />
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-[var(--cd-text)]">
-                            {row.customer_name}
-                          </p>
-                          <p className="truncate text-xs text-[var(--cd-text-muted)]">
-                            {formatTimeInZone(row.starts_at, tz)} · {row.service}
-                          </p>
-                        </div>
-                      </div>
-                      {row.reminder_opened_at ? (
-                        <StatusPill tone="green">Reminder opened</StatusPill>
-                      ) : canWhatsApp ? (
-                        <Button
-                          variant="secondary"
-                          className="min-h-[40px] shrink-0 whitespace-nowrap px-3 text-xs"
-                          onClick={() =>
-                            setComposer({
-                              open: true,
-                              refType: 'appointment',
-                              refId: row.id,
-                              templateKey: 'reminder',
-                              phoneE164: row.customer_phone_e164,
-                            })
-                          }
-                        >
-                          <MessageSquare className="h-3.5 w-3.5" />
-                          <span>Remind</span>
-                        </Button>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </SurfaceCard>
+            </div>
 
             {/* Ready cards */}
-            <SurfaceCard className="flex flex-col gap-3 sm:col-span-2 lg:col-span-1">
+            <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
-                <h2 className="font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
+                <h2 className="font-[family-name:var(--cd-font-display)] text-lg font-extrabold text-[var(--cd-text)]">
                   {readyLabel}
                 </h2>
                 <Link
                   href={links.cards}
-                  className="rounded-full bg-[var(--cd-surface-tinted)] px-3 py-1 text-xs font-medium text-[var(--cd-accent-text)]"
+                  className="rounded-full bg-[var(--cd-surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--cd-accent-text)] shadow-[var(--cd-shadow-card)]"
                 >
                   {formatCount(data.counters.open_cards, 'open card', 'open cards')}
                 </Link>
               </div>
               {data.ready_for_pickup.length === 0 ? (
-                <p className="text-sm text-[var(--cd-text-muted)]">No cards waiting for pickup.</p>
+                <SurfaceCard>
+                  <p className="text-sm text-[var(--cd-text-muted)]">No cards waiting for pickup.</p>
+                </SurfaceCard>
               ) : (
-                <ul className="flex flex-col gap-2">
+                <div className="flex flex-col gap-3">
                   {data.ready_for_pickup.map((card) => (
-                    <li
+                    <ListCard
                       key={card.id}
-                      className="flex items-center justify-between gap-2 rounded-[18px] bg-[var(--cd-surface-muted)] p-3"
-                    >
-                      <div className="min-w-0">
-                        <Link
-                          href={`${links.cards}/${card.id}`}
-                          className="block truncate text-sm font-medium text-[var(--cd-text)] hover:underline"
-                        >
-                          <span className="font-mono text-xs text-[var(--cd-text-muted)]">
+                      leading={<Avatar name={card.customer_name} tone="mint" />}
+                      title={
+                        <Link href={`${links.cards}/${card.id}`} className="hover:underline">
+                          <span className="font-mono text-xs text-[var(--cd-accent-text)]">
                             {card.number}
                           </span>{' '}
                           {card.customer_name}
                         </Link>
-                        <p className="truncate text-xs text-[var(--cd-text-muted)]">
-                          {card.item} · Balance {formatMoney(card.balance_minor, currency)}
-                        </p>
-                      </div>
-                      {card.notify_opened_at ? (
-                        <StatusPill tone="green">Message opened</StatusPill>
-                      ) : canWhatsApp ? (
-                        <Button
-                          variant="secondary"
-                          className="min-h-[40px] shrink-0 whitespace-nowrap px-3 text-xs"
-                          onClick={() =>
-                            setComposer({
-                              open: true,
-                              refType: 'service_card',
-                              refId: card.id,
-                              templateKey: 'status',
-                              phoneE164: card.customer_phone_e164,
-                            })
-                          }
-                        >
-                          <MessageSquare className="h-3.5 w-3.5" />
-                          <span>Notify</span>
-                        </Button>
-                      ) : null}
-                    </li>
+                      }
+                      subtitle={card.item}
+                      metric={formatMoney(card.balance_minor, currency)}
+                      metricSublabel="Balance due"
+                      action={
+                        card.notify_opened_at ? (
+                          <StatusPill tone="green">Message opened</StatusPill>
+                        ) : canWhatsApp ? (
+                          <PillButton
+                            variant="orange"
+                            className="min-h-[40px] px-3.5 py-1.5 text-xs"
+                            onClick={() =>
+                              setComposer({
+                                open: true,
+                                refType: 'service_card',
+                                refId: card.id,
+                                templateKey: 'status',
+                                phoneE164: card.customer_phone_e164,
+                              })
+                            }
+                          >
+                            <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Notify</span>
+                          </PillButton>
+                        ) : null
+                      }
+                    />
                   ))}
-                </ul>
+                </div>
               )}
-            </SurfaceCard>
+            </div>
           </section>
         </div>
       )}

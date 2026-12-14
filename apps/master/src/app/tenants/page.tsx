@@ -5,11 +5,22 @@ import Link from 'next/link';
 import { toCsv } from '@counterdesk/contracts/domain';
 import {
   createColumnHelper,
-  flexRender,
   getCoreRowModel,
   useReactTable,
 } from '@tanstack/react-table';
-import { Avatar, Button, PillSearchBar, Select, StatusPill, SurfaceCard, type PillTone } from '@counterdesk/ui';
+import {
+  Avatar,
+  AvatarStack,
+  Button,
+  ListCard,
+  PillButton,
+  PillSearchBar,
+  Select,
+  StatusPill,
+  SurfaceCard,
+  TiltedLabelTag,
+  type PillTone,
+} from '@counterdesk/ui';
 import { MasterShell } from '../../components/master-shell';
 import { useMasterAuth } from '../../lib/master-auth-context';
 import { getMasterWorkspaceLinks } from '../../lib/master-routing';
@@ -191,15 +202,31 @@ export default function MasterTenantsPage() {
     <MasterShell
       title="Tenants"
       primaryAction={
-        <button
-          type="button"
-          onClick={exportCsv}
-          className="min-h-[40px] rounded-md bg-[var(--cd-accent)] px-4 text-sm font-medium text-white"
-        >
+        <PillButton variant="burgundy" withArrow onClick={exportCsv}>
           Export CSV
-        </button>
+        </PillButton>
       }
     >
+      {/* Ref 3 Burgundy + Blush Directory Hero */}
+      <SurfaceCard tone="dark" className="mb-5 flex flex-wrap items-center justify-between gap-4 p-6">
+        <div>
+          <TiltedLabelTag tone="blush">Merchant Fleet</TiltedLabelTag>
+          <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold text-white sm:text-3xl">
+            Every registered{' '}
+            <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#F3D9D6]">
+              business
+            </span>{' '}
+            on Counter Desk
+          </h2>
+        </div>
+        <AvatarStack
+          dark
+          headline={String(rows.length)}
+          names={rows.slice(0, 4).map((r) => r.name)}
+          caption="tenants matching filters"
+        />
+      </SurfaceCard>
+
       <div className="mb-5 grid grid-cols-1 gap-3 lg:grid-cols-[1fr_auto_auto_auto]">
         <PillSearchBar
           value={q}
@@ -254,70 +281,42 @@ export default function MasterTenantsPage() {
         </div>
       ) : null}
 
+      {/* Rounded ListCards replacing plain HTML table across all viewports */}
       <div
         tabIndex={0}
         role="region"
-        aria-label="Tenants table"
-        className="hidden overflow-x-auto rounded-[var(--cd-radius-lg)] border border-[var(--cd-border)] bg-[var(--cd-surface)] shadow-[var(--cd-shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)] md:block"
+        aria-label="Tenants directory"
+        className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
       >
-        <table className="w-full border-collapse text-left text-sm">
-          <thead>
-            {table.getHeaderGroups().map((hg) => (
-              <tr key={hg.id} className="border-b border-[var(--cd-border)] bg-[var(--cd-surface-muted)]">
-                {hg.headers.map((header) => (
-                  <th
-                    key={header.id}
-                    className="px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-[var(--cd-text-muted)]"
-                  >
-                    {flexRender(header.column.columnDef.header, header.getContext())}
-                  </th>
-                ))}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {table.getRowModel().rows.map((row) => (
-              <tr
-                key={row.id}
-                className="border-b border-[var(--cd-border)] transition-colors last:border-b-0 hover:bg-[var(--cd-surface-muted)]"
-              >
-                {row.getVisibleCells().map((cell) => (
-                  <td key={cell.id} className="px-4 py-3.5">
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Stacked mobile / small-tablet Bento view < 768px */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:hidden">
-        {rows.map((row) => (
-          <Link key={row.id} href={`${tenantsBasePath}/${row.id}`} className="block">
-            <SurfaceCard className="flex h-full flex-col justify-between gap-3 p-4 transition-colors hover:border-[var(--cd-border-strong)]">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <Avatar name={row.name} />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[var(--cd-text)]">{row.name}</p>
-                    <p className="truncate text-xs text-[var(--cd-text-muted)]">
-                      {row.business_type_label}
-                    </p>
-                  </div>
-                </div>
-                <StatusPill tone={TENANT_STATUS_TONE[row.status] ?? 'grey'}>{row.status}</StatusPill>
-              </div>
-              <div className="flex items-center justify-between border-t border-[var(--cd-border)] pt-2.5 text-xs text-[var(--cd-text-muted)]">
-                <span>{row.plan_name ?? 'Trial'}</span>
-                <span className="font-mono">
-                  {row.user_count} users · {row.monthly_appointments} appts/mo
-                </span>
-              </div>
-            </SurfaceCard>
-          </Link>
-        ))}
+        {table.getRowModel().rows.map((tRow) => {
+          const row = tRow.original;
+          return (
+            <Link key={row.id} href={`${tenantsBasePath}/${row.id}`} className="block">
+              <ListCard
+                leading={<Avatar name={row.name} tone="blush" />}
+                title={row.name}
+                subtitle={
+                  <span>
+                    {row.business_type_label} · {row.owner_phone ?? row.owner_email ?? '—'}
+                  </span>
+                }
+                metric={row.monthly_appointments}
+                metricSublabel="appts / mo"
+                footer={
+                  <span>
+                    {row.plan_name ?? 'Trial'} · {row.user_count} users ·{' '}
+                    {String(row.created_at).slice(0, 10)}
+                  </span>
+                }
+                action={
+                  <StatusPill tone={TENANT_STATUS_TONE[row.status] ?? 'grey'}>
+                    {row.status}
+                  </StatusPill>
+                }
+              />
+            </Link>
+          );
+        })}
       </div>
 
       {loading && !hasLoaded ? <p className="mt-3 text-xs text-[var(--cd-text-muted)]">Loading...</p> : null}

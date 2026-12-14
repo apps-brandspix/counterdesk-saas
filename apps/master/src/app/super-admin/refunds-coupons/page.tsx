@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Input, Select, StatusPill, SurfaceCard } from '@counterdesk/ui';
+import { Button, Input, ListCard, Select, StatusPill, SurfaceCard } from '@counterdesk/ui';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { MasterShell } from '../../../components/master-shell';
 import { formatMasterMoney, minorToInput, parseMoneyToMinor } from '../../../lib/admin-api';
@@ -97,52 +97,40 @@ export default function SuperAdminRefundsCouponsPage() {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <SurfaceCard className="flex flex-col gap-3">
-          <h2 className="text-sm font-semibold text-[var(--cd-text)]">Invoice refunds</h2>
+          <h2 className="font-[family-name:var(--cd-font-display)] text-lg font-extrabold text-[var(--cd-text)]">
+            Invoice refunds
+          </h2>
           <div
             tabIndex={0}
             role="region"
             aria-label="Refundable invoices"
-            className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+            className="flex flex-col gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
           >
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-[var(--cd-border)] text-[var(--cd-text-muted)]">
-                  <th className="py-2 pr-3">Invoice</th>
-                  <th className="py-2 pr-3">Business</th>
-                  <th className="py-2 pr-3">Amount</th>
-                  <th className="py-2 pr-3">Status</th>
-                  <th className="py-2">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invoices.map((inv) => (
-                  <tr key={inv.id} className="border-b border-[var(--cd-border)] last:border-b-0">
-                    <td className="py-2 pr-3 font-mono">{inv.number}</td>
-                    <td className="py-2 pr-3">{inv.tenant_name}</td>
-                    <td className="py-2 pr-3 font-mono">
-                      {formatMasterMoney(inv.total_minor, inv.currency)}
-                    </td>
-                    <td className="py-2 pr-3 capitalize">{inv.status}</td>
-                    <td className="py-2">
-                      {inv.status === 'paid' ? (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          onClick={() => {
-                            setRefundTarget(inv);
-                            setRefundAmount(minorToInput(inv.total_minor, inv.currency));
-                            setRefundReason('');
-                          }}
-                          className="min-h-[38px] px-3 text-xs"
-                        >
-                          Refund
-                        </Button>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            {invoices.map((inv) => (
+              <ListCard
+                key={inv.id}
+                title={<span className="font-mono">{inv.number}</span>}
+                subtitle={inv.tenant_name}
+                metric={formatMasterMoney(inv.total_minor, inv.currency)}
+                metricSublabel={inv.status}
+                action={
+                  inv.status === 'paid' ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => {
+                        setRefundTarget(inv);
+                        setRefundAmount(minorToInput(inv.total_minor, inv.currency));
+                        setRefundReason('');
+                      }}
+                      className="min-h-[38px] px-3.5 text-xs"
+                    >
+                      Refund
+                    </Button>
+                  ) : null
+                }
+              />
+            ))}
           </div>
         </SurfaceCard>
 

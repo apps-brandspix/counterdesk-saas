@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import '@counterdesk/ui-tokens/tokens.css';
 @source "../../../../packages/ui/src";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
   --color-accent: var(--cd-accent);
@@ -17,19 +18,27 @@
   --radius-lg: var(--cd-radius-lg);
   --font-display: var(--cd-font-display);
   --font-sans: var(--cd-font-sans);
+  --font-serif: var(--cd-font-serif);
   --font-mono: var(--cd-font-mono);
 }
 
 @layer base {
   html,
   body {
-    background-color: var(--cd-canvas-warm, var(--cd-bg));
+    background-color: var(--cd-cream);
     background-image:
-      radial-gradient(circle at 10% 0%, rgba(14, 122, 88, 0.07), transparent 40%),
-      radial-gradient(circle at 92% 8%, rgba(255, 139, 86, 0.08), transparent 36%);
+      radial-gradient(circle at 8% 0%, rgba(183, 232, 192, 0.35), transparent 42%),
+      radial-gradient(circle at 92% 6%, rgba(255, 154, 107, 0.2), transparent 36%);
     color: var(--cd-text);
     font-family: var(--cd-font-sans);
     min-height: 100dvh;
     margin: 0;
+  }
+
+  :where([data-theme='dark']) body {
+    background-color: var(--cd-bg);
+    background-image:
+      radial-gradient(circle at 8% 0%, rgba(11, 77, 46, 0.28), transparent 45%),
+      radial-gradient(circle at 92% 6%, rgba(255, 106, 43, 0.1), transparent 36%);
   }
 }

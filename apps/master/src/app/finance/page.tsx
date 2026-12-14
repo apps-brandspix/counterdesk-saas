@@ -3,7 +3,14 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BadgePercent, FileText, RotateCcw, Wallet } from 'lucide-react';
-import { RadialSegmentedGauge, StatTile, StatusPill, SurfaceCard, type PillTone } from '@counterdesk/ui';
+import {
+  ListCard,
+  LoadingRows,
+  StatusPill,
+  SurfaceCard,
+  TiltedLabelTag,
+  type PillTone,
+} from '@counterdesk/ui';
 import { MasterShell } from '../../components/master-shell';
 import { formatMasterMoney } from '../../lib/admin-api';
 import { useMasterAuth } from '../../lib/master-auth-context';
@@ -89,7 +96,7 @@ export default function FinanceOverviewPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href={links.invoices}
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md bg-[var(--cd-accent)] px-4 text-sm font-medium text-white hover:bg-[var(--cd-accent-hover)]"
+            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--cd-accent)] px-5 text-sm font-medium text-white hover:bg-[var(--cd-accent-hover)]"
           >
             <FileText className="h-4 w-4" />
             Issue offline invoice
@@ -98,159 +105,176 @@ export default function FinanceOverviewPage() {
       }
     >
       {error ? (
-        <div className="mb-4 rounded-md border border-[var(--cd-status-red-fg)] bg-[var(--cd-status-red-bg)] px-4 py-3 text-sm text-[var(--cd-status-red-fg)]">
+        <div className="mb-4 rounded-[18px] border border-[var(--cd-status-red-fg)] bg-[var(--cd-status-red-bg)] px-4 py-3 text-sm text-[var(--cd-status-red-fg)]">
           {error}
         </div>
       ) : null}
 
       {!overview ? (
-        <p className="text-sm text-[var(--cd-text-muted)]">Loading financial ledger...</p>
+        <LoadingRows count={4} />
       ) : (
         <div className="flex flex-col gap-5">
-          {/* Hero Gauge + Treasury Bento KPI Grid */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_1fr]">
-            <SurfaceCard className="flex flex-col justify-center">
-              <RadialSegmentedGauge
-                value={overview.metrics.active_tenants}
-                max={Math.max(1, overview.metrics.active_tenants + overview.metrics.past_due_tenants)}
-                displayValue={overview.metrics.active_tenants}
-                eyebrow="Subscriptions"
-                label="Active paid accounts"
-                sublabel={`${overview.metrics.past_due_tenants} past due`}
-                tone="accent"
-              />
+          {/* Ref 3 Burgundy + Blush Financial Treasury Header */}
+          <section className="grid grid-cols-1 gap-4 lg:grid-cols-[1.35fr_0.85fr]">
+            <SurfaceCard
+              tone="dark"
+              className="flex flex-col justify-between gap-5 bg-[radial-gradient(circle_at_top_right,rgba(243,217,214,0.22),transparent_55%)] p-6"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <TiltedLabelTag tone="blush">Financial Treasury &amp; Collections</TiltedLabelTag>
+                  <h2 className="mt-4 font-[family-name:var(--cd-font-display)] text-3xl font-extrabold text-white sm:text-4xl">
+                    MRR{' '}
+                    <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#F3D9D6]">
+                      {formatMasterMoney(overview.metrics.mrr_minor)}
+                    </span>
+                  </h2>
+                  <p className="mt-1 text-xs text-white/75">
+                    {overview.metrics.active_tenants} active paid subscriptions · {subs.length} total tracked
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <Link
+                    href={links.payments}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-white/12 px-4 font-semibold text-white hover:bg-white/20"
+                  >
+                    <Wallet className="h-3.5 w-3.5" />
+                    Payments
+                  </Link>
+                  <Link
+                    href={links.refunds}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-white/12 px-4 font-semibold text-white hover:bg-white/20"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Refunds
+                  </Link>
+                  <Link
+                    href={links.coupons}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#F3D9D6] px-4 font-bold text-[#5C0E1D]"
+                  >
+                    <BadgePercent className="h-3.5 w-3.5" />
+                    Coupons
+                  </Link>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-[22px] bg-white/12 p-4">
+                  <p className="text-[11px] text-white/75">Settled invoices</p>
+                  <p className="mt-1 font-mono text-2xl font-bold text-white">
+                    {formatMasterMoney(paidMinor)}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#F3D9D6]">
+                    {invoices.length} invoices recorded
+                  </p>
+                </div>
+                <div className="rounded-[22px] bg-[#F3D9D6] p-4 text-[#5C0E1D]">
+                  <p className="text-[11px] font-bold">Failed payments</p>
+                  <p className="mt-1 font-mono text-2xl font-extrabold">
+                    {overview.metrics.failed_payments}
+                  </p>
+                  <p className="mt-0.5 text-[11px] font-semibold">
+                    {overview.metrics.past_due_tenants} past-due tenants
+                  </p>
+                </div>
+                <div className="rounded-[22px] bg-white/12 p-4">
+                  <p className="text-[11px] text-white/75">Refunds &amp; coupons</p>
+                  <p className="mt-1 font-mono text-2xl font-bold text-white">
+                    {refundedCount} / {activeCouponsCount}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-white/75">
+                    Refunds issued / live coupons
+                  </p>
+                </div>
+              </div>
             </SurfaceCard>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <StatTile
-                label="Monthly Recurring Revenue"
-                value={formatMasterMoney(overview.metrics.mrr_minor)}
-                sublabel={`${subs.length} active/trial subs`}
-              />
-              <StatTile
-                label="Settled Invoices"
-                value={formatMasterMoney(paidMinor)}
-                sublabel={`${invoices.length} invoices recorded`}
-              />
-              <StatTile
-                label="Failed / Past Due"
-                value={overview.metrics.failed_payments}
-                sublabel={`${overview.metrics.past_due_tenants} past-due tenants`}
-              />
-              <StatTile
-                label="Refunds & Coupons"
-                value={`${refundedCount} / ${activeCouponsCount}`}
-                sublabel="Refunds issued / live coupons"
-              />
-            </div>
-          </div>
-
-          {/* Invoices Ledger */}
-          <SurfaceCard className="overflow-hidden p-0">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
-              <h2 className="font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
-                Recent platform invoices ledger
-              </h2>
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <Link
-                  href={links.payments}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--cd-surface-muted)] px-3.5 font-medium hover:bg-[var(--cd-surface-tinted)]"
-                >
-                  <Wallet className="h-3.5 w-3.5" />
-                  Payments
-                </Link>
-                <Link
-                  href={links.refunds}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--cd-surface-muted)] px-3.5 font-medium hover:bg-[var(--cd-surface-tinted)]"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Refunds
-                </Link>
-                <Link
-                  href={links.coupons}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--cd-surface-muted)] px-3.5 font-medium hover:bg-[var(--cd-surface-tinted)]"
-                >
-                  <BadgePercent className="h-3.5 w-3.5" />
-                  Coupons
-                </Link>
+            <SurfaceCard tone="warm" className="flex flex-col justify-between gap-4 p-6">
+              <div>
+                <h2 className="font-[family-name:var(--cd-font-display)] text-base font-bold text-[var(--cd-text)]">
+                  Collections &amp; past-due watch
+                </h2>
+                <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
+                  Priority accounts in grace retry or trial conversion window.
+                </p>
               </div>
-            </div>
-            {invoices.length === 0 ? (
-              <p className="p-4 text-sm text-[var(--cd-text-muted)]">No invoices issued yet.</p>
-            ) : (
-              <div
-                tabIndex={0}
-                role="region"
-                aria-label="Recent platform invoices"
-                className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
-              >
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-[var(--cd-border)] bg-[var(--cd-surface-muted)] text-[var(--cd-text-muted)]">
-                      <th className="px-4 py-2.5">Invoice #</th>
-                      <th className="px-4 py-2.5">Business</th>
-                      <th className="px-4 py-2.5">Total</th>
-                      <th className="px-4 py-2.5">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {invoices.slice(0, 8).map((inv) => (
-                      <tr
-                        key={inv.id}
-                        className="border-b border-[var(--cd-border)] last:border-b-0"
+              <ul className="flex flex-col gap-2 text-xs">
+                {[...subs]
+                  .sort((a, b) => (a.status === 'past_due' ? -1 : b.status === 'past_due' ? 1 : 0))
+                  .slice(0, 4)
+                  .map((s) => (
+                    <li
+                      key={s.id}
+                      className="flex items-center justify-between gap-2 rounded-[16px] bg-[var(--cd-surface)] p-3 shadow-[var(--cd-shadow-card)]"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-[var(--cd-text)]">
+                          {s.tenant_name}
+                        </p>
+                        <p className="truncate text-[var(--cd-text-muted)]">
+                          {s.plan_name} · {s.billing_period}
+                        </p>
+                      </div>
+                      <StatusPill
+                        tone={
+                          s.status === 'active'
+                            ? 'green'
+                            : s.status === 'trial'
+                              ? 'blue'
+                              : s.status === 'past_due'
+                                ? 'amber'
+                                : 'red'
+                        }
                       >
-                        <td className="px-4 py-2.5 font-mono font-medium">{inv.number}</td>
-                        <td className="px-4 py-2.5">{inv.tenant_name}</td>
-                        <td className="px-4 py-2.5 font-mono">
-                          {formatMasterMoney(inv.total_minor, inv.currency)}
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <StatusPill tone={INV_TONES[inv.status] ?? 'grey'}>{inv.status}</StatusPill>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </SurfaceCard>
-
-          {/* Subscriptions Ledger */}
-          <SurfaceCard>
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[var(--cd-text)]">
-                Subscription statuses
-              </h2>
+                        {s.status}
+                      </StatusPill>
+                    </li>
+                  ))}
+              </ul>
               <Link
                 href={links.subscriptions}
-                className="text-xs font-medium text-[var(--cd-accent-text)] underline"
+                className="inline-flex min-h-[42px] items-center justify-center rounded-full bg-[var(--cd-surface)] text-xs font-semibold text-[var(--cd-accent-text)] shadow-[var(--cd-shadow-card)]"
               >
-                Manage subscriptions
+                Manage all subscriptions
+              </Link>
+            </SurfaceCard>
+          </section>
+
+          {/* Invoices Ledger Cards */}
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-[family-name:var(--cd-font-display)] text-xl font-extrabold text-[var(--cd-text)]">
+                Recent platform invoices ledger
+              </h2>
+              <Link
+                href={links.invoices}
+                className="rounded-full bg-[var(--cd-surface-tinted)] px-3.5 py-1.5 text-xs font-bold text-[var(--cd-accent-text)]"
+              >
+                All invoices
               </Link>
             </div>
-            <ul className="divide-y divide-[var(--cd-border)] text-xs">
-              {subs.map((s) => (
-                <li key={s.id} className="flex items-center justify-between py-2.5">
-                  <span className="font-medium text-[var(--cd-text)]">
-                    {s.tenant_name} · {s.plan_name} ({s.billing_period})
-                  </span>
-                  <StatusPill
-                    tone={
-                      s.status === 'active'
-                        ? 'green'
-                        : s.status === 'trial'
-                          ? 'blue'
-                          : s.status === 'past_due'
-                            ? 'amber'
-                            : 'red'
+            {invoices.length === 0 ? (
+              <SurfaceCard>
+                <p className="text-sm text-[var(--cd-text-muted)]">No invoices issued yet.</p>
+              </SurfaceCard>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {invoices.slice(0, 8).map((inv) => (
+                  <ListCard
+                    key={inv.id}
+                    title={<span className="font-mono">{inv.number}</span>}
+                    subtitle={inv.tenant_name}
+                    metric={formatMasterMoney(inv.total_minor, inv.currency)}
+                    metricSublabel={inv.status}
+                    action={
+                      <StatusPill tone={INV_TONES[inv.status] ?? 'grey'}>{inv.status}</StatusPill>
                     }
-                  >
-                    {s.status}
-                  </StatusPill>
-                </li>
-              ))}
-            </ul>
-          </SurfaceCard>
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </MasterShell>

@@ -3,7 +3,17 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Building2, MessageSquareText, ShieldAlert } from 'lucide-react';
-import { Avatar, PillSearchBar, StatusPill, SurfaceCard, type PillTone } from '@counterdesk/ui';
+import {
+  Avatar,
+  FilterChipRail,
+  ListCard,
+  LoadingRows,
+  PillSearchBar,
+  StatusPill,
+  SurfaceCard,
+  TiltedLabelTag,
+  type PillTone,
+} from '@counterdesk/ui';
 import { MasterShell } from '../../components/master-shell';
 import { useMasterAuth } from '../../lib/master-auth-context';
 import { getMasterWorkspaceLinks } from '../../lib/master-routing';
@@ -55,6 +65,7 @@ export default function SupportOverviewPage() {
   const [data, setData] = useState<SupportOverviewData | null>(null);
   const [tenants, setTenants] = useState<TenantSearchItem[]>([]);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'past_due' | 'suspended' | 'trial' | 'active'>('all');
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -84,6 +95,9 @@ export default function SupportOverviewPage() {
 
   const links = getMasterWorkspaceLinks(me.platform_user.role);
   const filteredTenants = tenants.filter((t) => {
+    if (statusFilter !== 'all' && t.status !== statusFilter) {
+      return false;
+    }
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -99,7 +113,7 @@ export default function SupportOverviewPage() {
       primaryAction={
         <Link
           href={links.notes}
-          className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md bg-[var(--cd-accent)] px-4 text-sm font-medium text-white hover:bg-[var(--cd-accent-hover)]"
+          className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--cd-accent)] px-5 text-sm font-medium text-white hover:bg-[var(--cd-accent-hover)]"
         >
           <MessageSquareText className="h-4 w-4" />
           Write support note
@@ -107,126 +121,124 @@ export default function SupportOverviewPage() {
       }
     >
       {error ? (
-        <div className="mb-4 rounded-md border border-[var(--cd-status-red-fg)] bg-[var(--cd-status-red-bg)] px-4 py-3 text-sm text-[var(--cd-status-red-fg)]">
+        <div className="mb-4 rounded-[18px] border border-[var(--cd-status-red-fg)] bg-[var(--cd-status-red-bg)] px-4 py-3 text-sm text-[var(--cd-status-red-fg)]">
           {error}
         </div>
       ) : null}
 
       {!data ? (
-        <p className="text-sm text-[var(--cd-text-muted)]">Loading support desk...</p>
+        <LoadingRows count={4} />
       ) : (
         <div className="flex flex-col gap-5">
-          {/* Helpdesk Sage Triage Strip */}
-          <SurfaceCard tone="sage" className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
-            <div className="flex flex-wrap items-center gap-4 text-[#083825] dark:text-white">
-              <span>
-                <strong>{tenants.length}</strong> registered businesses
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>
-                <strong>{data.metrics.active_tenants}</strong> active
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>
-                <strong>{data.metrics.trials_ending_soon}</strong> trials ending soon
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>
-                <strong>{data.metrics.past_due_tenants + data.metrics.suspended_tenants}</strong>{' '}
-                flagged
-              </span>
+          {/* Ref 3 Blush + Burgundy Merchant Triage Hero */}
+          <SurfaceCard tone="blush" className="flex flex-col gap-4 p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <TiltedLabelTag tone="burgundy">Merchant Helpdesk Console</TiltedLabelTag>
+                <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold text-[#5C0E1D] dark:text-white">
+                  Instant lookup &amp;{' '}
+                  <span className="font-[family-name:var(--cd-font-serif)] font-normal italic">
+                    read-only
+                  </span>{' '}
+                  support triage
+                </h2>
+              </div>
+              <StatusPill tone="blue">Read-only 30m impersonation enabled</StatusPill>
             </div>
-            <StatusPill tone="blue">Read-only 30m impersonation enabled</StatusPill>
+
+            <div className="grid min-w-0 gap-3 lg:grid-cols-[1fr_auto] lg:items-center">
+              <div className="min-w-0">
+                <PillSearchBar
+                  ariaLabel="Filter businesses by name, email or phone"
+                  value={search}
+                  onChange={setSearch}
+                  placeholder="Search business name, owner email, or phone..."
+                />
+              </div>
+              <div className="min-w-0">
+                <FilterChipRail
+                  ariaLabel="Filter businesses by status"
+                  value={statusFilter}
+                  onChange={setStatusFilter}
+                  options={[
+                    { key: 'all', label: 'All', count: tenants.length },
+                    { key: 'active', label: 'Active', count: data.metrics.active_tenants },
+                    { key: 'trial', label: 'Trial', count: data.metrics.trial_tenants },
+                    { key: 'past_due', label: 'Past due', count: data.metrics.past_due_tenants },
+                    { key: 'suspended', label: 'Suspended', count: data.metrics.suspended_tenants },
+                  ]}
+                />
+              </div>
+            </div>
           </SurfaceCard>
 
-          {/* Split Helpdesk Console */}
-          <div className="grid gap-4 lg:grid-cols-12">
-            <SurfaceCard className="flex flex-col gap-4 lg:col-span-7">
+          {/* Split Helpdesk Console with ListCards */}
+          <div className="grid min-w-0 gap-5 lg:grid-cols-12">
+            <div className="flex min-w-0 flex-col gap-3.5 lg:col-span-8">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2 font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
-                  <Building2 className="h-4 w-4 text-[var(--cd-accent-text)]" />
-                  Business lookup &amp; impersonation
+                <h2 className="flex items-center gap-2 font-[family-name:var(--cd-font-display)] text-xl font-extrabold text-[var(--cd-text)]">
+                  <Building2 className="h-5 w-5 text-[var(--cd-accent-text)]" aria-hidden="true" />
+                  Business lookup &amp; impersonation ({filteredTenants.length})
                 </h2>
                 <Link
                   href={links.tenants}
-                  className="rounded-full bg-[var(--cd-surface-tinted)] px-3 py-1 text-xs font-medium text-[var(--cd-accent-text)]"
+                  className="rounded-full bg-[var(--cd-surface-tinted)] px-3.5 py-1.5 text-xs font-bold text-[var(--cd-accent-text)]"
                 >
                   Full directory
                 </Link>
               </div>
-              <PillSearchBar
-                ariaLabel="Filter businesses by name, email or phone"
-                value={search}
-                onChange={setSearch}
-                placeholder="Search business name, owner email, or phone..."
-              />
-              <div
-                tabIndex={0}
-                role="region"
-                aria-label="Support business directory"
-                className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
-              >
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-[var(--cd-border)] text-[var(--cd-text-muted)]">
-                      <th className="py-2.5 pr-3">Business</th>
-                      <th className="py-2.5 pr-3">Owner contact</th>
-                      <th className="py-2.5 pr-3">Status</th>
-                      <th className="py-2.5">Inspect</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredTenants.slice(0, 8).map((t) => (
-                      <tr key={t.id} className="border-b border-[var(--cd-border)] last:border-b-0">
-                        <td className="py-2.5 pr-3">
-                          <div className="flex items-center gap-2.5">
-                            <Avatar name={t.name} />
-                            <div>
-                              <p className="font-semibold text-[var(--cd-text)]">{t.name}</p>
-                              <p className="text-[var(--cd-text-muted)]">
-                                {t.business_type_label} · {t.plan_name ?? 'Trial'}
-                              </p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-2.5 pr-3 font-mono text-[var(--cd-text-muted)]">
-                          {t.owner_phone ?? t.owner_email ?? '—'}
-                        </td>
-                        <td className="py-2.5 pr-3">
-                          <StatusPill tone={TENANT_TONE[t.status] ?? 'grey'}>{t.status}</StatusPill>
-                        </td>
-                        <td className="py-2.5">
-                          <Link
-                            href={`${links.tenants}/${t.id}`}
-                            className="inline-flex min-h-[38px] items-center rounded-full bg-[var(--cd-surface-muted)] px-3.5 font-medium text-[var(--cd-text)] hover:bg-[var(--cd-surface-tinted)]"
-                          >
-                            Open
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {filteredTenants.slice(0, 8).map((t) => (
+                  <ListCard
+                    key={t.id}
+                    leading={<Avatar name={t.name} tone="blush" />}
+                    title={t.name}
+                    subtitle={
+                      <span>
+                        {t.business_type_label} · {t.plan_name ?? 'Trial'}
+                      </span>
+                    }
+                    footer={
+                      <span className="font-mono text-[11px]">
+                        {t.owner_phone ?? t.owner_email ?? '—'}
+                      </span>
+                    }
+                    action={
+                      <div className="flex items-center gap-2">
+                        <StatusPill tone={TENANT_TONE[t.status] ?? 'grey'}>{t.status}</StatusPill>
+                        <Link
+                          href={`${links.tenants}/${t.id}`}
+                          className="inline-flex min-h-[40px] items-center rounded-full bg-[var(--cd-accent)] px-4 text-xs font-bold text-white"
+                        >
+                          Inspect
+                        </Link>
+                      </div>
+                    }
+                  />
+                ))}
               </div>
-            </SurfaceCard>
+            </div>
 
-            <div className="flex flex-col gap-4 lg:col-span-5">
-              <SurfaceCard>
+            <div className="flex min-w-0 flex-col gap-4 lg:col-span-4">
+              <SurfaceCard tone="warm">
                 <div className="mb-3 flex items-center justify-between">
-                  <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--cd-text)]">
-                    <ShieldAlert className="h-4 w-4 text-[var(--cd-text-muted)]" />
+                  <h2 className="flex items-center gap-2 font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
+                    <ShieldAlert className="h-4 w-4 text-[var(--cd-highlight-text)]" />
                     Accounts needing follow-up
                   </h2>
                 </div>
                 {data.needs_attention.length === 0 ? (
                   <p className="text-sm text-[var(--cd-text-muted)]">No escalated tenant accounts.</p>
                 ) : (
-                  <ul className="divide-y divide-[var(--cd-border)]">
+                  <ul className="flex flex-col gap-2">
                     {data.needs_attention.map((t) => (
-                      <li key={t.id} className="flex items-center justify-between py-2.5 text-sm">
+                      <li
+                        key={t.id}
+                        className="flex items-center justify-between rounded-[16px] bg-[var(--cd-surface)] p-3 text-sm shadow-[var(--cd-shadow-card)]"
+                      >
                         <Link
                           href={`${links.tenants}/${t.id}`}
-                          className="font-medium hover:underline"
+                          className="font-semibold hover:underline"
                         >
                           {t.name}
                         </Link>
@@ -239,12 +251,12 @@ export default function SupportOverviewPage() {
 
               <SurfaceCard>
                 <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-[var(--cd-text)]">
+                  <h2 className="font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
                     Support activity feed
                   </h2>
                   <Link
                     href={links.activity}
-                    className="text-xs font-medium text-[var(--cd-accent-text)] underline"
+                    className="text-xs font-semibold text-[var(--cd-accent-text)] hover:underline"
                   >
                     All activity
                   </Link>

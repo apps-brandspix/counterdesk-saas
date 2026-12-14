@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Input, StatusPill, SurfaceCard, type PillTone } from '@counterdesk/ui';
+import { Button, Input, ListCard, StatusPill, SurfaceCard, type PillTone } from '@counterdesk/ui';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
 import { MasterShell } from '../../../components/master-shell';
 import { formatMasterMoney, minorToInput, parseMoneyToMinor } from '../../../lib/admin-api';
@@ -64,66 +64,49 @@ export default function FinanceRefundsPage() {
         </div>
       ) : null}
 
-      <SurfaceCard className="p-0">
-        <div
-          tabIndex={0}
-          role="region"
-          aria-label="Refundable invoices table"
-          className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
-        >
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-[var(--cd-border)] bg-[var(--cd-bg)] text-[var(--cd-text-muted)]">
-                <th className="px-4 py-3">Invoice</th>
-                <th className="px-4 py-3">Business</th>
-                <th className="px-4 py-3">Total</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoices.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-[var(--cd-text-muted)]">
-                    No paid or refunded invoices found.
-                  </td>
-                </tr>
-              ) : (
-                invoices.map((inv) => (
-                  <tr key={inv.id} className="border-b border-[var(--cd-border)] last:border-b-0">
-                    <td className="px-4 py-3 font-mono font-medium">{inv.number}</td>
-                    <td className="px-4 py-3">{inv.tenant_name}</td>
-                    <td className="px-4 py-3 font-mono">
-                      {formatMasterMoney(inv.total_minor, inv.currency)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusPill tone={INV_TONES[inv.status] ?? 'grey'}>{inv.status}</StatusPill>
-                    </td>
-                    <td className="px-4 py-3">
-                      {inv.status === 'paid' ? (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          onClick={() => {
-                            setTarget(inv);
-                            setAmount(minorToInput(inv.total_minor, inv.currency));
-                            setReason('');
-                          }}
-                          className="min-h-[38px] px-3.5 text-xs"
-                        >
-                          Process refund
-                        </Button>
-                      ) : (
-                        <span className="text-[var(--cd-text-muted)]">Completed</span>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </SurfaceCard>
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Refundable invoices list"
+        className="grid grid-cols-1 gap-3 md:grid-cols-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+      >
+        {invoices.length === 0 ? (
+          <SurfaceCard className="md:col-span-2">
+            <p className="text-center text-sm text-[var(--cd-text-muted)]">
+              No paid or refunded invoices found.
+            </p>
+          </SurfaceCard>
+        ) : (
+          invoices.map((inv) => (
+            <ListCard
+              key={inv.id}
+              title={<span className="font-mono">{inv.number}</span>}
+              subtitle={inv.tenant_name}
+              metric={formatMasterMoney(inv.total_minor, inv.currency)}
+              metricSublabel={inv.status}
+              action={
+                <div className="flex items-center gap-2">
+                  <StatusPill tone={INV_TONES[inv.status] ?? 'grey'}>{inv.status}</StatusPill>
+                  {inv.status === 'paid' ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => {
+                        setTarget(inv);
+                        setAmount(minorToInput(inv.total_minor, inv.currency));
+                        setReason('');
+                      }}
+                      className="min-h-[38px] px-3.5 text-xs"
+                    >
+                      Process refund
+                    </Button>
+                  ) : null}
+                </div>
+              }
+            />
+          ))
+        )}
+      </div>
 
       {target ? (
         <ConfirmDialog

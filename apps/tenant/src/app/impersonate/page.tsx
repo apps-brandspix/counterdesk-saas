@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { SurfaceCard } from '@counterdesk/ui';
+import { SurfaceCard, TiltedLabelTag } from '@counterdesk/ui';
 import { useAuth } from '../../lib/auth-context';
 
 export default function ImpersonateLandingPage() {
@@ -33,12 +33,10 @@ export default function ImpersonateLandingPage() {
   }, [router, startImpersonation]);
 
   return (
-    <main className="flex min-h-[100dvh] items-center justify-center p-6">
-      <SurfaceCard className="w-full max-w-md p-8 text-center">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--cd-text-muted)]">
-          Support Session
-        </p>
-        <p className="mt-2 text-sm font-medium text-[var(--cd-text)]">
+    <main className="flex min-h-[100dvh] items-center justify-center bg-[#06301D] p-6">
+      <SurfaceCard className="w-full max-w-md rounded-[32px] p-8 text-center">
+        <TiltedLabelTag tone="burgundy">Support Session</TiltedLabelTag>
+        <p className="mt-4 font-[family-name:var(--cd-font-display)] text-lg font-bold text-[var(--cd-text)]">
           {error ?? 'Starting read-only support impersonation session...'}
         </p>
       </SurfaceCard>

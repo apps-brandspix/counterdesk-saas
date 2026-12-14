@@ -7,18 +7,23 @@ import { buildWaMeLink } from '@counterdesk/contracts/domain';
 import { canTenant } from '@counterdesk/contracts/permissions';
 import { AppShell } from '../../components/ui/app-shell';
 import {
+  Avatar,
+  AvatarStack,
   Button,
   EmptyState,
   ErrorBanner,
   ForbiddenState,
+  ListCard,
   LoadingRows,
   ModalDialog,
+  PillButton,
   PillSearchBar,
-  StatusPill,
+  StatTile,
   SurfaceCard,
+  TiltedLabelTag,
 } from '../../components/ui/primitives';
 import { useAuth } from '../../lib/auth-context';
-import { formatCustomerMeta, formatMoney, getInitials } from '../../lib/format';
+import { formatCount, formatCustomerMeta, formatMoney } from '../../lib/format';
 import { getWorkspaceLinks } from '../../lib/role-routing';
 
 interface CustomerItem {
@@ -126,13 +131,15 @@ export default function CustomersPage() {
   const countryCode = me.active_tenant?.country_code ?? '91';
   const tz = me.active_tenant?.timezone ?? 'UTC';
 
+  const totalDueMinor = items.reduce((sum, c) => sum + c.balance_due_minor, 0);
+
   return (
     <AppShell
       title="Customers"
       primaryAction={
         canTenant(me.role, 'customers.create') ? (
-          <Button
-            variant="primary"
+          <PillButton
+            variant="orange"
             withArrow
             onClick={() => {
               createKeyRef.current = crypto.randomUUID();
@@ -141,7 +148,7 @@ export default function CustomersPage() {
           >
             <Plus className="h-4 w-4" />
             New customer
-          </Button>
+          </PillButton>
         ) : null
       }
     >
@@ -149,6 +156,37 @@ export default function CustomersPage() {
         <ForbiddenState />
       ) : (
         <div className="flex flex-col gap-5">
+          {/* Hero Moment: Ref 2 Forest Stage + AvatarStack + Total Dues StatTile */}
+          <section className="grid grid-cols-1 gap-4 lg:grid-cols-[1.35fr_0.65fr]">
+            <SurfaceCard tone="dark" className="flex flex-col justify-between gap-4 p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <TiltedLabelTag tone="mint">Customer Directory</TiltedLabelTag>
+                  <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold text-white sm:text-3xl">
+                    Every visit, card &amp;{' '}
+                    <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#B7E8C0]">
+                      WhatsApp
+                    </span>{' '}
+                    thread
+                  </h2>
+                </div>
+              </div>
+              <AvatarStack
+                dark
+                headline={String(items.length)}
+                names={items.slice(0, 4).map((c) => c.name)}
+                extraLabel={items.length > 4 ? `+${items.length - 4}` : undefined}
+                caption="customers in view"
+              />
+            </SurfaceCard>
+            <StatTile
+              label="Outstanding balance"
+              value={formatMoney(totalDueMinor, currency)}
+              sublabel={`${formatCount(items.filter((c) => c.balance_due_minor > 0).length, 'customer', 'customers')} with dues`}
+              tone="peach"
+            />
+          </section>
+
           <PillSearchBar
             value={query}
             onChange={setQuery}
@@ -166,59 +204,58 @@ export default function CustomersPage() {
               description="Add your first customer to start booking appointments and creating service cards."
               action={
                 canTenant(me.role, 'customers.create') ? (
-                  <Button variant="primary" withArrow onClick={() => setCreateOpen(true)}>
+                  <PillButton variant="orange" withArrow onClick={() => setCreateOpen(true)}>
                     + New customer
-                  </Button>
+                  </PillButton>
                 ) : null
               }
             />
           ) : (
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
               {items.map((cust) => (
                 <li key={cust.id}>
-                  <SurfaceCard className="flex h-full items-center justify-between gap-3 p-4 transition-colors hover:border-[var(--cd-border-strong)]">
-                    <Link
-                      href={`${getWorkspaceLinks(me.role).customers}/${cust.id}`}
-                      className="flex min-w-0 flex-1 items-center gap-3"
-                    >
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--cd-accent-subtle)] text-xs font-semibold text-[var(--cd-accent-text)]">
-                        {getInitials(cust.name)}
+                  <ListCard
+                    leading={<Avatar name={cust.name} tone="mint" />}
+                    title={
+                      <Link
+                        href={`${getWorkspaceLinks(me.role).customers}/${cust.id}`}
+                        className="hover:underline"
+                      >
+                        {cust.name}
+                      </Link>
+                    }
+                    subtitle={<span className="font-mono">{cust.phone_e164}</span>}
+                    metric={
+                      cust.balance_due_minor > 0
+                        ? formatMoney(cust.balance_due_minor, currency)
+                        : `${cust.visit_count}`
+                    }
+                    metricSublabel={
+                      cust.balance_due_minor > 0 ? 'Balance due' : `${cust.card_count} cards`
+                    }
+                    footer={
+                      <span>
+                        {formatCustomerMeta({
+                          visitCount: cust.visit_count,
+                          cardCount: cust.card_count,
+                          lastVisitAt: cust.last_visit_at,
+                          timeZone: tz,
+                        })}
                       </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="truncate text-sm font-semibold text-[var(--cd-text)]">
-                            {cust.name}
-                          </p>
-                          {cust.balance_due_minor > 0 ? (
-                            <StatusPill tone="amber">
-                              {formatMoney(cust.balance_due_minor, currency)} due
-                            </StatusPill>
-                          ) : null}
-                        </div>
-                        <p className="mt-0.5 truncate font-mono text-xs text-[var(--cd-text-muted)]">
-                          {cust.phone_e164}
-                        </p>
-                        <p className="mt-0.5 truncate text-xs text-[var(--cd-text-muted)]">
-                          {formatCustomerMeta({
-                            visitCount: cust.visit_count,
-                            cardCount: cust.card_count,
-                            lastVisitAt: cust.last_visit_at,
-                            timeZone: tz,
-                          })}
-                        </p>
-                      </div>
-                    </Link>
-
-                    <a
-                      href={buildWaMeLink(cust.phone_e164, `Hello ${cust.name},`, countryCode)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Message ${cust.name} on WhatsApp`}
-                      className="inline-flex h-12 w-12 min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] text-[var(--cd-accent-text)] transition-colors hover:border-[var(--cd-accent)] hover:bg-[var(--cd-accent)] hover:text-white"
-                    >
-                      <MessageSquare className="h-4 w-4" />
-                    </a>
-                  </SurfaceCard>
+                    }
+                    action={
+                      <a
+                        href={buildWaMeLink(cust.phone_e164, `Hello ${cust.name},`, countryCode)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Message ${cust.name} on WhatsApp`}
+                        className="inline-flex h-11 min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--cd-cta)] px-3.5 text-xs font-bold text-white shadow-[var(--cd-shadow-orange)] transition-transform hover:-translate-y-0.5"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>WhatsApp</span>
+                      </a>
+                    }
+                  />
                 </li>
               ))}
             </ul>

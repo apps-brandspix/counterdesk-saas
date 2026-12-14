@@ -3,7 +3,15 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Button, Input, SurfaceCard } from '@counterdesk/ui';
+import { ArrowLeft, ShieldCheck } from 'lucide-react';
+import {
+  CounterHeroPeekIllustration,
+  Input,
+  OverlapHeroCard,
+  PillButton,
+  SparkleDivider,
+  TiltedLabelTag,
+} from '@counterdesk/ui';
 import { masterRequest } from '../../lib/admin-api';
 import { useMasterAuth } from '../../lib/master-auth-context';
 import { getMasterHomeRoute } from '../../lib/master-routing';
@@ -92,12 +100,13 @@ export default function MasterLoginPage() {
 
   return (
     <main className="grid min-h-[100dvh] bg-[var(--cd-bg)] lg:grid-cols-2">
-      <section className="hidden flex-col justify-between bg-[var(--cd-rail-bg)] p-12 text-[var(--cd-rail-fg)] lg:flex">
+      {/* Ref 3 Burgundy + Blush Editorial Stage */}
+      <section className="relative hidden flex-col justify-between overflow-hidden bg-[#5C0E1D] bg-[radial-gradient(circle_at_top_right,rgba(243,217,214,0.2),transparent_55%)] p-12 text-white lg:flex">
         <div>
-          <div className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5">
+          <div className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/10 px-4 py-2 backdrop-blur-md">
             <span
               aria-hidden="true"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--cd-accent)] font-[family-name:var(--cd-font-display)] text-xs font-bold text-white"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#F3D9D6] font-[family-name:var(--cd-font-display)] text-xs font-extrabold text-[#5C0E1D]"
             >
               CD
             </span>
@@ -105,51 +114,112 @@ export default function MasterLoginPage() {
               Counter Desk Master
             </p>
           </div>
-          <h2 className="mt-10 max-w-md font-[family-name:var(--cd-font-display)] text-4xl font-bold leading-tight text-white">
-            Platform operations, billing, and tenant health.
-          </h2>
-          <p className="mt-4 max-w-sm text-sm leading-relaxed text-[var(--cd-rail-muted)]">
-            Protected console for super-admin, support, and finance teams with mandatory TOTP multi-factor authentication.
-          </p>
+
+          <div className="mt-10">
+            <TiltedLabelTag tone="blush">Platform Governance</TiltedLabelTag>
+            <h2 className="mt-4 max-w-md font-[family-name:var(--cd-font-display)] text-5xl font-extrabold leading-[1.02] text-white">
+              Platform{' '}
+              <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#F3D9D6]">
+                operations
+              </span>
+              , billing &amp; health.
+            </h2>
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/80">
+              Protected console for super-admin, support, and finance teams with mandatory TOTP
+              multi-factor authentication.
+            </p>
+          </div>
         </div>
-        <p className="text-xs text-[var(--cd-rail-muted)]">Every administrative action is recorded in the audit log.</p>
+
+        {/* Tilted Editorial Mosaic + Overlapping Blush Card (Ref 3 + Ref 2) */}
+        <div className="relative my-6">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -left-4 top-2 w-44 -rotate-6 rounded-[24px] bg-[#8B1A2E] p-3.5 text-white shadow-2xl"
+          >
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#F3D9D6]">
+              ✦ Audit Stream
+            </span>
+            <p className="mt-1 font-mono text-xs font-bold">100% signed</p>
+          </div>
+          <OverlapHeroCard
+            tone="blush"
+            className="relative z-10 mx-auto max-w-md"
+            peekContent={
+              <CounterHeroPeekIllustration variant="burgundy" className="h-36 w-52" />
+            }
+          >
+            <div className="flex items-center justify-between text-xs font-bold text-[#5C0E1D]">
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="h-4 w-4 text-[#8B1A2E]" aria-hidden="true" />
+                TOTP MFA Enforced
+              </span>
+              <span className="rounded-full bg-[#8B1A2E] px-2.5 py-0.5 text-white">
+                /admin/v1
+              </span>
+            </div>
+            <p className="mt-2 font-[family-name:var(--cd-font-display)] text-xl font-extrabold text-[#5C0E1D]">
+              &ldquo;Every admin action audited.&rdquo;
+            </p>
+          </OverlapHeroCard>
+        </div>
+
+        <p className="text-xs text-white/70">
+          Separate token realm · Zero tenant-secret overlap.
+        </p>
       </section>
 
-      <section className="flex items-center justify-center p-4 sm:p-8">
-        <div className="w-full max-w-md">
-          <div className="mb-4">
+      <section className="flex flex-col items-center justify-center p-5 sm:p-10">
+        <div className="cd-animate-in w-full max-w-md">
+          {/* Mobile Ref 3 Burgundy + Blush Editorial Banner */}
+          <div className="mb-5 rounded-[28px] bg-[#5C0E1D] p-5 text-white shadow-[var(--cd-shadow-float)] lg:hidden">
+            <TiltedLabelTag tone="blush">Platform Governance</TiltedLabelTag>
+            <p className="mt-2.5 font-[family-name:var(--cd-font-display)] text-xl font-extrabold leading-tight">
+              Platform{' '}
+              <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#F3D9D6]">
+                operations
+              </span>{' '}
+              &amp; TOTP security
+            </p>
+          </div>
+          <div className="mb-5">
             <a
               href="/login"
-              className="inline-flex min-h-[44px] items-center rounded-full px-3 text-xs font-medium text-[var(--cd-text-muted)] hover:bg-[var(--cd-surface)] hover:text-[var(--cd-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface)] px-4 text-xs font-semibold text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
             >
-              ← All sign-in options
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>All sign-in options</span>
             </a>
           </div>
 
-          <SurfaceCard className="p-6 sm:p-7">
-            <div className="mb-5 border-b border-[var(--cd-border)] pb-4">
-              <h1 className="font-[family-name:var(--cd-font-display)] text-2xl font-bold text-[var(--cd-text)]">
-                Counter Desk Master
+          <div className="rounded-[32px] border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] p-6 shadow-[var(--cd-shadow-float)] sm:p-8">
+            <div className="mb-5 pb-2">
+              <TiltedLabelTag tone="burgundy">Master Realm</TiltedLabelTag>
+              <h1 className="mt-3 font-[family-name:var(--cd-font-display)] text-3xl font-extrabold text-[var(--cd-text)]">
+                Counter Desk{' '}
+                <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[var(--cd-accent-text)]">
+                  Master
+                </span>
               </h1>
               <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
                 Platform staff sign-in · TOTP MFA required
               </p>
               {me ? (
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] px-3 py-2 text-xs">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[20px] border border-[var(--cd-border)] bg-[var(--cd-surface-tinted)] px-3.5 py-2.5 text-xs">
                   <span className="text-[var(--cd-text)]">
                     Active: <strong>{me.platform_user.name}</strong> ({me.platform_user.role})
                   </span>
                   <div className="flex items-center gap-2">
                     <Link
                       href={getMasterHomeRoute(me.platform_user.role)}
-                      className="font-medium text-[var(--cd-accent-text)] underline"
+                      className="font-bold text-[var(--cd-accent-text)] underline"
                     >
                       Open workspace
                     </Link>
                     <button
                       type="button"
                       onClick={() => void logout()}
-                      className="font-medium text-[var(--cd-text)] underline"
+                      className="font-semibold text-[var(--cd-text)] underline"
                     >
                       Sign out
                     </button>
@@ -158,10 +228,12 @@ export default function MasterLoginPage() {
               ) : null}
             </div>
 
+            <SparkleDivider className="mb-5" />
+
             {error ? (
               <div
                 role="alert"
-                className="mb-4 rounded-[var(--cd-radius-md)] border border-[var(--cd-status-red-fg)] bg-[var(--cd-status-red-bg)] px-3.5 py-2.5 text-xs text-[var(--cd-status-red-fg)]"
+                className="mb-4 rounded-[20px] border border-[var(--cd-status-red-fg)]/30 bg-[var(--cd-status-red-bg)] px-4 py-3 text-xs font-semibold text-[var(--cd-status-red-fg)]"
               >
                 {error}
               </div>
@@ -170,10 +242,14 @@ export default function MasterLoginPage() {
             {!pendingToken ? (
               <form onSubmit={handleLogin} className="flex flex-col gap-4">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--cd-text-muted)]">
+                  <label
+                    htmlFor="master-email"
+                    className="mb-1.5 block text-xs font-semibold text-[var(--cd-text-muted)]"
+                  >
                     Staff email
                   </label>
                   <Input
+                    id="master-email"
                     type="email"
                     required
                     value={email}
@@ -182,10 +258,14 @@ export default function MasterLoginPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--cd-text-muted)]">
+                  <label
+                    htmlFor="master-password"
+                    className="mb-1.5 block text-xs font-semibold text-[var(--cd-text-muted)]"
+                  >
                     Password
                   </label>
                   <Input
+                    id="master-password"
                     type="password"
                     required
                     value={password}
@@ -193,10 +273,14 @@ export default function MasterLoginPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--cd-text-muted)]">
+                  <label
+                    htmlFor="master-totp"
+                    className="mb-1.5 block text-xs font-semibold text-[var(--cd-text-muted)]"
+                  >
                     Authenticator code (if MFA already enabled)
                   </label>
                   <Input
+                    id="master-totp"
                     type="text"
                     inputMode="numeric"
                     maxLength={6}
@@ -206,19 +290,25 @@ export default function MasterLoginPage() {
                     className="font-mono"
                   />
                 </div>
-                <Button type="submit" variant="primary" withArrow disabled={submitting}>
+                <PillButton
+                  type="submit"
+                  variant="burgundy"
+                  withArrow
+                  disabled={submitting}
+                  className="w-full justify-between"
+                >
                   {submitting ? 'Signing in...' : 'Sign in'}
-                </Button>
+                </PillButton>
               </form>
             ) : (
               <form onSubmit={handleVerifyMfa} className="flex flex-col gap-4">
                 {setupSecret ? (
-                  <div className="rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-3.5 text-xs">
-                    <p className="font-semibold text-[var(--cd-text)]">Configure authenticator app</p>
+                  <div className="rounded-[22px] border border-[var(--cd-border)] bg-[var(--cd-surface-tinted)] p-4 text-xs">
+                    <p className="font-bold text-[var(--cd-text)]">Configure authenticator app</p>
                     <p className="mt-1 text-[var(--cd-text-muted)]">
                       Add this secret key to Google Authenticator / 1Password:
                     </p>
-                    <p className="mt-1 break-all font-mono font-semibold text-[var(--cd-text)]">
+                    <p className="mt-1.5 break-all font-mono font-semibold text-[var(--cd-text)]">
                       {setupSecret}
                     </p>
                     {otpAuthUri ? (
@@ -229,10 +319,14 @@ export default function MasterLoginPage() {
                   </div>
                 ) : null}
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[var(--cd-text-muted)]">
+                  <label
+                    htmlFor="master-totp-verify"
+                    className="mb-1.5 block text-xs font-semibold text-[var(--cd-text-muted)]"
+                  >
                     6-digit TOTP code
                   </label>
                   <Input
+                    id="master-totp-verify"
                     type="text"
                     inputMode="numeric"
                     pattern="\d{6}"
@@ -244,12 +338,18 @@ export default function MasterLoginPage() {
                     className="font-mono text-base tracking-widest"
                   />
                 </div>
-                <Button type="submit" variant="primary" withArrow disabled={submitting}>
+                <PillButton
+                  type="submit"
+                  variant="burgundy"
+                  withArrow
+                  disabled={submitting}
+                  className="w-full justify-between"
+                >
                   {submitting ? 'Verifying...' : 'Verify MFA'}
-                </Button>
+                </PillButton>
               </form>
             )}
-          </SurfaceCard>
+          </div>
         </div>
       </section>
     </main>

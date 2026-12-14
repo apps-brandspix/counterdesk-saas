@@ -2,7 +2,17 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { canPlatform, type PlatformRole } from '@counterdesk/contracts/permissions';
-import { Avatar, Button, Input, Select, StatusPill, SurfaceCard } from '@counterdesk/ui';
+import {
+  Avatar,
+  AvatarStack,
+  Button,
+  Input,
+  ListCard,
+  Select,
+  StatusPill,
+  SurfaceCard,
+  TiltedLabelTag,
+} from '@counterdesk/ui';
 import { MasterShell } from '../../components/master-shell';
 import { useMasterAuth } from '../../lib/master-auth-context';
 
@@ -60,26 +70,45 @@ export default function MasterPlatformUsersPage() {
   if (me && !canPlatform(me.platform_user.role, 'platform_users.view')) {
     return (
       <MasterShell title="Platform users">
-        <div className="rounded-lg border border-[var(--cd-border)] bg-[var(--cd-surface)] p-6 text-sm">
+        <SurfaceCard tone="warm" className="p-6 text-sm">
           <h2 className="font-semibold">Access restricted</h2>
           <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
             Platform user administration is restricted to Super Admins.
           </p>
-        </div>
+        </SurfaceCard>
       </MasterShell>
     );
   }
 
   return (
     <MasterShell title="Platform users">
+      <SurfaceCard tone="dark" className="mb-5 flex flex-wrap items-center justify-between gap-4 p-6">
+        <div>
+          <TiltedLabelTag tone="blush">Governance Staff</TiltedLabelTag>
+          <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold text-white sm:text-3xl">
+            Platform{' '}
+            <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#F3D9D6]">
+              operators
+            </span>{' '}
+            &amp; MFA status
+          </h2>
+        </div>
+        <AvatarStack
+          dark
+          headline={String(users.length)}
+          names={users.slice(0, 4).map((u) => u.name)}
+          caption="platform staff seats"
+        />
+      </SurfaceCard>
+
       {error ? (
-        <div className="mb-4 rounded-md border border-[var(--cd-status-red-fg)] bg-[var(--cd-status-red-bg)] px-4 py-3 text-sm text-[var(--cd-status-red-fg)]">
+        <div className="mb-4 rounded-[20px] border border-[var(--cd-status-red-fg)] bg-[var(--cd-status-red-bg)] px-4 py-3 text-sm text-[var(--cd-status-red-fg)]">
           {error}
         </div>
       ) : null}
 
       {canManage ? (
-        <SurfaceCard className="mb-5">
+        <SurfaceCard tone="warm" className="mb-5">
           <form onSubmit={handleInvite} className="grid gap-3 sm:grid-cols-5">
             <Input
               required
@@ -94,10 +123,7 @@ export default function MasterPlatformUsersPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
-            <Select
-              value={role}
-              onChange={(e) => setRole(e.target.value as PlatformRole)}
-            >
+            <Select value={role} onChange={(e) => setRole(e.target.value as PlatformRole)}>
               <option value="support">Support</option>
               <option value="finance">Finance</option>
               <option value="super_admin">Super admin</option>
@@ -110,59 +136,39 @@ export default function MasterPlatformUsersPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <Button type="submit" variant="primary" withArrow>
+            <Button type="submit" variant="burgundy" withArrow>
               Add staff
             </Button>
           </form>
         </SurfaceCard>
       ) : null}
 
-      <SurfaceCard className="overflow-hidden p-0">
-        <div
-          tabIndex={0}
-          role="region"
-          aria-label="Platform users table"
-          className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
-        >
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-[var(--cd-border)] bg-[var(--cd-surface-muted)] text-[var(--cd-text-muted)]">
-                <th className="px-4 py-3.5">Name</th>
-                <th className="px-4 py-3.5">Email</th>
-                <th className="px-4 py-3.5">Role</th>
-                <th className="px-4 py-3.5">MFA</th>
-                <th className="px-4 py-3.5">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((u) => (
-                <tr key={u.id} className="border-b border-[var(--cd-border)] last:border-b-0 hover:bg-[var(--cd-surface-muted)]">
-                  <td className="px-4 py-3 font-medium">
-                    <span className="inline-flex items-center gap-2.5">
-                      <Avatar name={u.name} />
-                      <span>{u.name}</span>
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 font-mono">{u.email}</td>
-                  <td className="px-4 py-3">
-                    <StatusPill tone="blue">{u.role}</StatusPill>
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusPill tone={u.mfa_enabled ? 'green' : 'amber'}>
-                      {u.mfa_enabled ? 'Enabled' : 'Pending'}
-                    </StatusPill>
-                  </td>
-                  <td className="px-4 py-3 capitalize">
-                    <StatusPill tone={u.status === 'active' ? 'green' : 'grey'}>
-                      {u.status}
-                    </StatusPill>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </SurfaceCard>
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Platform users list"
+        className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+      >
+        {users.map((u) => (
+          <ListCard
+            key={u.id}
+            leading={<Avatar name={u.name} tone="blush" />}
+            title={u.name}
+            subtitle={<span className="font-mono">{u.email}</span>}
+            footer={
+              <div className="flex items-center gap-2">
+                <StatusPill tone="blue">{u.role}</StatusPill>
+                <StatusPill tone={u.mfa_enabled ? 'green' : 'amber'}>
+                  {u.mfa_enabled ? 'MFA Enabled' : 'MFA Pending'}
+                </StatusPill>
+              </div>
+            }
+            action={
+              <StatusPill tone={u.status === 'active' ? 'green' : 'grey'}>{u.status}</StatusPill>
+            }
+          />
+        ))}
+      </div>
     </MasterShell>
   );
 }

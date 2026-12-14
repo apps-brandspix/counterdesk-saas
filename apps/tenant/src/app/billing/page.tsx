@@ -9,9 +9,13 @@ import {
   ErrorBanner,
   ForbiddenState,
   Input,
+  ListCard,
   LoadingRows,
+  PillButton,
+  SegmentedArcGauge,
   StatusPill,
   SurfaceCard,
+  TiltedLabelTag,
 } from '../../components/ui/primitives';
 import { API_BASE_URL } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
@@ -236,17 +240,22 @@ export default function BillingPage() {
         <LoadingRows count={4} />
       ) : (
         <div className="flex flex-col gap-5">
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
             <SurfaceCard tone="dark" className="flex flex-wrap items-center justify-between gap-4 p-6">
               <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-white/70">
-                  Current subscription
-                </p>
-                <h2 className="mt-1 font-[family-name:var(--cd-font-display)] text-2xl font-bold text-white">
-                  {overview.subscription.plan_name} ({overview.subscription.billing_period})
+                <TiltedLabelTag tone="mint">Current subscription</TiltedLabelTag>
+                <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-3xl font-extrabold text-white">
+                  {overview.subscription.plan_name}{' '}
+                  <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#B7E8C0]">
+                    ({overview.subscription.billing_period})
+                  </span>
                 </h2>
-                <p className="mt-1 text-xs text-[#6ee7b7]">
-                  Period ends {formatDateInZone(String(overview.subscription.current_period_end), me.active_tenant?.timezone ?? 'UTC')}
+                <p className="mt-1.5 text-xs text-[#B7E8C0]">
+                  Period ends{' '}
+                  {formatDateInZone(
+                    String(overview.subscription.current_period_end),
+                    me.active_tenant?.timezone ?? 'UTC',
+                  )}
                 </p>
               </div>
               <StatusPill tone={overview.subscription.status === 'active' ? 'green' : 'blue'}>
@@ -255,18 +264,18 @@ export default function BillingPage() {
             </SurfaceCard>
 
             <SurfaceCard className="flex flex-col justify-center gap-4">
-              <h2 className="font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
-                Usage against limits
-              </h2>
+              <SegmentedArcGauge
+                value={overview.usage.appointments_this_month}
+                max={Math.max(1, overview.limits.max_appointments_per_month ?? 1500)}
+                displayValue={overview.usage.appointments_this_month}
+                eyebrow="Monthly appts"
+                label={`Limit ${overview.limits.max_appointments_per_month ?? '∞'}`}
+                tone="highlight"
+              />
               <UsageRow
                 label="Team users"
                 current={overview.usage.users}
                 max={overview.limits.max_users}
-              />
-              <UsageRow
-                label="Appointments this month"
-                current={overview.usage.appointments_this_month}
-                max={overview.limits.max_appointments_per_month}
               />
               <UsageRow
                 label="Open service cards"
@@ -278,7 +287,7 @@ export default function BillingPage() {
 
           <SurfaceCard>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-[family-name:var(--cd-font-display)] text-lg font-bold text-[var(--cd-text)]">
+              <h2 className="font-[family-name:var(--cd-font-display)] text-xl font-extrabold text-[var(--cd-text)]">
                 Choose a plan
               </h2>
               <div className="flex flex-wrap items-center gap-2">
@@ -292,9 +301,9 @@ export default function BillingPage() {
                   <button
                     type="button"
                     onClick={() => setPeriod('month')}
-                    className={`min-h-[40px] rounded-full px-4 text-xs font-semibold transition-colors ${
+                    className={`min-h-[40px] rounded-full px-4 text-xs font-bold transition-colors ${
                       period === 'month'
-                        ? 'bg-[var(--cd-accent)] text-white shadow-sm'
+                        ? 'bg-[var(--cd-orange)] text-[#1D1F1E] shadow-sm'
                         : 'text-[var(--cd-text-muted)]'
                     }`}
                   >
@@ -303,9 +312,9 @@ export default function BillingPage() {
                   <button
                     type="button"
                     onClick={() => setPeriod('year')}
-                    className={`min-h-[40px] rounded-full px-4 text-xs font-semibold transition-colors ${
+                    className={`min-h-[40px] rounded-full px-4 text-xs font-bold transition-colors ${
                       period === 'year'
-                        ? 'bg-[var(--cd-accent)] text-white shadow-sm'
+                        ? 'bg-[var(--cd-orange)] text-[#1D1F1E] shadow-sm'
                         : 'text-[var(--cd-text-muted)]'
                     }`}
                   >
@@ -323,26 +332,24 @@ export default function BillingPage() {
                 return (
                   <div
                     key={plan.id}
-                    className={`flex flex-col justify-between gap-4 rounded-[20px] p-5 transition-all ${
+                    className={`cd-hover-lift flex flex-col justify-between gap-4 rounded-[28px] p-6 transition-all ${
                       isCurrent
-                        ? 'border-2 border-[var(--cd-accent)] bg-[var(--cd-surface-tinted)] shadow-[var(--cd-shadow-card)]'
-                        : 'bg-[var(--cd-surface-muted)]'
+                        ? 'bg-[var(--cd-surface-sage)] text-[#06301D] shadow-[var(--cd-shadow-float)] dark:text-white'
+                        : 'bg-[var(--cd-surface-warm)]'
                     }`}
                   >
                     <div>
                       <div className="flex items-center justify-between">
-                        <h3 className="font-[family-name:var(--cd-font-display)] text-base font-bold text-[var(--cd-text)]">
+                        <h3 className="font-[family-name:var(--cd-font-display)] text-lg font-extrabold">
                           {plan.name}
                         </h3>
                         {isCurrent ? <StatusPill tone="green">Current</StatusPill> : null}
                       </div>
-                      <p className="mt-2 font-[family-name:var(--cd-font-display)] text-2xl font-bold tabular-nums text-[var(--cd-text)]">
+                      <p className="mt-3 font-[family-name:var(--cd-font-display)] text-3xl font-extrabold tabular-nums">
                         {formatMoney(priceMinor, plan.currency)}{' '}
-                        <span className="text-xs font-normal text-[var(--cd-text-muted)]">
-                          / {period}
-                        </span>
+                        <span className="text-xs font-medium opacity-75">/ {period}</span>
                       </p>
-                      <ul className="mt-4 space-y-1.5 text-xs text-[var(--cd-text-muted)]">
+                      <ul className="mt-4 space-y-1.5 text-xs opacity-85">
                         <li>Users: {plan.limits.max_users ?? 'Unlimited'}</li>
                         <li>
                           Appointments / mo: {plan.limits.max_appointments_per_month ?? 'Unlimited'}
@@ -352,13 +359,13 @@ export default function BillingPage() {
                     </div>
 
                     {canTenant(me.role, 'billing.manage') ? (
-                      <Button
-                        variant={isCurrent ? 'secondary' : 'primary'}
+                      <PillButton
+                        variant={isCurrent ? 'secondary' : 'orange'}
                         withArrow={!isCurrent}
                         onClick={() => void handleCheckout(plan.code)}
                       >
                         {isCurrent ? 'Renew plan' : 'Select plan'}
-                      </Button>
+                      </PillButton>
                     ) : null}
                   </div>
                 );
@@ -367,36 +374,31 @@ export default function BillingPage() {
           </SurfaceCard>
 
           <SurfaceCard>
-            <h2 className="mb-3 font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">
+            <h2 className="mb-3 font-[family-name:var(--cd-font-display)] text-lg font-extrabold text-[var(--cd-text)]">
               GST subscription invoices ({invoices.length})
             </h2>
             {invoices.length === 0 ? (
               <p className="text-sm text-[var(--cd-text-muted)]">No invoices issued yet.</p>
             ) : (
-              <ul className="flex flex-col gap-2">
+              <ul className="flex flex-col gap-3">
                 {invoices.map((inv) => (
-                  <li
-                    key={inv.id}
-                    className="flex items-center justify-between gap-3 rounded-[18px] bg-[var(--cd-surface-muted)] px-4 py-3"
-                  >
-                    <div>
-                      <p className="font-mono text-sm font-semibold text-[var(--cd-text)]">
-                        {inv.number}
-                      </p>
-                      <p className="text-xs text-[var(--cd-text-muted)]">
-                        {formatDateInZone(String(inv.issued_at), me.active_tenant?.timezone ?? 'UTC')} · Tax{' '}
-                        {formatMoney(inv.tax_minor, inv.currency)} · Total{' '}
-                        {formatMoney(inv.total_minor, inv.currency)}
-                      </p>
-                    </div>
-                    <Button
-                      variant="secondary"
-                      className="min-h-[42px] px-3.5 text-xs"
-                      onClick={() => void handleDownloadInvoice(inv.id, inv.number)}
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      PDF
-                    </Button>
+                  <li key={inv.id}>
+                    <ListCard
+                      title={<span className="font-mono">{inv.number}</span>}
+                      subtitle={`${formatDateInZone(String(inv.issued_at), me.active_tenant?.timezone ?? 'UTC')} · Tax ${formatMoney(inv.tax_minor, inv.currency)}`}
+                      metric={formatMoney(inv.total_minor, inv.currency)}
+                      metricSublabel={inv.status}
+                      action={
+                        <PillButton
+                          variant="secondary"
+                          className="min-h-[42px] px-4 text-xs"
+                          onClick={() => void handleDownloadInvoice(inv.id, inv.number)}
+                        >
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                          PDF
+                        </PillButton>
+                      }
+                    />
                   </li>
                 ))}
               </ul>

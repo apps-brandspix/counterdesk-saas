@@ -23,18 +23,22 @@ import {
   EmptyState,
   ErrorBanner,
   FilterChipRail,
+  ListCard,
   LoadingRows,
   ModalDialog,
+  PillButton,
   PillSearchBar,
+  SegmentedArcGauge,
   SegmentedProgress,
   StatusPill,
   SurfaceCard,
+  TiltedLabelTag,
   type PillTone,
 } from '../../components/ui/primitives';
 import { ApiClientError } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
 import { getWorkspaceLinks } from '../../lib/role-routing';
-import { formatDateInZone, formatMoney, parseMoneyToMinor } from '../../lib/format';
+import { formatCount, formatDateInZone, formatMoney, parseMoneyToMinor } from '../../lib/format';
 
 interface ServiceCardItem {
   id: string;
@@ -248,19 +252,77 @@ function CardsPageContent() {
   const getStatusLabel = (key: CardStatusKey) =>
     statuses.find((s) => s.key === key)?.label ?? key;
 
+  const readyCount = items.filter((c) => c.status === 'ready').length;
+  const activeCount = items.filter((c) => c.status !== 'closed').length;
+  const totalBalanceMinor = items.reduce((sum, c) => sum + c.balance_minor, 0);
+
   return (
     <AppShell
       title={`${cardLabel}s`}
       primaryAction={
         canCreateCard ? (
-          <Button variant="primary" withArrow onClick={openCreateModal}>
+          <PillButton variant="orange" withArrow onClick={openCreateModal}>
             <Plus className="h-4 w-4" />
             New card
-          </Button>
+          </PillButton>
         ) : null
       }
     >
       <div className="flex flex-col gap-5">
+        {/* Hero Moment: Ref 1 Segmented Gauge + Ref 2 Mint/Forest Queue Overview */}
+        <section className="grid grid-cols-1 gap-4 lg:grid-cols-[1.3fr_0.7fr]">
+          <SurfaceCard tone="sage" className="flex flex-col justify-between gap-4 p-6">
+            <div>
+              <TiltedLabelTag tone="dark">{preset?.label ?? 'Service Desk'}</TiltedLabelTag>
+              <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold tracking-tight text-[#06301D] dark:text-white sm:text-3xl">
+                Track every{' '}
+                <span className="font-[family-name:var(--cd-font-serif)] font-normal italic">
+                  {cardLabel.toLowerCase()}
+                </span>{' '}
+                from intake to pickup
+              </h2>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="rounded-[20px] bg-[var(--cd-surface)] p-3.5 shadow-[var(--cd-shadow-card)]">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--cd-text-muted)]">
+                  Active
+                </p>
+                <p className="mt-1 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold text-[var(--cd-text)]">
+                  {activeCount}
+                </p>
+              </div>
+              <div className="rounded-[20px] bg-[var(--cd-surface)] p-3.5 shadow-[var(--cd-shadow-card)]">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--cd-text-muted)]">
+                  Ready
+                </p>
+                <p className="mt-1 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold text-[var(--cd-accent-text)]">
+                  {readyCount}
+                </p>
+              </div>
+              <div className="rounded-[20px] bg-[var(--cd-surface)] p-3.5 shadow-[var(--cd-shadow-card)]">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--cd-text-muted)]">
+                  Balance due
+                </p>
+                <p className="mt-1 truncate font-[family-name:var(--cd-font-display)] text-xl font-extrabold text-[var(--cd-orange-text)]">
+                  {formatMoney(totalBalanceMinor, currency)}
+                </p>
+              </div>
+            </div>
+          </SurfaceCard>
+
+          <SurfaceCard className="flex flex-col justify-center">
+            <SegmentedArcGauge
+              value={readyCount}
+              max={Math.max(1, activeCount)}
+              displayValue={`${readyCount}/${activeCount}`}
+              eyebrow="Ready share"
+              label="Ready for pickup"
+              sublabel={`${formatCount(items.length, 'card', 'cards')} shown`}
+              tone="highlight"
+            />
+          </SurfaceCard>
+        </section>
+
         <PillSearchBar
           value={query}
           onChange={setQuery}
@@ -319,106 +381,63 @@ function CardsPageContent() {
             }
           />
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {items.map((card) => {
               const stepIdx = CARD_STATUS_KEYS.indexOf(card.status);
+              const stagePct = Math.round(((stepIdx + 1) / 5) * 100);
               return (
                 <Link
                   key={card.id}
                   href={`${getWorkspaceLinks(me.role).cards}/${card.id}`}
                   className="group block min-w-0"
                 >
-                  <SurfaceCard className="flex h-full min-w-0 flex-col justify-between gap-3.5 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[0_16px_36px_-10px_rgba(14,122,88,0.16)]">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <Avatar name={card.customer_name} />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs font-semibold text-[var(--cd-accent-text)]">
-                              {card.number}
-                            </span>
-                            {card.overdue ? <StatusPill tone="red">Overdue</StatusPill> : null}
-                          </div>
-                          <p className="truncate text-sm font-semibold text-[var(--cd-text)]">
-                            {card.customer_name}
-                          </p>
-                          <p className="truncate text-xs text-[var(--cd-text-muted)]">
-                            {card.item}
-                            {!hideClinicNotes && card.issue ? ` · ${card.issue}` : ''}
-                          </p>
+                  <ListCard
+                    leading={<Avatar name={card.customer_name} tone="peach" />}
+                    title={
+                      <span className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-[var(--cd-orange-text)]">
+                          {card.number}
+                        </span>
+                        <span className="truncate">{card.customer_name}</span>
+                      </span>
+                    }
+                    subtitle={
+                      <span>
+                        {card.item}
+                        {!hideClinicNotes && card.issue ? ` · ${card.issue}` : ''}
+                      </span>
+                    }
+                    metric={formatMoney(card.balance_minor, currency)}
+                    metricSublabel={`${stagePct}% · ${getStatusLabel(card.status)}`}
+                    footer={
+                      <div className="flex w-full flex-col gap-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <StatusPill tone={CARD_TONE[card.status]}>
+                            {getStatusLabel(card.status)}
+                          </StatusPill>
+                          {card.overdue ? <StatusPill tone="red">Overdue</StatusPill> : null}
+                          <span className="font-mono text-[11px] font-semibold">
+                            {preset?.has_visits && card.visits_total !== null
+                              ? `${card.visits_used}/${card.visits_total} visits`
+                              : preset?.has_warranty && card.warranty_days !== null
+                                ? `${card.warranty_days}d warranty`
+                                : card.due_on
+                                  ? `Due ${formatDateInZone(String(card.due_on), me.active_tenant?.timezone ?? 'UTC')}`
+                                  : `Total ${formatMoney(card.amount_minor, currency)}`}
+                          </span>
                         </div>
+                        <SegmentedProgress currentStep={stepIdx + 1} totalSteps={5} />
                       </div>
+                    }
+                    action={
                       <span
                         aria-hidden="true"
-                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] text-[var(--cd-text-muted)] transition-colors group-hover:border-[var(--cd-accent)] group-hover:bg-[var(--cd-accent)] group-hover:text-white"
+                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--cd-surface-muted)] text-[var(--cd-text)] transition-colors group-hover:bg-[var(--cd-orange)] group-hover:text-white"
                       >
                         <ArrowUpRight className="h-4 w-4" />
                       </span>
-                    </div>
-
-                    <div className="flex flex-col gap-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <StatusPill tone={CARD_TONE[card.status]}>
-                          {getStatusLabel(card.status)}
-                        </StatusPill>
-                        <span className="font-mono text-[11px] text-[var(--cd-text-muted)]">
-                          Step {stepIdx + 1}/5
-                        </span>
-                      </div>
-                      <SegmentedProgress currentStep={stepIdx + 1} totalSteps={5} />
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2 rounded-[var(--cd-radius-md)] bg-[var(--cd-surface-muted)] p-2.5 text-xs">
-                      <div className="min-w-0">
-                        <p className="text-[10px] uppercase tracking-wide text-[var(--cd-text-muted)]">
-                          Total
-                        </p>
-                        <p className="truncate font-mono font-semibold text-[var(--cd-text)]">
-                          {formatMoney(card.amount_minor, currency)}
-                        </p>
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[10px] uppercase tracking-wide text-[var(--cd-text-muted)]">
-                          Balance
-                        </p>
-                        <p className="truncate font-mono font-semibold text-[var(--cd-text)]">
-                          {formatMoney(card.balance_minor, currency)}
-                        </p>
-                      </div>
-                      <div className="min-w-0 text-right">
-                        {preset?.has_visits && card.visits_total !== null ? (
-                          <>
-                            <p className="text-[10px] uppercase tracking-wide text-[var(--cd-text-muted)]">
-                              Visits
-                            </p>
-                            <p className="truncate font-mono font-semibold text-[var(--cd-text)]">
-                              {card.visits_used}/{card.visits_total}
-                            </p>
-                          </>
-                        ) : preset?.has_warranty && card.warranty_days !== null ? (
-                          <>
-                            <p className="text-[10px] uppercase tracking-wide text-[var(--cd-text-muted)]">
-                              Warranty
-                            </p>
-                            <p className="truncate font-mono font-semibold text-[var(--cd-text)]">
-                              {card.warranty_days}d
-                            </p>
-                          </>
-                        ) : (
-                          <>
-                            <p className="text-[10px] uppercase tracking-wide text-[var(--cd-text-muted)]">
-                              Due
-                            </p>
-                            <p className="truncate font-mono font-semibold text-[var(--cd-text)]">
-                              {card.due_on
-                                ? formatDateInZone(String(card.due_on), me.active_tenant?.timezone ?? 'UTC')
-                                : '—'}
-                            </p>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </SurfaceCard>
+                    }
+                  />
                 </Link>
               );
             })}

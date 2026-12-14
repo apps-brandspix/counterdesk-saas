@@ -7,16 +7,20 @@ import { canTenant, type TenantRole } from '@counterdesk/contracts/permissions';
 import { AppShell } from '../../components/ui/app-shell';
 import {
   Avatar,
+  AvatarStack,
   Button,
   ConfirmDialog,
   ErrorBanner,
   ForbiddenState,
   Input,
+  ListCard,
   LoadingRows,
   ModalDialog,
+  PillButton,
   Select,
   StatusPill,
   SurfaceCard,
+  TiltedLabelTag,
 } from '../../components/ui/primitives';
 import { ApiClientError } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
@@ -168,10 +172,10 @@ export default function TeamPage() {
       title="Team & alerts"
       primaryAction={
         canTenant(me.role, 'team.invite') ? (
-          <Button variant="primary" withArrow onClick={() => setInviteOpen(true)}>
-            <Plus className="h-4 w-4" />
+          <PillButton variant="orange" withArrow onClick={() => setInviteOpen(true)}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
             Invite member
-          </Button>
+          </PillButton>
         ) : null
       }
     >
@@ -179,11 +183,29 @@ export default function TeamPage() {
         <ForbiddenState />
       ) : (
         <div className="flex flex-col gap-5">
+          <SurfaceCard tone="dark" className="flex flex-wrap items-center justify-between gap-4 p-6">
+            <div>
+              <TiltedLabelTag tone="mint">RBAC &amp; Team</TiltedLabelTag>
+              <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold text-white sm:text-3xl">
+                Roles, invites &amp;{' '}
+                <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#B7E8C0]">
+                  daily alerts
+                </span>
+              </h2>
+            </div>
+            <AvatarStack
+              dark
+              headline={String(members.length)}
+              names={members.slice(0, 4).map((m) => m.name)}
+              caption="team seats assigned"
+            />
+          </SurfaceCard>
+
           {limitReached ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--cd-status-amber-fg)] bg-[var(--cd-status-amber-bg)] px-4 py-3 text-sm text-[var(--cd-status-amber-fg)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[22px] border border-[var(--cd-status-amber-fg)] bg-[var(--cd-status-amber-bg)] px-4 py-3 text-sm font-semibold text-[var(--cd-status-amber-fg)]">
               <span>Team member limit reached on your current plan.</span>
               {canTenant(me.role, 'billing.view') ? (
-                <Link href={getWorkspaceLinks(me.role).billing} className="font-semibold underline">
+                <Link href={getWorkspaceLinks(me.role).billing} className="font-bold underline">
                   Upgrade plan
                 </Link>
               ) : null}
@@ -194,7 +216,7 @@ export default function TeamPage() {
           {message ? (
             <div
               role="status"
-              className="rounded-lg border border-[var(--cd-status-green-fg)] bg-[var(--cd-status-green-bg)] px-4 py-3 text-sm text-[var(--cd-status-green-fg)]"
+              className="rounded-[22px] border border-[var(--cd-status-green-fg)] bg-[var(--cd-status-green-bg)] px-4 py-3 text-sm font-semibold text-[var(--cd-status-green-fg)]"
             >
               {message}
             </div>
@@ -203,62 +225,57 @@ export default function TeamPage() {
           {loading ? (
             <LoadingRows count={4} />
           ) : (
-            <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
               {members.map((m) => (
                 <li key={m.membership_id}>
-                  <SurfaceCard className="flex flex-wrap items-center justify-between gap-3 p-4">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <Avatar name={m.name} />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="truncate text-sm font-semibold text-[var(--cd-text)]">
-                            {m.name}
-                          </p>
-                          <StatusPill tone={m.status === 'active' ? 'green' : 'grey'}>
-                            {m.status}
-                          </StatusPill>
-                        </div>
-                        <p className="truncate font-mono text-xs text-[var(--cd-text-muted)]">
-                          {m.phone_e164 ?? m.email}
-                        </p>
+                  <ListCard
+                    leading={<Avatar name={m.name} tone="peach" />}
+                    title={
+                      <span className="flex items-center gap-2">
+                        <span className="truncate">{m.name}</span>
+                        <StatusPill tone={m.status === 'active' ? 'green' : 'grey'}>
+                          {m.status}
+                        </StatusPill>
+                      </span>
+                    }
+                    subtitle={<span className="font-mono">{m.phone_e164 ?? m.email}</span>}
+                    action={
+                      <div className="flex flex-wrap items-center gap-2">
+                        {canTenant(me.role, 'team.manage_roles') && m.user_id !== me.user.id ? (
+                          <Select
+                            aria-label={`Role for ${m.name}`}
+                            value={m.role}
+                            onChange={(e) => {
+                              const nextRole = e.target.value as TenantRole;
+                              if (nextRole !== m.role) {
+                                setPendingAction({ type: 'role', member: m, nextRole });
+                              }
+                            }}
+                            className="w-36 capitalize"
+                          >
+                            <option value="owner">owner</option>
+                            <option value="manager">manager</option>
+                            <option value="staff">staff</option>
+                            <option value="practitioner">practitioner</option>
+                          </Select>
+                        ) : (
+                          <StatusPill tone="blue">{m.role}</StatusPill>
+                        )}
+
+                        {canTenant(me.role, 'team.deactivate') &&
+                        m.user_id !== me.user.id &&
+                        m.status !== 'deactivated' ? (
+                          <Button
+                            variant="danger"
+                            className="min-h-[42px] px-3.5 text-xs"
+                            onClick={() => setPendingAction({ type: 'deactivate', member: m })}
+                          >
+                            Deactivate
+                          </Button>
+                        ) : null}
                       </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {canTenant(me.role, 'team.manage_roles') && m.user_id !== me.user.id ? (
-                        <Select
-                          aria-label={`Role for ${m.name}`}
-                          value={m.role}
-                          onChange={(e) => {
-                            const nextRole = e.target.value as TenantRole;
-                            if (nextRole !== m.role) {
-                              setPendingAction({ type: 'role', member: m, nextRole });
-                            }
-                          }}
-                          className="w-36 capitalize"
-                        >
-                          <option value="owner">owner</option>
-                          <option value="manager">manager</option>
-                          <option value="staff">staff</option>
-                          <option value="practitioner">practitioner</option>
-                        </Select>
-                      ) : (
-                        <StatusPill tone="blue">{m.role}</StatusPill>
-                      )}
-
-                      {canTenant(me.role, 'team.deactivate') &&
-                      m.user_id !== me.user.id &&
-                      m.status !== 'deactivated' ? (
-                        <Button
-                          variant="danger"
-                          className="min-h-[42px] px-3.5 text-xs"
-                          onClick={() => setPendingAction({ type: 'deactivate', member: m })}
-                        >
-                          Deactivate
-                        </Button>
-                      ) : null}
-                    </div>
-                  </SurfaceCard>
+                    }
+                  />
                 </li>
               ))}
             </ul>

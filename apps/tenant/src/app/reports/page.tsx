@@ -6,18 +6,21 @@ import { canTenant } from '@counterdesk/contracts/permissions';
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AppShell } from '../../components/ui/app-shell';
 import {
-  Button,
   EmptyState,
   ErrorBanner,
   FilterChipRail,
   ForbiddenState,
   Input,
+  ListCard,
   LoadingRows,
+  PillButton,
   SurfaceCard,
+  TiltedLabelTag,
 } from '../../components/ui/primitives';
 import { useAuth } from '../../lib/auth-context';
 import {
   addDaysToDayKey,
+  formatCount,
   formatDateInZone,
   formatMoney,
   formatNumber,
@@ -61,7 +64,7 @@ function formatReportCell(
   tz: string,
 ): string {
   if (val === null || val === undefined) {
-    return 'â€”';
+    return '—';
   }
   const fmt =
     COLUMN_FORMATS[key] ??
@@ -157,15 +160,17 @@ export default function ReportsPage() {
   const allowed = canTenant(me.role, 'reports.view');
   const currency = me.active_tenant?.currency ?? 'INR';
 
+  const activeReportLabel = REPORT_TYPES.find((r) => r.key === reportName)?.label ?? 'Report';
+
   return (
     <AppShell
       title="Reports"
       primaryAction={
         canTenant(me.role, 'reports.export_csv') ? (
-          <Button variant="primary" withArrow onClick={() => void handleExportCsv()}>
-            <Download className="h-4 w-4" />
+          <PillButton variant="orange" withArrow onClick={() => void handleExportCsv()}>
+            <Download className="h-4 w-4" aria-hidden="true" />
             Export CSV
-          </Button>
+          </PillButton>
         ) : null
       }
     >
@@ -173,17 +178,25 @@ export default function ReportsPage() {
         <ForbiddenState />
       ) : (
         <div className="flex flex-col gap-5">
-          <SurfaceCard className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-5">
-            <FilterChipRail
-              ariaLabel="Report type"
-              value={reportName}
-              onChange={setReportName}
-              options={REPORT_TYPES.map((rt) => ({ key: rt.key, label: rt.label }))}
-            />
-
-            <div className="flex flex-wrap items-center gap-2 text-xs">
+          <SurfaceCard tone="sage" className="flex flex-wrap items-center justify-between gap-4 p-6">
+            <div>
+              <TiltedLabelTag tone="dark">Analytics &amp; Exports</TiltedLabelTag>
+              <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold text-[#06301D] dark:text-white sm:text-3xl">
+                {activeReportLabel}{' '}
+                <span className="font-[family-name:var(--cd-font-serif)] font-normal italic">
+                  insights
+                </span>
+              </h2>
+              <p className="mt-1 text-xs text-[#0B4D2E] dark:text-[#B7E8C0]">
+                {formatCount(rows.length, 'row', 'rows')} between {fromDate} and {toDate}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
               <div>
-                <label htmlFor="report-from" className="mb-1 block text-[var(--cd-text-muted)]">
+                <label
+                  htmlFor="report-from"
+                  className="mb-1 block font-semibold text-[#06301D] dark:text-[#B7E8C0]"
+                >
                   From
                 </label>
                 <Input
@@ -195,7 +208,10 @@ export default function ReportsPage() {
                 />
               </div>
               <div>
-                <label htmlFor="report-to" className="mb-1 block text-[var(--cd-text-muted)]">
+                <label
+                  htmlFor="report-to"
+                  className="mb-1 block font-semibold text-[#06301D] dark:text-[#B7E8C0]"
+                >
                   To
                 </label>
                 <Input
@@ -208,6 +224,13 @@ export default function ReportsPage() {
               </div>
             </div>
           </SurfaceCard>
+
+          <FilterChipRail
+            ariaLabel="Report type"
+            value={reportName}
+            onChange={setReportName}
+            options={REPORT_TYPES.map((rt) => ({ key: rt.key, label: rt.label }))}
+          />
 
           {error ? <ErrorBanner message={error} onRetry={() => void loadReport()} /> : null}
 
@@ -222,59 +245,65 @@ export default function ReportsPage() {
             <>
               {chartMetricKey ? (
                 <SurfaceCard>
-                  <h2 className="mb-3 text-sm font-semibold text-[var(--cd-text)]">
-                    {REPORT_TYPES.find((r) => r.key === reportName)?.label}
+                  <h2 className="mb-3 font-[family-name:var(--cd-font-display)] text-lg font-extrabold text-[var(--cd-text)]">
+                    {activeReportLabel}
                   </h2>
-                  <div className="h-52 w-full">
+                  <div className="h-56 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={rows.slice(0, 14)}>
                         <XAxis dataKey={chartLabelKey} tick={{ fontSize: 11 }} />
                         <YAxis tick={{ fontSize: 11 }} />
                         <Tooltip />
-                        <Bar dataKey={chartMetricKey} fill="var(--cd-accent)" radius={[8, 8, 0, 0]} />
+                        <Bar dataKey={chartMetricKey} fill="#FF6A2B" radius={[12, 12, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
                 </SurfaceCard>
               ) : null}
 
-              <SurfaceCard className="p-0">
-                <div
-                  tabIndex={0}
-                  role="region"
-                  aria-label="Report data table"
-                  className="overflow-x-auto rounded-[var(--cd-radius-lg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
-                >
-                <table className="w-full border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-[var(--cd-border)]">
-                      {headers.map((h) => (
-                        <th
-                          key={h}
-                          className="px-4 py-3 text-xs font-medium uppercase text-[var(--cd-text-muted)]"
-                        >
-                          {h.replace(/_minor$/, '').replace(/_/g, ' ')}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((row, idx) => (
-                      <tr
-                        key={idx}
-                        className="border-b border-[var(--cd-border)] last:border-b-0"
-                      >
-                        {headers.map((h) => (
-                          <td key={h} className="px-4 py-3 font-mono text-xs text-[var(--cd-text)]">
-                            {formatReportCell(h, row[h], currency, tz)}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                </div>
-              </SurfaceCard>
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Report data cards"
+                className="grid grid-cols-1 gap-3.5 md:grid-cols-2"
+              >
+                {rows.map((row, idx) => {
+                  const primaryKey = headers[0] ?? 'item';
+                  const metricKey =
+                    headers.find((h) => h !== primaryKey && typeof row[h] === 'number') ??
+                    headers[1];
+                  const secondaryKeys = headers.filter((h) => h !== primaryKey && h !== metricKey);
+                  return (
+                    <ListCard
+                      key={idx}
+                      title={formatReportCell(primaryKey, row[primaryKey], currency, tz)}
+                      subtitle={primaryKey.replace(/_minor$/, '').replace(/_/g, ' ')}
+                      metric={
+                        metricKey ? formatReportCell(metricKey, row[metricKey], currency, tz) : undefined
+                      }
+                      metricSublabel={
+                        metricKey ? metricKey.replace(/_minor$/, '').replace(/_/g, ' ') : undefined
+                      }
+                      footer={
+                        secondaryKeys.length > 0 ? (
+                          <div className="flex flex-wrap gap-3">
+                            {secondaryKeys.map((k) => (
+                              <span key={k} className="font-mono text-xs">
+                                <span className="text-[var(--cd-text-muted)]">
+                                  {k.replace(/_minor$/, '').replace(/_/g, ' ')}:
+                                </span>{' '}
+                                <strong className="text-[var(--cd-text)]">
+                                  {formatReportCell(k, row[k], currency, tz)}
+                                </strong>
+                              </span>
+                            ))}
+                          </div>
+                        ) : undefined
+                      }
+                    />
+                  );
+                })}
+              </div>
             </>
           )}
         </div>

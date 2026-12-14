@@ -16,6 +16,8 @@ import {
   LoadingRows,
   Select,
   SurfaceCard,
+  TileCard,
+  TiltedLabelTag,
 } from '../../components/ui/primitives';
 import { useAuth } from '../../lib/auth-context';
 import i18n from '../../lib/i18n';
@@ -206,42 +208,56 @@ export default function ShopPage() {
         </div>
       ) : null}
 
-      {/* Management navigation Bento cards gated by RBAC */}
-      <div className="mb-5 grid gap-3 sm:grid-cols-3">
+      <SurfaceCard tone="dark" className="mb-6 flex flex-wrap items-center justify-between gap-4 p-6">
+        <div>
+          <TiltedLabelTag tone="mint">Workspace Configuration</TiltedLabelTag>
+          <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold text-white sm:text-3xl">
+            {name || me.active_tenant?.name || 'Your shop'}{' '}
+            <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#B7E8C0]">
+              settings
+            </span>
+          </h2>
+          <p className="mt-1 text-xs text-white/75">
+            Business preset, card numbering prefix, WhatsApp templates, and data export.
+          </p>
+        </div>
+        <span className="rounded-full bg-[#FF9A6B] px-4 py-1.5 font-mono text-xs font-extrabold text-[#1D1F1E]">
+          Prefix: {cardPrefix}-1001
+        </span>
+      </SurfaceCard>
+
+      {/* Management navigation TileCards gated by RBAC */}
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
         {canTenant(role, 'team.view') ? (
           <Link href={links.team} className="block">
-            <SurfaceCard tone="tinted" className="h-full transition-transform hover:-translate-y-0.5">
-              <p className="font-[family-name:var(--cd-font-display)] text-base font-bold text-[var(--cd-text)]">
+            <TileCard tone="default" className="h-full">
+              <p className="font-[family-name:var(--cd-font-display)] text-lg font-extrabold text-[var(--cd-text)]">
                 Team &amp; alerts
               </p>
               <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
                 Invite staff, roles, reminder digest
               </p>
-            </SurfaceCard>
+            </TileCard>
           </Link>
         ) : null}
         {canTenant(role, 'reports.view') ? (
           <Link href={links.reports} className="block">
-            <SurfaceCard tone="warm" className="h-full transition-transform hover:-translate-y-0.5">
-              <p className="font-[family-name:var(--cd-font-display)] text-base font-bold text-[var(--cd-text)]">
+            <TileCard tone="peach" className="h-full">
+              <p className="font-[family-name:var(--cd-font-display)] text-lg font-extrabold">
                 Reports &amp; CSV
               </p>
-              <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
-                Revenue, dues, no-show rates
-              </p>
-            </SurfaceCard>
+              <p className="mt-1 text-xs opacity-80">Revenue, dues, no-show rates</p>
+            </TileCard>
           </Link>
         ) : null}
         {canTenant(role, 'billing.view') ? (
           <Link href={links.billing} className="block">
-            <SurfaceCard tone="sage" className="h-full transition-transform hover:-translate-y-0.5">
-              <p className="font-[family-name:var(--cd-font-display)] text-base font-bold text-[#083825] dark:text-white">
+            <TileCard tone="mint" className="h-full">
+              <p className="font-[family-name:var(--cd-font-display)] text-lg font-extrabold">
                 Plan &amp; billing
               </p>
-              <p className="mt-1 text-xs text-[#0b5c43] dark:text-[#a7f3d0]">
-                Subscription, usage limits, invoices
-              </p>
-            </SurfaceCard>
+              <p className="mt-1 text-xs opacity-80">Subscription, usage limits, invoices</p>
+            </TileCard>
           </Link>
         ) : null}
       </div>
@@ -313,22 +329,26 @@ export default function ShopPage() {
                   >
                     Country code &amp; Shop phone
                   </label>
-                  <div className="flex gap-2">
-                    <Input
-                      aria-label="Country code"
-                      disabled={!canTenant(role, 'settings.edit')}
-                      value={countryCode}
-                      onChange={(e) => setCountryCode(e.target.value)}
-                      className="w-20 font-mono"
-                    />
-                    <Input
-                      id="shop-phone"
-                      aria-label="Shop phone"
-                      disabled={!canTenant(role, 'settings.edit')}
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className="flex-1 font-mono"
-                    />
+                  <div className="flex items-center gap-2">
+                    <div className="w-24 shrink-0">
+                      <Input
+                        aria-label="Country code"
+                        disabled={!canTenant(role, 'settings.edit')}
+                        value={countryCode}
+                        onChange={(e) => setCountryCode(e.target.value)}
+                        className="font-mono text-center"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <Input
+                        id="shop-phone"
+                        aria-label="Shop phone"
+                        disabled={!canTenant(role, 'settings.edit')}
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        className="font-mono"
+                      />
+                    </div>
                   </div>
                 </div>
                 <div className="sm:col-span-2">

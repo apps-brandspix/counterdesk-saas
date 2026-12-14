@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { toCsv } from '@counterdesk/contracts/domain';
-import { Button, Input, Select, StatusPill, SurfaceCard, type PillTone } from '@counterdesk/ui';
+import { Button, Input, ListCard, Select, StatusPill, SurfaceCard, type PillTone } from '@counterdesk/ui';
 import { MasterShell } from '../../../components/master-shell';
 import { formatMasterMoney, parseMoneyToMinor } from '../../../lib/admin-api';
 import { useMasterAuth } from '../../../lib/master-auth-context';
@@ -180,39 +180,23 @@ export default function FinanceInvoicesPage() {
           </form>
         </SurfaceCard>
 
-        <SurfaceCard className="p-0">
-          <div
-            tabIndex={0}
-            role="region"
-            aria-label="Platform invoices ledger"
-            className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
-          >
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-[var(--cd-border)] bg-[var(--cd-bg)] text-[var(--cd-text-muted)]">
-                  <th className="px-4 py-3">Invoice</th>
-                  <th className="px-4 py-3">Business</th>
-                  <th className="px-4 py-3">Total</th>
-                  <th className="px-4 py-3">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invoices.map((inv) => (
-                  <tr key={inv.id} className="border-b border-[var(--cd-border)] last:border-b-0">
-                    <td className="px-4 py-3 font-mono font-medium">{inv.number}</td>
-                    <td className="px-4 py-3">{inv.tenant_name}</td>
-                    <td className="px-4 py-3 font-mono">
-                      {formatMasterMoney(inv.total_minor, inv.currency)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusPill tone={INV_TONES[inv.status] ?? 'grey'}>{inv.status}</StatusPill>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </SurfaceCard>
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Platform invoices ledger"
+          className="grid grid-cols-1 gap-3 md:grid-cols-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+        >
+          {invoices.map((inv) => (
+            <ListCard
+              key={inv.id}
+              title={<span className="font-mono">{inv.number}</span>}
+              subtitle={inv.tenant_name}
+              metric={formatMasterMoney(inv.total_minor, inv.currency)}
+              metricSublabel={inv.status}
+              action={<StatusPill tone={INV_TONES[inv.status] ?? 'grey'}>{inv.status}</StatusPill>}
+            />
+          ))}
+        </div>
       </div>
     </MasterShell>
   );
