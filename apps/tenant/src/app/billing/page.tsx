@@ -17,7 +17,7 @@ import {
   SurfaceCard,
   TiltedLabelTag,
 } from '../../components/ui/primitives';
-import { API_BASE_URL } from '../../lib/api';
+import { getApiBaseUrl } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
 import { formatDateInZone, formatMoney } from '../../lib/format';
 
@@ -182,7 +182,7 @@ export default function BillingPage() {
   };
 
   const handleDownloadInvoice = async (invoiceId: string, filename: string) => {
-    const res = await fetch(`${API_BASE_URL}/api/v1/billing/invoices/${invoiceId}/pdf`, {
+    const res = await fetch(`${getApiBaseUrl()}/api/v1/billing/invoices/${invoiceId}/pdf`, {
       headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
     });
     if (!res.ok) {

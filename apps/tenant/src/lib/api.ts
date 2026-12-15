@@ -8,6 +8,18 @@ import type {
 export const API_BASE_URL =
   process.env['NEXT_PUBLIC_TENANT_API_URL'] ?? 'http://localhost:3000';
 
+export function getApiBaseUrl(): string {
+  if (typeof window !== 'undefined') {
+    const { protocol, port, origin } = window.location;
+    if ((protocol === 'http:' || protocol === 'https:') && origin !== 'null') {
+      if (port !== '3001' && port !== '3002') {
+        return origin;
+      }
+    }
+  }
+  return API_BASE_URL;
+}
+
 export interface ApiErrorShape {
   code: string;
   message: string;
@@ -127,12 +139,24 @@ export async function apiRequest<T>(
       headers['If-Match'] = String(options.ifMatch);
     }
 
-    return fetch(`${API_BASE_URL}${path}`, {
-      method: options.method ?? 'GET',
-      headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-      signal: options.signal,
-    });
+    try {
+      return await fetch(`${getApiBaseUrl()}${path}`, {
+        method: options.method ?? 'GET',
+        headers,
+        body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+        signal: options.signal,
+      });
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw err;
+      }
+      if (err instanceof TypeError) {
+        throw new Error(
+          'Cannot reach the Counter Desk API server. Ensure the local server is running on http://localhost:3000 and try again.',
+        );
+      }
+      throw err;
+    }
   };
 
   let res = await doFetch(options.token);

@@ -11,12 +11,25 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, { rawBody: true });
   const config = app.get<ConfigService<AppEnv, true>>(ConfigService);
 
+  const tenantOrigin = config.get('TENANT_ORIGIN', { infer: true });
+  const masterOrigin = config.get('MASTER_ORIGIN', { infer: true });
+  const allowedOrigins = Array.from(
+    new Set(
+      [tenantOrigin, masterOrigin].flatMap((origin) => {
+        const list = [origin];
+        if (origin.includes('://localhost')) {
+          list.push(origin.replace('://localhost', '://127.0.0.1'));
+        } else if (origin.includes('://127.0.0.1')) {
+          list.push(origin.replace('://127.0.0.1', '://localhost'));
+        }
+        return list;
+      }),
+    ),
+  );
+
   app.use(helmet());
   app.enableCors({
-    origin: [
-      config.get('TENANT_ORIGIN', { infer: true }),
-      config.get('MASTER_ORIGIN', { infer: true }),
-    ],
+    origin: allowedOrigins,
     credentials: true,
   });
 

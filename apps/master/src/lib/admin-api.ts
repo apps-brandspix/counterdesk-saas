@@ -3,6 +3,18 @@ import type { PlatformCapability, PlatformRole } from '@counterdesk/contracts/pe
 export const MASTER_API_BASE_URL =
   process.env['NEXT_PUBLIC_MASTER_API_URL'] ?? 'http://localhost:3000';
 
+export function getMasterApiBaseUrl(): string {
+  if (typeof window !== 'undefined') {
+    const { protocol, port, origin } = window.location;
+    if ((protocol === 'http:' || protocol === 'https:') && origin !== 'null') {
+      if (port !== '3001' && port !== '3002') {
+        return origin;
+      }
+    }
+  }
+  return MASTER_API_BASE_URL;
+}
+
 export const TENANT_APP_URL =
   process.env['NEXT_PUBLIC_TENANT_ORIGIN'] ?? 'http://localhost:3000';
 
@@ -54,12 +66,24 @@ export async function masterRequest<T>(
       headers['Content-Type'] = 'application/json';
     }
     const apiPath = path.startsWith('/admin/v1') ? `/api${path}` : path;
-    return fetch(`${MASTER_API_BASE_URL}${apiPath}`, {
-      method: options.method ?? 'GET',
-      headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-      signal: options.signal,
-    });
+    try {
+      return await fetch(`${getMasterApiBaseUrl()}${apiPath}`, {
+        method: options.method ?? 'GET',
+        headers,
+        body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+        signal: options.signal,
+      });
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw err;
+      }
+      if (err instanceof TypeError) {
+        throw new Error(
+          'Cannot reach the Counter Desk API server. Ensure the local server is running on http://localhost:3000 and try again.',
+        );
+      }
+      throw err;
+    }
   };
 
   let res = await doFetch(options.token);

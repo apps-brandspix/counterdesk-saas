@@ -16,7 +16,12 @@ export function PwaRegister() {
     }
 
     let refreshing = false;
+    let shouldReloadOnControllerChange = Boolean(navigator.serviceWorker.controller);
     const onControllerChange = () => {
+      if (!shouldReloadOnControllerChange) {
+        shouldReloadOnControllerChange = true;
+        return;
+      }
       if (!refreshing) {
         refreshing = true;
         window.location.reload();
