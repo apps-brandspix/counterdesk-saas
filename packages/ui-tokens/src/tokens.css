@@ -12,9 +12,10 @@
   --cd-cream-elevated: #fffdf9;
   --cd-peach: #ff9a6b;
   --cd-orange: #ff6a2b;
-  --cd-orange-cta: #d44507;
-  --cd-orange-cta-hover: #bc3a05;
+  --cd-orange-cta: #c63e05;
+  --cd-orange-cta-hover: #ae3504;
   --cd-orange-text: #9a2e04;
+  --cd-sage-fg: #06301d;
   --cd-charcoal: #1d1f1e;
   --cd-burgundy: #8b1a2e;
   --cd-burgundy-deep: #5c0e1d;
@@ -165,9 +166,11 @@
   --cd-accent-text: #8ee4a1;
   --cd-accent-subtle: #143223;
 
-  --cd-cta: #d94c10;
-  --cd-cta-hover: #bf400b;
+  --cd-cta: #c63e05;
+  --cd-cta-hover: #ae3504;
   --cd-cta-fg: #ffffff;
+  --cd-orange-text: #ffbe9d;
+  --cd-sage-fg: #ffffff;
 
   --cd-bg: #0d1511;
   --cd-canvas-warm: #0d1511;
@@ -251,9 +254,11 @@
     --cd-accent-text: #8ee4a1;
     --cd-accent-subtle: #143223;
 
-    --cd-cta: #d94c10;
-    --cd-cta-hover: #bf400b;
+    --cd-cta: #c63e05;
+    --cd-cta-hover: #ae3504;
     --cd-cta-fg: #ffffff;
+    --cd-orange-text: #ffbe9d;
+    --cd-sage-fg: #ffffff;
 
     --cd-bg: #0d1511;
     --cd-canvas-warm: #0d1511;

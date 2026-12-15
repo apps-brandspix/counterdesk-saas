@@ -1,7 +1,16 @@
 @import 'tailwindcss';
 @import '@counterdesk/ui-tokens/tokens.css';
 @source "../../../../packages/ui/src";
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant dark {
+  &:where([data-theme='dark'], [data-theme='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme='light']) *) {
+      @slot;
+    }
+  }
+}
 
 @theme {
   --color-accent: var(--cd-accent);
@@ -43,5 +52,14 @@
     background-image:
       radial-gradient(circle at 8% 0%, rgba(139, 26, 46, 0.25), transparent 44%),
       radial-gradient(circle at 92% 8%, rgba(255, 154, 107, 0.08), transparent 36%);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) body {
+      background-color: var(--cd-bg);
+      background-image:
+        radial-gradient(circle at 8% 0%, rgba(139, 26, 46, 0.25), transparent 44%),
+        radial-gradient(circle at 92% 8%, rgba(255, 154, 107, 0.08), transparent 36%);
+    }
   }
 }

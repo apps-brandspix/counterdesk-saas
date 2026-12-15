@@ -478,7 +478,7 @@ export function TileCard({
 }) {
   const tones: Record<NonNullable<typeof tone>, string> = {
     default: 'bg-[var(--cd-surface)] text-[var(--cd-text)] border-[var(--cd-card-border,var(--cd-border))]',
-    mint: 'bg-[var(--cd-surface-sage)] text-[#06301D] border-transparent dark:text-white',
+    mint: 'bg-[var(--cd-surface-sage)] text-[var(--cd-sage-fg)] border-transparent',
     peach: 'bg-[var(--cd-surface-peach)] text-[var(--cd-text)] border-transparent',
     blush: 'bg-[var(--cd-blush)] text-[#5C0E1D] border-transparent',
   };
@@ -539,7 +539,7 @@ export function SurfaceCard({
       'border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] text-[var(--cd-text)]',
     tinted:
       'border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface-tinted)] text-[var(--cd-text)]',
-    sage: 'border-transparent bg-[var(--cd-surface-sage)] text-[#06301D] dark:text-[var(--cd-text)]',
+    sage: 'border-transparent bg-[var(--cd-surface-sage)] text-[var(--cd-sage-fg)]',
     warm: 'border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface-warm)] text-[var(--cd-text)]',
     peach: 'border-transparent bg-[var(--cd-surface-peach)] text-[var(--cd-text)]',
     blush: 'border-transparent bg-[var(--cd-blush)] text-[#5C0E1D] dark:bg-[var(--cd-surface-tinted)] dark:text-[var(--cd-text)]',

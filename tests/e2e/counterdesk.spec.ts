@@ -238,7 +238,9 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
     await modal.locator('#invite-role').selectOption('practitioner');
     await modal.getByRole('button', { name: 'Send invite' }).click();
 
-    await expect(ownerPage.getByText('Kiran Tech E2E')).toBeVisible();
+    await expect(
+      ownerPage.locator('section[aria-label="Pending invitations"]').getByText('Kiran Tech E2E'),
+    ).toBeVisible();
     const inviteCode = (await ownerPage.getByTestId('generated-invite-code').innerText()).trim();
     expect(inviteCode).toMatch(/^CD-/);
     await ownerCtx.close();
@@ -351,7 +353,7 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
     await modal.locator('input[type="email"]').fill('blocked.limit@srimobile.local');
     await modal.getByRole('button', { name: 'Send invite' }).click();
     await expect(tenantPage.getByText('Team member limit reached on your current plan.')).toBeVisible();
-    await expect(tenantPage.getByRole('link', { name: 'Upgrade plan' })).toBeVisible();
+    await expect(tenantPage.getByRole('main').getByRole('link', { name: 'Upgrade plan' })).toBeVisible();
 
     // Restore Growth max_users to 6
     await masterPage.goto(`${MASTER_URL}/plans`);
@@ -406,7 +408,7 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
     await expect(masterPage.getByText(/Updated preset "mobile_repair"/i)).toBeVisible();
 
     await tenantPage.goto(`${TENANT_URL}/cards`);
-    await expect(tenantPage.getByRole('heading', { name: /Job sheet/i })).toBeVisible();
+    await expect(tenantPage.getByRole('heading', { level: 1, name: /Job sheet/i })).toBeVisible();
 
     // Restore preset label back to Repair card
     await cardLabelInput.fill('Repair card');

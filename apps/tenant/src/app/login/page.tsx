@@ -113,7 +113,7 @@ function AccountSelectionWelcome() {
   const [signingOut, setSigningOut] = useState(false);
 
   return (
-    <div className="min-h-[100dvh] overflow-x-hidden bg-[var(--cd-cream)] text-[var(--cd-charcoal)] dark:bg-[#0D1511] dark:text-[#F3EFE8]">
+    <div className="min-h-[100dvh] overflow-x-hidden bg-[var(--cd-bg)] text-[var(--cd-text)]">
       {/* =========================================================
           DEEP FOREST GREEN STAGE HERO (Ref 2 stage + Ref 3 mosaic & tilted tag + Ref 1 gauge)
          ========================================================= */}
