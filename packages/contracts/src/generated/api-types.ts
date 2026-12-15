@@ -84,6 +84,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resetTenantPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/invitations/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewWorkspaceInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acceptWorkspaceInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tenants": {
         parameters: {
             query?: never;
@@ -463,6 +511,22 @@ export interface paths {
         put?: never;
         post: operations["inviteTeamMember"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team/invites/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeTeamInvitation"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1360,7 +1424,7 @@ export interface operations {
                     channel: "sms" | "email" | "whatsapp";
                     destination: string;
                     /** @enum {string} */
-                    purpose?: "login" | "signup";
+                    purpose?: "login" | "signup" | "password_reset";
                 };
             };
         };
@@ -1398,6 +1462,8 @@ export interface operations {
                     name?: string;
                     /** Format: uuid */
                     tenant_id?: string;
+                    /** @enum {string} */
+                    portal?: "owner" | "employee";
                 };
             };
         };
@@ -1428,11 +1494,106 @@ export interface operations {
                     /** Format: uuid */
                     tenant_id?: string;
                     totp_code?: string;
+                    /** @enum {string} */
+                    portal?: "owner" | "employee";
                 };
             };
         };
         responses: {
             /** @description Authenticated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantAuthResponse"];
+                };
+            };
+        };
+    };
+    resetTenantPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    channel: "sms" | "email" | "whatsapp";
+                    destination: string;
+                    code: string;
+                    new_password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Password updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                    };
+                };
+            };
+        };
+    };
+    previewWorkspaceInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    invite_code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Pending invitation details */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    acceptWorkspaceInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    invite_code: string;
+                    name: string;
+                    email?: string;
+                    phone?: string;
+                    password?: string;
+                    /** @enum {string} */
+                    otp_channel?: "sms" | "email" | "whatsapp";
+                    otp_code?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Invitation accepted and authenticated */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2382,8 +2543,32 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Member invited */
+            /** @description Invitation created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    revokeTeamInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitation revoked */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

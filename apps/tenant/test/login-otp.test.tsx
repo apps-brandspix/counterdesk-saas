@@ -99,4 +99,30 @@ describe('TenantLoginPage welcome cards & C1 OTP (F-13)', () => {
     expect((screen.getByLabelText('OTP digit 1') as HTMLInputElement).value).toBe('1');
     expect((screen.getByLabelText('OTP digit 6') as HTMLInputElement).value).toBe('6');
   });
+
+  it('provides Create Workspace and Forgot Password tabs on Shop Owner portal, and Join Workspace on Employee portal', () => {
+    mockSearch = 'type=owner';
+    render(<TenantLoginPage />);
+
+    expect(screen.getByRole('tab', { name: 'Sign in' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Create Workspace' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Forgot Password' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Create Workspace' }));
+    expect(screen.getByRole('heading', { name: 'Create New Workspace' })).toBeTruthy();
+    expect(screen.getByLabelText('Business name')).toBeTruthy();
+
+    cleanup();
+    mockSearch = 'type=employee';
+    render(<TenantLoginPage />);
+
+    expect(screen.getByRole('tab', { name: 'Employee Login' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Join Workspace' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Forgot Password' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Join Workspace' }));
+    expect(screen.getByRole('heading', { name: 'Join Existing Workspace' })).toBeTruthy();
+    expect(screen.getByLabelText('Workspace invitation code')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /create workspace/i })).toBeNull();
+  });
 });

@@ -33,7 +33,7 @@ import {
   formatTimeInZone,
   todayInZone,
 } from '../../lib/format';
-import { isBusinessManagerRole } from '../../lib/role-routing';
+import { getHomeRouteForRole, isBusinessManagerRole } from '../../lib/role-routing';
 
 interface TodaySummary {
   counters: {
@@ -186,7 +186,7 @@ export default function BusinessOverviewPage() {
         <ForbiddenState message="Business overview is available only to Shop Owners and Managers." />
         <div className="mt-4">
           <Link
-            href="/employee"
+            href={getHomeRouteForRole(role)}
             className="inline-flex min-h-[48px] items-center rounded-full bg-[var(--cd-accent)] px-5 text-sm font-medium text-[var(--cd-accent-fg)]"
           >
             Go to My Dashboard

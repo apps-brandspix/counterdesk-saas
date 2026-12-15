@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Check, ChevronLeft, ChevronRight, MessageSquare, Plus } from 'lucide-react';
 import { canTenant } from '@counterdesk/contracts/permissions';
 import { AppShell } from '../../components/ui/app-shell';
@@ -93,6 +93,7 @@ const STATUS_LABELS: Record<ApptStatus, string> = {
 };
 
 function BookingsPageContent() {
+  const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { me, authedFetch } = useAuth();
@@ -257,9 +258,9 @@ function BookingsPageContent() {
     if (searchParams.get('new') === '1') {
       handledNewRef.current = true;
       openCreateModal();
-      router.replace('/bookings');
+      router.replace(pathname || getWorkspaceLinks(me.role).appointments);
     }
-  }, [me, lookupsReady, searchParams, openCreateModal, router]);
+  }, [me, lookupsReady, searchParams, openCreateModal, router, pathname]);
 
   const countsByDay = useMemo(() => {
     const map = new Map<string, number>();

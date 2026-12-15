@@ -202,16 +202,16 @@ describe.skipIf(!runDbTests)('PostgreSQL RLS Cross-Tenant Isolation & Migration 
   it('supports reversible rollback and clean re-migration', async () => {
     const rolled = await migrateDown(pool, 3);
     expect(rolled).toEqual([
+      '0004_invitations_and_password_reset',
       '0003_tenant_tables_and_rls',
       '0002_platform_tables',
-      '0001_core_extensions_and_roles',
     ]);
 
     const reApplied = await migrateUp(pool);
     expect(reApplied).toEqual([
-      '0001_core_extensions_and_roles',
       '0002_platform_tables',
       '0003_tenant_tables_and_rls',
+      '0004_invitations_and_password_reset',
     ]);
 
     await seedDatabase(pool);

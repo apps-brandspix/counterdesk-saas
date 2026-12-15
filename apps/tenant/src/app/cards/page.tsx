@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -72,6 +72,7 @@ const CARD_TONE: Record<CardStatusKey, PillTone> = {
 };
 
 function CardsPageContent() {
+  const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { me, authedFetch } = useAuth();
@@ -184,9 +185,9 @@ function CardsPageContent() {
     if (searchParams.get('new') === '1') {
       handledNewRef.current = true;
       openCreateModal();
-      router.replace('/cards');
+      router.replace(pathname || getWorkspaceLinks(me.role).cards);
     }
-  }, [me, loading, searchParams, openCreateModal, router]);
+  }, [me, loading, searchParams, openCreateModal, router, pathname]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();

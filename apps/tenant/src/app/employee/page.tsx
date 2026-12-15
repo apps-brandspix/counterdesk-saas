@@ -20,7 +20,7 @@ import {
 } from '../../components/ui/primitives';
 import { useAuth } from '../../lib/auth-context';
 import { formatCount, formatDateInZone, formatTimeInZone, todayInZone } from '../../lib/format';
-import { isEmployeeRole } from '../../lib/role-routing';
+import { getHomeRouteForRole, isEmployeeRole } from '../../lib/role-routing';
 
 interface TodayWorkData {
   counters: {
@@ -109,7 +109,7 @@ export default function EmployeeDashboardPage() {
         <ForbiddenState message="This workstation view is designed for Staff and Practitioners." />
         <div className="mt-4">
           <Link
-            href="/overview"
+            href={getHomeRouteForRole(role)}
             className="inline-flex min-h-[48px] items-center rounded-full bg-[var(--cd-accent)] px-5 text-sm font-medium text-[var(--cd-accent-fg)]"
           >
             Go to Business Overview

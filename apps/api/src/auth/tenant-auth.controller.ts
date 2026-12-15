@@ -1,4 +1,14 @@
-import { Body, Controller, Get, HttpCode, Inject, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Inject,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { RateLimit, RateLimitGuard } from '../common/guards/rate-limit.guard.js';
@@ -10,7 +20,7 @@ import { TenantAuthService } from './tenant-auth.service.js';
 const otpRequestSchema = z.object({
   channel: z.enum(['sms', 'email', 'whatsapp']),
   destination: z.string().min(3),
-  purpose: z.enum(['login', 'signup']).default('login'),
+  purpose: z.enum(['login', 'signup', 'password_reset']).default('login'),
 });
 
 const otpVerifySchema = z.object({
@@ -20,6 +30,7 @@ const otpVerifySchema = z.object({
   purpose: z.enum(['login', 'signup']).default('login'),
   name: z.string().min(1).max(120).optional(),
   tenant_id: z.string().uuid().optional(),
+  portal: z.enum(['owner', 'employee']).optional(),
 });
 
 const passwordLoginSchema = z.object({
@@ -27,6 +38,28 @@ const passwordLoginSchema = z.object({
   password: z.string().min(8),
   tenant_id: z.string().uuid().optional(),
   totp_code: z.string().regex(/^\d{6}$/).optional(),
+  portal: z.enum(['owner', 'employee']).optional(),
+});
+
+const passwordResetSchema = z.object({
+  channel: z.enum(['sms', 'email', 'whatsapp']),
+  destination: z.string().min(3),
+  code: z.string().regex(/^\d{6}$/, 'Must be a 6-digit code'),
+  new_password: z.string().min(8).max(128),
+});
+
+const previewInviteSchema = z.object({
+  invite_code: z.string().min(6).max(128),
+});
+
+const acceptInviteSchema = z.object({
+  invite_code: z.string().min(6).max(128),
+  name: z.string().min(2).max(120),
+  email: z.string().email().optional(),
+  phone: z.string().min(8).max(20).optional(),
+  password: z.string().min(8).max(128).optional(),
+  otp_channel: z.enum(['sms', 'email', 'whatsapp']).optional(),
+  otp_code: z.string().regex(/^\d{6}$/).optional(),
 });
 
 const createTenantSchema = z.object({
@@ -84,6 +117,7 @@ export class TenantAuthController {
       purpose: body.purpose,
       name: body.name,
       tenantId: body.tenant_id,
+      portal: body.portal,
       ip: req.ip,
       userAgent: req.headers['user-agent'],
     });
@@ -101,6 +135,52 @@ export class TenantAuthController {
       password: body.password,
       tenantId: body.tenant_id,
       totpCode: body.totp_code,
+      portal: body.portal,
+      ip: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+  }
+
+  @Post('auth/password/reset')
+  @HttpCode(200)
+  @RateLimit({ max: 10, windowSec: 60, keyBy: 'ip' })
+  resetPassword(
+    @Body(new ZodValidationPipe(passwordResetSchema)) body: z.infer<typeof passwordResetSchema>,
+    @Req() req: Request,
+  ) {
+    return this.auth.resetPassword({
+      channel: body.channel,
+      destination: body.destination,
+      code: body.code,
+      newPassword: body.new_password,
+      ip: req.ip,
+    });
+  }
+
+  @Post('auth/invitations/preview')
+  @HttpCode(200)
+  @RateLimit({ max: 20, windowSec: 60, keyBy: 'ip' })
+  previewInvitation(
+    @Body(new ZodValidationPipe(previewInviteSchema)) body: z.infer<typeof previewInviteSchema>,
+  ) {
+    return this.auth.previewInvitation(body.invite_code);
+  }
+
+  @Post('auth/invitations/accept')
+  @HttpCode(200)
+  @RateLimit({ max: 10, windowSec: 60, keyBy: 'ip' })
+  acceptInvitation(
+    @Body(new ZodValidationPipe(acceptInviteSchema)) body: z.infer<typeof acceptInviteSchema>,
+    @Req() req: Request,
+  ) {
+    return this.auth.acceptInvitation({
+      inviteCode: body.invite_code,
+      name: body.name,
+      email: body.email,
+      phone: body.phone,
+      password: body.password,
+      otpChannel: body.otp_channel,
+      otpCode: body.otp_code,
       ip: req.ip,
       userAgent: req.headers['user-agent'],
     });
@@ -110,6 +190,7 @@ export class TenantAuthController {
   @RateLimit({ max: 10, windowSec: 60, keyBy: 'ip' })
   createTenant(
     @Body(new ZodValidationPipe(createTenantSchema)) body: z.infer<typeof createTenantSchema>,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
     @Req() req: Request,
   ) {
     return this.auth.createTenantWithOwner({
@@ -123,6 +204,7 @@ export class TenantAuthController {
       timezone: body.timezone,
       currency: body.currency,
       address: body.address,
+      idempotencyKey,
       ip: req.ip,
       userAgent: req.headers['user-agent'],
     });

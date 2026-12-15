@@ -11,7 +11,7 @@ import { generateNumericOtp, normalizePhoneE164, sha256Hex } from '../common/cry
 import { maskEmail, maskPhone } from '../common/logging/pii-mask.js';
 
 export type OtpChannel = 'sms' | 'email' | 'whatsapp';
-export type OtpPurpose = 'login' | 'signup' | 'mfa_reset';
+export type OtpPurpose = 'login' | 'signup' | 'mfa_reset' | 'password_reset';
 
 export interface OtpSender {
   send(channel: OtpChannel, destination: string, code: string): Promise<void>;

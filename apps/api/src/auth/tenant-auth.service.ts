@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -19,6 +20,7 @@ import {
   verifyTotpCode,
   decryptAesGcm,
 } from '../common/crypto/crypto.utils.js';
+import { maskEmail, maskPhone } from '../common/logging/pii-mask.js';
 import { uuidv7 } from '../common/utils/uuid-v7.js';
 import type { AppEnv } from '../config/env.schema.js';
 import { PG_POOL } from '../infra/infra.tokens.js';
@@ -62,6 +64,7 @@ export class TenantAuthService {
     purpose: OtpPurpose;
     name?: string;
     tenantId?: string;
+    portal?: 'owner' | 'employee';
     ip?: string | null;
     userAgent?: string | null;
   }) {
@@ -76,8 +79,15 @@ export class TenantAuthService {
     let user = await this.findUserByIdentifier(normalizedDestination, isEmail);
 
     if (!user) {
+      if (params.portal === 'employee') {
+        throw new UnauthorizedException({
+          code: 'invalid_credentials',
+          message:
+            'No employee account found for this contact. Register using your workspace invitation code first.',
+        });
+      }
       if (params.purpose === 'login') {
-        // Create account seamlessly for OTP onboarding flow
+        // Create account seamlessly for Shop Owner OTP onboarding flow
         const newId = uuidv7();
         const inserted = await this.pool.query<{
           id: string;
@@ -114,6 +124,23 @@ export class TenantAuthService {
 
     const memberships = await this.getUserMemberships(user.id);
     if (memberships.length === 0) {
+      if (params.portal === 'employee') {
+        const pendingRes = await this.pool.query(
+          `SELECT 1 FROM memberships WHERE user_id = $1 AND status = 'invited' AND deleted_at IS NULL LIMIT 1`,
+          [user.id],
+        );
+        if ((pendingRes.rowCount ?? 0) > 0) {
+          throw new ForbiddenException({
+            code: 'invitation_pending',
+            message:
+              'You have a pending workspace invitation. Complete employee registration with your invitation code first.',
+          });
+        }
+        throw new ForbiddenException({
+          code: 'no_workspace',
+          message: 'No active workspace membership found. Ask your shop owner for an invitation.',
+        });
+      }
       return {
         needs_onboarding: true,
         user: { id: user.id, name: user.name, email: user.email, phone_e164: user.phone_e164 },
@@ -124,16 +151,11 @@ export class TenantAuthService {
       };
     }
 
-    const target = params.tenantId
-      ? memberships.find((m) => m.tenant_id === params.tenantId)
-      : memberships[0];
-
-    if (!target) {
-      throw new ForbiddenException({
-        code: 'forbidden',
-        message: 'No active membership in requested workspace',
-      });
-    }
+    const { scopedMemberships, target } = this.selectMembershipForPortal(
+      memberships,
+      params.tenantId,
+      params.portal,
+    );
 
     const sessionTokens = await this.createSessionTokens({
       userId: user.id,
@@ -145,7 +167,7 @@ export class TenantAuthService {
     return {
       needs_onboarding: false,
       user: { id: user.id, name: user.name, email: user.email, phone_e164: user.phone_e164 },
-      memberships,
+      memberships: scopedMemberships,
       ...sessionTokens,
       active_tenant_id: target.tenant_id,
     };
@@ -156,6 +178,7 @@ export class TenantAuthService {
     password: string;
     tenantId?: string;
     totpCode?: string;
+    portal?: 'owner' | 'employee';
     ip?: string | null;
     userAgent?: string | null;
   }) {
@@ -250,21 +273,28 @@ export class TenantAuthService {
 
     const memberships = await this.getUserMemberships(user.id);
     if (memberships.length === 0) {
+      const pendingRes = await this.pool.query(
+        `SELECT 1 FROM memberships WHERE user_id = $1 AND status = 'invited' AND deleted_at IS NULL LIMIT 1`,
+        [user.id],
+      );
+      if ((pendingRes.rowCount ?? 0) > 0) {
+        throw new ForbiddenException({
+          code: 'invitation_pending',
+          message:
+            'Your workspace invitation has not been accepted yet. Complete employee registration first.',
+        });
+      }
       throw new ForbiddenException({
         code: 'no_workspace',
         message: 'User has no active workspace memberships',
       });
     }
 
-    const target = params.tenantId
-      ? memberships.find((m) => m.tenant_id === params.tenantId)
-      : memberships[0];
-    if (!target) {
-      throw new ForbiddenException({
-        code: 'forbidden',
-        message: 'No active membership in requested workspace',
-      });
-    }
+    const { scopedMemberships, target } = this.selectMembershipForPortal(
+      memberships,
+      params.tenantId,
+      params.portal,
+    );
 
     const sessionTokens = await this.createSessionTokens({
       userId: user.id,
@@ -275,9 +305,382 @@ export class TenantAuthService {
 
     return {
       user: { id: user.id, name: user.name, email: user.email, phone_e164: user.phone_e164 },
-      memberships,
+      memberships: scopedMemberships,
       ...sessionTokens,
       active_tenant_id: target.tenant_id,
+    };
+  }
+
+  async resetPassword(params: {
+    channel: OtpChannel;
+    destination: string;
+    code: string;
+    newPassword: string;
+    ip?: string | null;
+  }) {
+    const { normalizedDestination } = await this.otp.verifyOtp({
+      channel: params.channel,
+      destination: params.destination,
+      code: params.code,
+      purpose: 'password_reset',
+    });
+
+    const isEmail = params.channel === 'email';
+    const user = await this.findUserByIdentifier(normalizedDestination, isEmail);
+    if (!user) {
+      throw new NotFoundException({
+        code: 'not_found',
+        message: 'No account found for that email or phone number',
+      });
+    }
+    if (user.status !== 'active') {
+      throw new ForbiddenException({
+        code: 'account_disabled',
+        message: 'User account is disabled',
+      });
+    }
+
+    const passwordHash = await argon2.hash(params.newPassword, { type: argon2.argon2id });
+    await this.pool.query(
+      `UPDATE users
+          SET password_hash = $1,
+              failed_login_attempts = 0,
+              locked_until = NULL,
+              version = version + 1
+        WHERE id = $2`,
+      [passwordHash, user.id],
+    );
+
+    await this.audit.record({
+      actorType: 'tenant_user',
+      actorId: user.id,
+      action: 'auth.password_reset',
+      targetType: 'user',
+      targetId: user.id,
+      ip: params.ip,
+    });
+
+    return { ok: true };
+  }
+
+  async previewInvitation(inviteCode: string) {
+    const tokenHash = sha256Hex(inviteCode.trim());
+    const { rows } = await this.pool.query<{
+      membership_id: string;
+      role: TenantRole;
+      invite_expires_at: Date | null;
+      tenant_name: string;
+      bt_label: string;
+      practitioner_label: string;
+      invited_name: string;
+      email: string | null;
+      phone_e164: string | null;
+      has_password: boolean;
+    }>(
+      `SELECT m.id AS membership_id, m.role, m.invite_expires_at,
+              t.name AS tenant_name,
+              bt.label AS bt_label, bt.practitioner_label,
+              u.name AS invited_name, u.email, u.phone_e164,
+              (u.password_hash IS NOT NULL) AS has_password
+         FROM memberships m
+         JOIN tenants t ON t.id = m.tenant_id
+         JOIN business_types bt ON bt.id = t.business_type_id
+         JOIN users u ON u.id = m.user_id
+        WHERE m.invite_token_hash = $1
+          AND m.status = 'invited'
+          AND m.deleted_at IS NULL
+          AND t.deleted_at IS NULL
+          AND u.deleted_at IS NULL`,
+      [tokenHash],
+    );
+
+    const inv = rows[0];
+    if (!inv || !inv.invite_expires_at || inv.invite_expires_at.getTime() <= Date.now()) {
+      throw new BadRequestException({
+        code: 'invalid_invitation',
+        message: 'Invitation code is invalid, expired, or has already been used.',
+      });
+    }
+
+    return {
+      tenant_name: inv.tenant_name,
+      business_type_label: inv.bt_label,
+      practitioner_label: inv.practitioner_label,
+      role: inv.role,
+      invited_name: inv.invited_name,
+      masked_contact: inv.email
+        ? maskEmail(inv.email)
+        : inv.phone_e164
+          ? maskPhone(inv.phone_e164)
+          : '',
+      requires_password_setup: !inv.has_password,
+      expires_at: inv.invite_expires_at.toISOString(),
+    };
+  }
+
+  async acceptInvitation(params: {
+    inviteCode: string;
+    name: string;
+    email?: string;
+    phone?: string;
+    password?: string;
+    otpChannel?: OtpChannel;
+    otpCode?: string;
+    ip?: string | null;
+    userAgent?: string | null;
+  }) {
+    if (!params.email && !params.phone) {
+      throw new BadRequestException({
+        code: 'validation_failed',
+        message: 'Email address or phone number is required to accept an invitation',
+        fields: { email: 'required' },
+      });
+    }
+
+    const tokenHash = sha256Hex(params.inviteCode.trim());
+    const { rows } = await this.pool.query<{
+      membership_id: string;
+      tenant_id: string;
+      user_id: string;
+      role: TenantRole;
+      permission_version: number;
+      invite_expires_at: Date | null;
+      country_code: string;
+      tenant_status: string;
+      user_email: string | null;
+      user_phone_e164: string | null;
+      user_password_hash: string | null;
+      user_status: string;
+    }>(
+      `SELECT m.id AS membership_id, m.tenant_id, m.user_id, m.role, m.permission_version,
+              m.invite_expires_at, t.country_code, t.status AS tenant_status,
+              u.email AS user_email, u.phone_e164 AS user_phone_e164,
+              u.password_hash AS user_password_hash, u.status AS user_status
+         FROM memberships m
+         JOIN tenants t ON t.id = m.tenant_id
+         JOIN users u ON u.id = m.user_id
+        WHERE m.invite_token_hash = $1
+          AND m.status = 'invited'
+          AND m.deleted_at IS NULL
+          AND t.deleted_at IS NULL
+          AND u.deleted_at IS NULL`,
+      [tokenHash],
+    );
+
+    const inv = rows[0];
+    if (!inv || !inv.invite_expires_at || inv.invite_expires_at.getTime() <= Date.now()) {
+      throw new BadRequestException({
+        code: 'invalid_invitation',
+        message: 'Invitation code is invalid, expired, or has already been used.',
+      });
+    }
+
+    if (inv.user_status !== 'active') {
+      throw new ForbiddenException({
+        code: 'account_disabled',
+        message: 'User account is disabled',
+      });
+    }
+
+    let phoneE164: string | null = null;
+    if (params.phone) {
+      try {
+        phoneE164 = normalizePhoneE164(params.phone, inv.country_code || '91');
+      } catch {
+        throw new BadRequestException({
+          code: 'validation_failed',
+          message: 'Invalid phone number',
+          fields: { phone: 'invalid' },
+        });
+      }
+    }
+    const emailNorm = params.email ? params.email.trim().toLowerCase() : null;
+
+    // Enforce identity match against the invited user record
+    if (inv.user_email && emailNorm && emailNorm !== inv.user_email.toLowerCase()) {
+      throw new ForbiddenException({
+        code: 'invitation_identity_mismatch',
+        message: 'The entered email does not match this workspace invitation.',
+      });
+    }
+    if (inv.user_phone_e164 && phoneE164 && phoneE164 !== inv.user_phone_e164) {
+      throw new ForbiddenException({
+        code: 'invitation_identity_mismatch',
+        message: 'The entered phone number does not match this workspace invitation.',
+      });
+    }
+    const emailMatches = Boolean(inv.user_email && emailNorm === inv.user_email.toLowerCase());
+    const phoneMatches = Boolean(inv.user_phone_e164 && phoneE164 === inv.user_phone_e164);
+    if (!emailMatches && !phoneMatches) {
+      throw new ForbiddenException({
+        code: 'invitation_identity_mismatch',
+        message: 'The email or phone number does not match the invited employee contact.',
+      });
+    }
+
+    // Verify identity via OTP if supplied, or password credentials
+    if (params.otpCode) {
+      if (!params.otpChannel) {
+        throw new BadRequestException({
+          code: 'validation_failed',
+          message: 'OTP channel is required when providing an OTP code',
+          fields: { otp_channel: 'required' },
+        });
+      }
+      const otpTarget = params.otpChannel === 'email' ? emailNorm : phoneE164;
+      if (!otpTarget) {
+        throw new BadRequestException({
+          code: 'validation_failed',
+          message: 'Matching email or phone is required for OTP verification',
+        });
+      }
+      await this.otp.verifyOtp({
+        channel: params.otpChannel,
+        destination: otpTarget,
+        code: params.otpCode,
+        purpose: 'login',
+        countryCode: inv.country_code || '91',
+      });
+    } else if (inv.user_password_hash) {
+      if (!params.password) {
+        throw new UnauthorizedException({
+          code: 'password_required',
+          message: 'Enter your existing account password or verify via OTP to join this workspace.',
+        });
+      }
+      const ok = await argon2.verify(inv.user_password_hash, params.password);
+      if (!ok) {
+        throw new UnauthorizedException({
+          code: 'invalid_credentials',
+          message: 'Incorrect password for existing account',
+        });
+      }
+    } else if (!params.password) {
+      throw new BadRequestException({
+        code: 'validation_failed',
+        message: 'Create a password (min 8 characters) or verify with OTP to complete registration.',
+        fields: { password: 'required' },
+      });
+    }
+
+    const newPasswordHash =
+      !inv.user_password_hash && params.password
+        ? await argon2.hash(params.password, { type: argon2.argon2id })
+        : null;
+
+    const client = await this.pool.connect();
+    let updatedMembership: {
+      id: string;
+      tenant_id: string;
+      role: TenantRole;
+      permission_version: number;
+    };
+    try {
+      await client.query('BEGIN');
+
+      const memRes = await client.query<{
+        id: string;
+        tenant_id: string;
+        role: TenantRole;
+        permission_version: number;
+      }>(
+        `UPDATE memberships
+            SET status = 'active',
+                invite_token_hash = NULL,
+                invite_expires_at = NULL,
+                permission_version = permission_version + 1,
+                version = version + 1
+          WHERE id = $1 AND status = 'invited' AND deleted_at IS NULL
+          RETURNING id, tenant_id, role, permission_version`,
+        [inv.membership_id],
+      );
+
+      if (!memRes.rows[0]) {
+        throw new ConflictException({
+          code: 'invitation_already_used',
+          message: 'This invitation has already been accepted or revoked.',
+        });
+      }
+      updatedMembership = memRes.rows[0];
+
+      // Fill missing secondary contact only if unclaimed by another active user
+      let safeEmailToSet: string | null = null;
+      if (!inv.user_email && emailNorm) {
+        const dup = await client.query(
+          'SELECT 1 FROM users WHERE lower(email) = $1 AND id <> $2 AND deleted_at IS NULL',
+          [emailNorm, inv.user_id],
+        );
+        if ((dup.rowCount ?? 0) === 0) {
+          safeEmailToSet = emailNorm;
+        }
+      }
+
+      let safePhoneToSet: string | null = null;
+      if (!inv.user_phone_e164 && phoneE164) {
+        const dup = await client.query(
+          'SELECT 1 FROM users WHERE phone_e164 = $1 AND id <> $2 AND deleted_at IS NULL',
+          [phoneE164, inv.user_id],
+        );
+        if ((dup.rowCount ?? 0) === 0) {
+          safePhoneToSet = phoneE164;
+        }
+      }
+
+      await client.query(
+        `UPDATE users
+            SET name = $1,
+                password_hash = COALESCE(password_hash, $2),
+                email = COALESCE(email, $3),
+                phone_e164 = COALESCE(phone_e164, $4),
+                last_login_at = now(),
+                version = version + 1
+          WHERE id = $5`,
+        [params.name.trim(), newPasswordHash, safeEmailToSet, safePhoneToSet, inv.user_id],
+      );
+
+      await this.audit.record(
+        {
+          actorType: 'tenant_user',
+          actorId: inv.user_id,
+          tenantId: inv.tenant_id,
+          action: 'membership.invite_accepted',
+          targetType: 'membership',
+          targetId: inv.membership_id,
+          afterState: { role: updatedMembership.role },
+          ip: params.ip,
+        },
+        client,
+      );
+
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    const userRow = await this.pool.query<{
+      id: string;
+      name: string;
+      email: string | null;
+      phone_e164: string | null;
+    }>('SELECT id, name, email, phone_e164 FROM users WHERE id = $1', [inv.user_id]);
+
+    const memberships = await this.getUserMemberships(inv.user_id);
+    const sessionTokens = await this.createSessionTokens({
+      userId: inv.user_id,
+      membership: updatedMembership,
+      ip: params.ip,
+      userAgent: params.userAgent,
+    });
+
+    return {
+      user: userRow.rows[0]!,
+      memberships,
+      ...sessionTokens,
+      active_tenant_id: updatedMembership.tenant_id,
+      role: updatedMembership.role,
     };
   }
 
@@ -292,6 +695,7 @@ export class TenantAuthService {
     timezone: string;
     currency: string;
     address?: string;
+    idempotencyKey?: string;
     ip?: string | null;
     userAgent?: string | null;
   }) {
@@ -303,8 +707,47 @@ export class TenantAuthService {
       });
     }
 
+    const trimmedIdemKey = params.idempotencyKey?.trim();
     const phoneE164 = params.phone ? normalizePhoneE164(params.phone, params.countryCode) : null;
     const emailNorm = params.email ? params.email.trim().toLowerCase() : null;
+    const requestHash = trimmedIdemKey
+      ? sha256Hex(
+          JSON.stringify({
+            businessName: params.businessName.trim(),
+            businessTypeKey: params.businessTypeKey,
+            ownerName: params.ownerName.trim(),
+            phoneE164,
+            emailNorm,
+            countryCode: params.countryCode,
+            timezone: params.timezone,
+            currency: params.currency,
+            address: params.address ?? '',
+          }),
+        )
+      : null;
+
+    if (trimmedIdemKey && requestHash) {
+      const existing = await this.pool.query<{
+        request_hash: string;
+        response_body: unknown;
+      }>(
+        `SELECT request_hash, response_body
+           FROM signup_idempotency_keys
+          WHERE key = $1 AND expires_at > now()`,
+        [trimmedIdemKey],
+      );
+      const found = existing.rows[0];
+      if (found) {
+        if (found.request_hash !== requestHash) {
+          throw new ConflictException({
+            code: 'idempotency_conflict',
+            message: 'Idempotency-Key was already used with different workspace details',
+          });
+        }
+        return found.response_body;
+      }
+    }
+
     const passwordHash = params.password
       ? await argon2.hash(params.password, { type: argon2.argon2id })
       : null;
@@ -436,13 +879,35 @@ export class TenantAuthService {
         userAgent: params.userAgent,
       });
 
-      return {
+      const responseBody = {
         tenant: { id: tenantId, name: params.businessName.trim(), status: 'trial' },
         user: { id: userId, name: params.ownerName.trim(), email: emailNorm, phone_e164: phoneE164 },
         ...sessionTokens,
       };
+
+      if (trimmedIdemKey && requestHash) {
+        await this.pool.query(
+          `INSERT INTO signup_idempotency_keys (key, request_hash, response_status, response_body, expires_at)
+           VALUES ($1, $2, 201, $3::jsonb, now() + interval '1 hour')
+           ON CONFLICT (key) DO NOTHING`,
+          [trimmedIdemKey, requestHash, JSON.stringify(responseBody)],
+        );
+      }
+
+      return responseBody;
     } catch (err) {
       await client.query('ROLLBACK');
+      if (
+        typeof err === 'object' &&
+        err !== null &&
+        'code' in err &&
+        (err as { code?: string }).code === '23505'
+      ) {
+        throw new ConflictException({
+          code: 'user_exists',
+          message: 'An account with this email or phone already exists',
+        });
+      }
       throw err;
     } finally {
       client.release();
@@ -735,6 +1200,43 @@ export class TenantAuthService {
     });
 
     return true;
+  }
+
+  private selectMembershipForPortal<
+    T extends { id: string; tenant_id: string; role: TenantRole; permission_version: number },
+  >(memberships: T[], tenantId?: string, portal?: 'owner' | 'employee') {
+    let scopedMemberships = memberships;
+    if (portal === 'owner') {
+      scopedMemberships = memberships.filter((m) => m.role === 'owner');
+      if (scopedMemberships.length === 0) {
+        throw new ForbiddenException({
+          code: 'wrong_portal',
+          message:
+            'This account belongs to an employee role. Please sign in through Employee / Technician.',
+        });
+      }
+    } else if (portal === 'employee') {
+      scopedMemberships = memberships.filter((m) => m.role !== 'owner');
+      if (scopedMemberships.length === 0) {
+        throw new ForbiddenException({
+          code: 'wrong_portal',
+          message: 'This account is a Shop Owner account. Please sign in through Shop Owner.',
+        });
+      }
+    }
+
+    const target = tenantId
+      ? scopedMemberships.find((m) => m.tenant_id === tenantId)
+      : scopedMemberships[0];
+
+    if (!target) {
+      throw new ForbiddenException({
+        code: 'forbidden',
+        message: 'No active membership in requested workspace',
+      });
+    }
+
+    return { scopedMemberships, target };
   }
 
   private async findUserByIdentifier(normalized: string, isEmail: boolean) {

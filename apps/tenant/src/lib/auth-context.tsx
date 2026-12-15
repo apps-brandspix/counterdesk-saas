@@ -19,7 +19,7 @@ interface AuthContextValue {
   startImpersonation: (token: string, expires?: string | null) => Promise<void>;
   exitImpersonation: () => void;
   refreshMe: () => Promise<void>;
-  switchTenant: (tenantId: string) => Promise<void>;
+  switchTenant: (tenantId: string) => Promise<TenantMeResponse>;
   logout: () => Promise<void>;
   authedFetch: <T>(
     path: string,
@@ -260,12 +260,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const switchTenant = useCallback(
-    async (tenantId: string) => {
+    async (tenantId: string): Promise<TenantMeResponse> => {
       const res = await authedFetch<{ access_token: string; refresh_token: string }>(
         '/api/v1/auth/switch-tenant',
         { method: 'POST', body: { tenant_id: tenantId } },
       );
-      await setSessionTokens({
+      return setSessionTokens({
         accessToken: res.access_token,
         refreshToken: res.refresh_token,
       });

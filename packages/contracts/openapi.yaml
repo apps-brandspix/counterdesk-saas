@@ -75,7 +75,7 @@ paths:
               properties:
                 channel: { type: string, enum: [sms, email, whatsapp] }
                 destination: { type: string }
-                purpose: { type: string, enum: [login, signup] }
+                purpose: { type: string, enum: [login, signup, password_reset] }
       responses:
         "200":
           description: OTP sent
@@ -105,6 +105,7 @@ paths:
                 purpose: { type: string, enum: [login, signup] }
                 name: { type: string }
                 tenant_id: { type: string, format: uuid }
+                portal: { type: string, enum: [owner, employee] }
       responses:
         "200":
           description: OTP verified
@@ -128,9 +129,83 @@ paths:
                 password: { type: string }
                 tenant_id: { type: string, format: uuid }
                 totp_code: { type: string }
+                portal: { type: string, enum: [owner, employee] }
       responses:
         "200":
           description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantAuthResponse"
+  /api/v1/auth/password/reset:
+    post:
+      tags: [TenantAuth]
+      operationId: resetTenantPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channel, destination, code, new_password]
+              properties:
+                channel: { type: string, enum: [sms, email, whatsapp] }
+                destination: { type: string }
+                code: { type: string }
+                new_password: { type: string }
+      responses:
+        "200":
+          description: Password updated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
+  /api/v1/auth/invitations/preview:
+    post:
+      tags: [TenantAuth]
+      operationId: previewWorkspaceInvitation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [invite_code]
+              properties:
+                invite_code: { type: string }
+      responses:
+        "200":
+          description: Pending invitation details
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/auth/invitations/accept:
+    post:
+      tags: [TenantAuth]
+      operationId: acceptWorkspaceInvitation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [invite_code, name]
+              properties:
+                invite_code: { type: string }
+                name: { type: string }
+                email: { type: string }
+                phone: { type: string }
+                password: { type: string }
+                otp_channel: { type: string, enum: [sms, email, whatsapp] }
+                otp_code: { type: string }
+      responses:
+        "200":
+          description: Invitation accepted and authenticated
           content:
             application/json:
               schema:
@@ -832,7 +907,22 @@ paths:
                 password: { type: string }
       responses:
         "201":
-          description: Member invited
+          description: Invitation created
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/team/invites/{membershipId}:
+    delete:
+      tags: [Team]
+      operationId: revokeTeamInvitation
+      security: [{ TenantBearerAuth: [] }]
+      parameters:
+        - { name: membershipId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Invitation revoked
           content:
             application/json:
               schema:

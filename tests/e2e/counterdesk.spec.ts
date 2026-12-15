@@ -232,22 +232,36 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
     await ownerPage.getByRole('button', { name: 'Invite member' }).click();
 
     const modal = ownerPage.locator('form').filter({ hasText: 'Send invite' });
-    await modal.locator('input').nth(0).fill('Kiran Tech E2E');
-    await modal.locator('input[type="tel"]').fill(invitedEmpPhone);
-    await modal.locator('input[type="email"]').fill(invitedEmpEmail);
-    await modal.locator('select').selectOption('practitioner');
-    await modal.locator('input[type="password"]').fill(invitedEmpPass);
+    await modal.locator('#invite-name').fill('Kiran Tech E2E');
+    await modal.locator('#invite-phone').fill(invitedEmpPhone);
+    await modal.locator('#invite-email').fill(invitedEmpEmail);
+    await modal.locator('#invite-role').selectOption('practitioner');
     await modal.getByRole('button', { name: 'Send invite' }).click();
 
     await expect(ownerPage.getByText('Kiran Tech E2E')).toBeVisible();
+    const inviteCode = (await ownerPage.getByTestId('generated-invite-code').innerText()).trim();
+    expect(inviteCode).toMatch(/^CD-/);
     await ownerCtx.close();
 
-    // Invited practitioner logs in -> lands on /app/practitioner with dedicated nav and cannot bypass restricted workspaces
+    // Invited practitioner accepts invitation on Employee portal -> lands on /app/practitioner
     const empCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const empPage = await empCtx.newPage();
-    await loginTenantUi(empPage, invitedEmpEmail, invitedEmpPass, 'employee');
+    await empPage.goto(`${BASE_ORIGIN}/app/login?type=employee`);
+    await empPage.getByRole('tab', { name: 'Join Workspace' }).click();
+    await empPage.locator('#emp-invite-code').fill(inviteCode);
+    await empPage.locator('#emp-full-name').fill('Kiran Tech E2E');
+    await empPage.locator('#emp-email').fill(invitedEmpEmail);
+    await empPage.locator('#emp-phone').fill(invitedEmpPhone);
+    await empPage.locator('#emp-password').fill(invitedEmpPass);
+    await empPage.getByRole('button', { name: /Complete registration/i }).click();
     await expect(empPage).toHaveURL(/\/app\/practitioner$/);
     await expect(empPage.getByRole('heading', { name: /Technician workbench|My dashboard/i })).toBeVisible();
+
+    // Log out and log back in as Employee -> still lands on /app/practitioner
+    await empPage.getByRole('button', { name: 'Sign out' }).click();
+    await expect(empPage).toHaveURL(/\/app\/login/);
+    await loginTenantUi(empPage, invitedEmpEmail, invitedEmpPass, 'employee');
+    await expect(empPage).toHaveURL(/\/app\/practitioner$/);
 
     await expect(empPage.locator('aside').getByRole('link', { name: 'My Dashboard' })).toBeVisible();
     await expect(empPage.locator('aside').getByRole('link', { name: 'My Appointments' })).toBeVisible();
@@ -272,10 +286,12 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
     await expect(empPage.getByText('Team & alerts')).toHaveCount(0);
     await expect(empPage.getByText('Plan & billing')).toHaveCount(0);
     await expect(empPage.getByText('Reports & CSV')).toHaveCount(0);
-    await empCtx.close();
-
     // Scenario B: Employee calling owner-only API endpoints receives HTTP 403
-    const empToken = await loginTenantApi(invitedEmpEmail, invitedEmpPass);
+    const empTokensRaw = await empPage.evaluate(() =>
+      window.localStorage.getItem('counterdesk_tenant_tokens'),
+    );
+    const empToken = (JSON.parse(empTokensRaw!) as { accessToken: string }).accessToken;
+    await empCtx.close();
     const empBillingRes = await fetch(`${API_URL}/api/v1/billing/subscription`, {
       headers: { Authorization: `Bearer ${empToken}` },
     });
@@ -359,7 +375,10 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
     await tenantPage.reload();
     await expect(tenantPage.getByText(/Workspace suspended — read-only mode/i)).toBeVisible();
 
-    const ownerToken = await loginTenantApi('owner@srimobile.local');
+    const ownerToken = await tenantPage.evaluate(() => {
+      const raw = window.localStorage.getItem('counterdesk_tenant_tokens');
+      return (JSON.parse(raw!) as { accessToken: string }).accessToken;
+    });
     const suspendedWrite = await fetch(`${API_URL}/api/v1/customers`, {
       method: 'POST',
       headers: {
@@ -497,10 +516,13 @@ test.describe.serial('Counter Desk SaaS — End-to-End Definition of Done & Hard
 
     await page.reload();
     await expect(page.getByText(/Payment failed — retrying/i)).toHaveCount(0);
+    const ownerToken = await page.evaluate(() => {
+      const raw = window.localStorage.getItem('counterdesk_tenant_tokens');
+      return (JSON.parse(raw!) as { accessToken: string }).accessToken;
+    });
     await ctx.close();
 
     // Scenario I: 10 concurrent service-card creates produce 10 unique sequential RC-xxxx numbers
-    const ownerToken = await loginTenantApi('owner@srimobile.local');
     const creations = await Promise.all(
       Array.from({ length: 10 }, (_, idx) =>
         fetch(`${API_URL}/api/v1/cards`, {

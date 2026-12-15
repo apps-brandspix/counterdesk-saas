@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { EmptyDeskIllustration, PillButton, TiltedLabelTag } from '@counterdesk/ui';
 import { AppShell } from '../../components/ui/app-shell';
@@ -10,17 +10,22 @@ import { getHomeRouteForRole } from '../../lib/role-routing';
 
 export default function TenantsPickerPage() {
   const router = useRouter();
-  const { me, switchTenant } = useAuth();
+  const { loading, me, switchTenant } = useAuth();
   const [switchingId, setSwitchingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!loading && !me) {
+      router.replace('/login');
+    }
+  }, [loading, me, router]);
 
   const handleSelect = async (tenantId: string) => {
     setSwitchingId(tenantId);
     setError(null);
     try {
-      await switchTenant(tenantId);
-      const nextRole = me?.memberships.find((m) => m.tenant_id === tenantId)?.role ?? me?.role;
-      router.push(nextRole ? getHomeRouteForRole(nextRole) : '/overview');
+      const profile = await switchTenant(tenantId);
+      router.push(getHomeRouteForRole(profile.role));
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to switch workspace');
     } finally {
