@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { Download, RotateCcw, Smartphone } from 'lucide-react';
 import { TEMPLATE_PLACEHOLDERS } from '@counterdesk/contracts/domain';
 import { canTenant } from '@counterdesk/contracts/permissions';
@@ -16,12 +15,10 @@ import {
   LoadingRows,
   Select,
   SurfaceCard,
-  TileCard,
   TiltedLabelTag,
 } from '../../components/ui/primitives';
 import { useAuth } from '../../lib/auth-context';
 import i18n from '../../lib/i18n';
-import { getWorkspaceLinks } from '../../lib/role-routing';
 
 interface TemplateItem {
   key: 'confirm' | 'reminder' | 'status' | 'thanks';
@@ -185,7 +182,6 @@ export default function ShopPage() {
   }
 
   const role = me.role;
-  const links = getWorkspaceLinks(role);
 
   if (!canTenant(role, 'settings.view')) {
     return (
@@ -225,42 +221,6 @@ export default function ShopPage() {
           Prefix: {cardPrefix}-1001
         </span>
       </SurfaceCard>
-
-      {/* Management navigation TileCards gated by RBAC */}
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        {canTenant(role, 'team.view') ? (
-          <Link href={links.team} className="block">
-            <TileCard tone="default" className="h-full">
-              <p className="font-[family-name:var(--cd-font-display)] text-lg font-extrabold text-[var(--cd-text)]">
-                Team &amp; alerts
-              </p>
-              <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
-                Invite staff, roles, reminder digest
-              </p>
-            </TileCard>
-          </Link>
-        ) : null}
-        {canTenant(role, 'reports.view') ? (
-          <Link href={links.reports} className="block">
-            <TileCard tone="peach" className="h-full">
-              <p className="font-[family-name:var(--cd-font-display)] text-lg font-extrabold">
-                Reports &amp; CSV
-              </p>
-              <p className="mt-1 text-xs opacity-80">Revenue, dues, no-show rates</p>
-            </TileCard>
-          </Link>
-        ) : null}
-        {canTenant(role, 'billing.view') ? (
-          <Link href={links.billing} className="block">
-            <TileCard tone="mint" className="h-full">
-              <p className="font-[family-name:var(--cd-font-display)] text-lg font-extrabold">
-                Plan &amp; billing
-              </p>
-              <p className="mt-1 text-xs opacity-80">Subscription, usage limits, invoices</p>
-            </TileCard>
-          </Link>
-        ) : null}
-      </div>
 
       {loading ? (
         <LoadingRows count={3} />
@@ -516,7 +476,7 @@ export default function ShopPage() {
           setError(null);
           setMessage(null);
           try {
-            await authedFetch('/api/v1/sample-data', { method: 'DELETE' });
+            await authedFetch('/api/v1/shop/sample-data', { method: 'DELETE' });
             setMessage('Sample data removed.');
           } catch (err: unknown) {
             setError(err instanceof Error ? err.message : 'Could not clear sample data');

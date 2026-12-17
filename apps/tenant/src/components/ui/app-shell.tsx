@@ -198,7 +198,7 @@ function AppShellFrame({
 
   const leftMobileNav = mobileNavItems.slice(0, 2);
   const rightMobileNav = canQuickCreate ? mobileNavItems.slice(2, 4) : mobileNavItems.slice(2, 5);
-  const mobileAvatarHref = mobileNavItems[4]?.href ?? links.profile;
+  const mobileAvatarHref = mobileNavItems[4]?.href ?? links.settings;
   const labelVisClass = railCollapsed ? 'sr-only' : 'sr-only lg:not-sr-only';
 
   const dockItems = navItems.map((item) => {
@@ -363,50 +363,32 @@ function AppShellFrame({
           {tenant?.status === 'suspended' ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-[22px] border border-[var(--cd-status-red-fg)]/30 bg-[var(--cd-status-red-bg)] px-4 py-2.5 text-xs font-semibold text-[var(--cd-status-red-fg)] shadow-[var(--cd-shadow-card)]">
               <span>
-                Workspace suspended — read-only mode. Owner can export data or reactivate billing.
+                Workspace suspended — read-only mode. Contact support to reactivate.
               </span>
-              {canTenant(role, 'billing.manage') ? (
-                <Link href={links.billing} className="font-bold underline">
-                  Go to Billing
-                </Link>
-              ) : null}
             </div>
           ) : null}
 
           {tenant?.status === 'past_due' ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-[22px] border border-[var(--cd-status-amber-fg)]/30 bg-[var(--cd-status-amber-bg)] px-4 py-2.5 text-xs font-semibold text-[var(--cd-status-amber-fg)] shadow-[var(--cd-shadow-card)]">
-              <span>Payment failed — retrying. Update payment method to avoid suspension.</span>
-              {canTenant(role, 'billing.manage') ? (
-                <Link href={links.billing} className="font-bold underline">
-                  Billing
-                </Link>
-              ) : null}
+              <span>Payment past due — contact platform support to update your subscription.</span>
             </div>
           ) : null}
 
           {(tenant?.status === 'trial' && trialDaysLeft !== null) ||
-          (limitWarnings.length > 0 && canTenant(role, 'reports.view')) ? (
+          (limitWarnings.length > 0 && canTenant(role, 'settings.view')) ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-[22px] border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)]/95 px-4 py-2.5 text-xs shadow-[var(--cd-shadow-card)]">
               <div className="flex flex-wrap items-center gap-2">
                 {tenant?.status === 'trial' && trialDaysLeft !== null ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--cd-surface-sage)] px-3 py-1 font-semibold text-[#06301D] dark:text-[#8ee4a1]">
-                    ✦ Growth trial · {formatCount(trialDaysLeft, 'day', 'days')} left
+                    ✦ Trial · {formatCount(trialDaysLeft, 'day', 'days')} left
                   </span>
                 ) : null}
-                {limitWarnings.length > 0 && canTenant(role, 'reports.view') ? (
+                {limitWarnings.length > 0 && canTenant(role, 'settings.view') ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--cd-status-amber-bg)] px-3 py-1 font-semibold text-[var(--cd-status-amber-fg)]">
                     Approaching limits: {limitWarnings.join(', ')}
                   </span>
                 ) : null}
               </div>
-              {canTenant(role, 'billing.view') ? (
-                <Link
-                  href={links.billing}
-                  className="font-bold text-[var(--cd-orange-text)] hover:underline"
-                >
-                  {limitWarnings.length > 0 ? 'Upgrade plan' : 'Choose plan'}
-                </Link>
-              ) : null}
             </div>
           ) : null}
 

@@ -26,3 +26,11 @@ Multi-tenant SaaS for appointment-based businesses (mobile repair shops, clinics
 - `pnpm test` — Run unit/API tests
 - `pnpm test:e2e` — Run Playwright end-to-end tests
 - `pnpm openapi:generate` / `pnpm openapi:check` — Generate or verify contract types from `packages/contracts/openapi.yaml`
+
+## How to add a page
+1. Add the backend endpoint to `packages/contracts/openapi.yaml` and run `pnpm openapi:generate`.
+2. Create a folder `src/app/<feature>/page.tsx` in `apps/tenant` or `apps/master` (plus feature components/hooks in the same folder).
+3. Add the route to `src/lib/role-routing.ts` (or `master-routing.ts`) and `src/components/workspaces/workspace-nav.ts` (or `master-nav.ts`), gated by `canTenant` / `canPlatform`.
+4. Call the API using the shared client (`authedFetch` from `auth-context.tsx` / `master-auth-context.tsx`) and reuse `@counterdesk/ui` primitives.
+5. Wrap the page in `<AppShell title="...">` (or `<MasterShell title="...">`) so navigation and live SSE invalidation work automatically.
+6. Run `pnpm typecheck && pnpm lint && pnpm test`.

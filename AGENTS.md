@@ -12,7 +12,7 @@ Core: appointments, customers, service cards, WhatsApp click-to-chat messages.
 Three parts, one API:
 1. **Tenant app**: Flutter, one codebase for Android, iOS and web.
 2. **Master dashboard**: separate web app on its own domain, platform staff only.
-3. **REST API**: the only writer to PostgreSQL. All rules, permissions, limits and billing live here.
+3. **REST API**: the only writer to MongoDB. All rules, permissions, limits and billing live here.
 
 A *tenant* is one business. A *customer* is a record of that business and never logs in (v1).
 
@@ -132,7 +132,7 @@ Tenant: `users` (global), `memberships, customers, appointments, service_cards, 
 - **Fix these prototype bugs:** "IMEI" lower-cased in search hint; bad plurals ("1 cards"); trailing "·" in customer meta line; WhatsApp button wrapping on narrow phones.
 
 ## 10. Build order
-0. OpenAPI contract, DB schema, Docker Compose, CI
+0. OpenAPI contract, MongoDB indexes, CI
 1. Auth, tenants, memberships, RLS + cross-tenant tests
 2. Customers, appointments, cards, templates, Today
 3. Flutter app (online first), then offline queue and sync

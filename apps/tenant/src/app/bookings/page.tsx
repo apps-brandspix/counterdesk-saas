@@ -1,7 +1,6 @@
 'use client';
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Check, ChevronLeft, ChevronRight, MessageSquare, Plus } from 'lucide-react';
 import { canTenant } from '@counterdesk/contracts/permissions';
@@ -827,15 +826,6 @@ function BookingsPageContent() {
               className="w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] p-2.5 text-sm"
             />
           </div>
-
-          {error && error.includes('Billing') && canTenant(role, 'billing.view') ? (
-            <Link
-              href={getWorkspaceLinks(role).billing}
-              className="text-xs font-medium text-[var(--cd-accent-text)] underline"
-            >
-              Open Billing to upgrade plan
-            </Link>
-          ) : null}
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
