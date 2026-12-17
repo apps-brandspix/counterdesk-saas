@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Pool, PoolClient } from 'pg';
-import { PG_POOL } from '../../infra/infra.tokens.js';
+import type { ClientSession, Db } from 'mongodb';
+import { COLLECTIONS, type AuditLogDoc } from '../../db/collections.js';
+import { MONGO_DB } from '../../infra/infra.tokens.js';
+import { uuidv7 } from '../utils/uuid-v7.js';
 
 export interface AuditEntry {
   actorType: 'platform_user' | 'tenant_user' | 'system' | 'webhook';
@@ -17,27 +19,23 @@ export interface AuditEntry {
 
 @Injectable()
 export class AuditService {
-  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+  constructor(@Inject(MONGO_DB) private readonly db: Db) {}
 
-  async record(entry: AuditEntry, client?: PoolClient): Promise<void> {
-    const runner = client ?? this.pool;
-    await runner.query(
-      `INSERT INTO audit_log (
-        actor_type, actor_id, tenant_id, action, target_type, target_id,
-        before_state, after_state, metadata, ip
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10)`,
-      [
-        entry.actorType,
-        entry.actorId ?? null,
-        entry.tenantId ?? null,
-        entry.action,
-        entry.targetType,
-        entry.targetId ?? null,
-        entry.beforeState ? JSON.stringify(entry.beforeState) : null,
-        entry.afterState ? JSON.stringify(entry.afterState) : null,
-        JSON.stringify(entry.metadata ?? {}),
-        entry.ip ?? null,
-      ],
-    );
+  async record(entry: AuditEntry, session?: ClientSession): Promise<void> {
+    const doc: AuditLogDoc = {
+      _id: uuidv7(),
+      actor_type: entry.actorType,
+      actor_id: entry.actorId ?? null,
+      tenantId: entry.tenantId ?? null,
+      action: entry.action,
+      target_type: entry.targetType,
+      target_id: entry.targetId ?? null,
+      before_state: entry.beforeState ?? null,
+      after_state: entry.afterState ?? null,
+      metadata: entry.metadata ?? {},
+      ip: entry.ip ?? null,
+      created_at: new Date(),
+    };
+    await this.db.collection<AuditLogDoc>(COLLECTIONS.AUDIT_LOG).insertOne(doc, { session });
   }
 }

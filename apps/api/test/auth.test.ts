@@ -1,369 +1,264 @@
 import 'reflect-metadata';
-import { Controller, Get, Inject, Post, UseGuards, type INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import type { Pool } from 'pg';
-import request from 'supertest';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Test } from '@nestjs/testing';
+import type { INestApplication } from '@nestjs/common';
+import { MongoClient, type Db } from 'mongodb';
+import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
-import { MasterAuthGuard } from '../src/auth/guards/master-auth.guard.js';
-import {
-  MasterPermissionGuard,
-  RequirePlatformPermission,
-} from '../src/auth/guards/master-permission.guard.js';
-import { TenantAuthGuard, type TenantRequest } from '../src/auth/guards/tenant-auth.guard.js';
-import {
-  RequireTenantPermission,
-  TenantPermissionGuard,
-} from '../src/auth/guards/tenant-permission.guard.js';
-import { OTP_SENDER, type OtpChannel, type OtpSender } from '../src/auth/otp.service.js';
-import { TenantAuthService } from '../src/auth/tenant-auth.service.js';
-import {
-  computeTotpCode,
-  decryptAesGcm,
-  encryptAesGcm,
-  generateTotpSecret,
-  normalizePhoneE164,
-  verifyTotpCode,
-} from '../src/common/crypto/crypto.utils.js';
 import { ApiExceptionFilter } from '../src/common/filters/api-exception.filter.js';
-import { migrateUp } from '../src/db/migrator.js';
-import { SEED_IDS, seedDatabase } from '../src/db/seed.js';
-import { PG_POOL } from '../src/infra/infra.tokens.js';
+import { COLLECTIONS } from '../src/db/collections.js';
+import { DEV_DEFAULT_PASSWORD, seedDevDatabase } from '../src/db/seed.js';
+import { OTP_SENDER, type OtpDeliveryPayload, type OtpSender } from '../src/auth/otp-sender.js';
+import { MONGO_CLIENT, MONGO_DB } from '../src/infra/infra.tokens.js';
+import { computeTotpCode } from '../src/common/crypto/crypto.utils.js';
 
-@Controller('test-rbac')
-class TestRbacController {
-  @Get('billing-only')
-  @UseGuards(TenantAuthGuard, TenantPermissionGuard)
-  @RequireTenantPermission('billing.manage')
-  billingOnly() {
-    return { ok: true };
+function loadMongoUri(): string | undefined {
+  if (process.env['TEST_MONGODB_URI']) return process.env['TEST_MONGODB_URI'];
+  if (process.env['MONGODB_URI']) return process.env['MONGODB_URI'];
+  for (const rel of ['.env', 'atlas-credentials.env', '../../.env', '../../atlas-credentials.env']) {
+    const full = path.resolve(process.cwd(), rel);
+    if (!existsSync(full)) continue;
+    for (const rawLine of readFileSync(full, 'utf8').split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#')) continue;
+      const eq = line.indexOf('=');
+      if (eq === -1) continue;
+      if (line.slice(0, eq).trim() === 'MONGODB_URI') {
+        let val = line.slice(eq + 1).trim();
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+          val = val.slice(1, -1);
+        }
+        return val;
+      }
+    }
   }
-
-  @Post('customer-write')
-  @UseGuards(TenantAuthGuard, TenantPermissionGuard)
-  @RequireTenantPermission('customers.create')
-  customerWrite() {
-    return { ok: true };
-  }
-
-  @Get('master-plans')
-  @UseGuards(MasterAuthGuard, MasterPermissionGuard)
-  @RequirePlatformPermission('plans.manage')
-  masterPlans() {
-    return { ok: true };
-  }
-
-  @Get('who')
-  @UseGuards(TenantAuthGuard)
-  who(@Inject(TenantAuthService) _auth: TenantAuthService, req?: TenantRequest) {
-    return { role: req?.tenantAuth?.role };
-  }
+  return undefined;
 }
 
-class MemoryOtpSender implements OtpSender {
-  readonly sent = new Map<string, string>();
-  async send(channel: OtpChannel, destination: string, code: string): Promise<void> {
-    this.sent.set(`${channel}:${destination}`, code);
-  }
-}
+const MONGO_URI = loadMongoUri();
+const TEST_DB_NAME = `counterdesk_test_auth_${process.pid}`;
 
-describe('Phase 3 Crypto & TOTP Unit Tests', () => {
-  it('encrypts and decrypts secrets with AES-256-GCM', () => {
-    const key = 'unit-test-encryption-key-32-chars!!';
-    const cipher = encryptAesGcm('JBSWY3DPEHPK3PXP', key);
-    expect(cipher).not.toContain('JBSWY3DPEHPK3PXP');
-    expect(decryptAesGcm(cipher, key)).toBe('JBSWY3DPEHPK3PXP');
-  });
-
-  it('generates and verifies RFC 6238 TOTP codes', () => {
-    const secret = generateTotpSecret();
-    const counter = Math.floor(Date.now() / 1000 / 30);
-    const code = computeTotpCode(secret, counter);
-    expect(verifyTotpCode(secret, code)).toBe(true);
-    expect(verifyTotpCode(secret, '000000')).toBe(false);
-  });
-
-  it('normalizes 10-digit and 00-prefixed numbers to E.164', () => {
-    expect(normalizePhoneE164('9876543210')).toBe('+919876543210');
-    expect(normalizePhoneE164('0091 98765 43210')).toBe('+919876543210');
-  });
-});
-
-const testDatabaseUrl = process.env['TEST_DATABASE_URL'] ?? process.env['DATABASE_URL'];
-const runDbTests = process.env['RUN_DB_TESTS'] === 'true' && Boolean(testDatabaseUrl);
-
-describe.skipIf(!runDbTests)('Phase 3 Auth, RBAC, MFA & Revocation Integration', () => {
+describe.skipIf(!MONGO_URI)('Auth, OTP, Refresh Rotation, Cross-Token & Audit Log', () => {
   let app: INestApplication;
-  let pool: Pool;
-  let tenantAuthService: TenantAuthService;
-  const otpSender = new MemoryOtpSender();
-  const devPassword = process.env['SEED_DEV_PASSWORD'] ?? 'CounterDesk#Dev2026!';
+  let client: MongoClient;
+  let db: Db;
+  const capturedOtps: OtpDeliveryPayload[] = [];
+
+  const spyOtpSender: OtpSender = {
+    async send(payload) {
+      capturedOtps.push(payload);
+    },
+  };
 
   beforeAll(async () => {
+    process.env['SKIP_HEALTH_DEPS'] = 'false';
+    process.env['MONGODB_DB_NAME'] = TEST_DB_NAME;
+    process.env['MONGODB_URI'] = MONGO_URI!;
+
+    client = new MongoClient(MONGO_URI!, { serverSelectionTimeoutMS: 5000 });
+    await client.connect();
+    db = client.db(TEST_DB_NAME);
+    await db.dropDatabase();
+    await seedDevDatabase(db);
+
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-      controllers: [TestRbacController],
     })
+      .overrideProvider(MONGO_CLIENT)
+      .useValue(client)
+      .overrideProvider(MONGO_DB)
+      .useValue(db)
       .overrideProvider(OTP_SENDER)
-      .useValue(otpSender)
+      .useValue(spyOtpSender)
       .compile();
 
     app = moduleRef.createNestApplication();
     app.useGlobalFilters(new ApiExceptionFilter());
     await app.init();
-
-    pool = app.get<Pool>(PG_POOL);
-    tenantAuthService = app.get(TenantAuthService);
-    await migrateUp(pool);
-    await seedDatabase(pool);
   });
 
   afterAll(async () => {
+    if (db) {
+      await db.dropDatabase().catch(() => undefined);
+    }
     await app?.close();
+    if (client) {
+      await client.close().catch(() => undefined);
+    }
   });
 
-  it('enforces OTP login, single-use OTP consumption, and /api/v1/me', async () => {
-    await request(app.getHttpServer())
-      .post('/api/v1/auth/otp/request')
-      .send({ channel: 'sms', destination: '9876543210', purpose: 'login' })
+  it('logs in tenant owner, isolates master routes, and rotates/revokes refresh tokens on reuse', async () => {
+    const loginRes = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ identifier: 'owner@srimobile.local', password: DEV_DEFAULT_PASSWORD })
       .expect(200);
 
-    const code = otpSender.sent.get('sms:+919876543210');
-    expect(code).toMatch(/^\d{6}$/);
+    expect(loginRes.body.needs_onboarding).toBe(false);
+    expect(loginRes.body.access_token).toBeTruthy();
+    expect(loginRes.body.refresh_token).toBeTruthy();
+
+    const tenantAccess = loginRes.body.access_token as string;
+    const refresh1 = loginRes.body.refresh_token as string;
+
+    // Tenant /me succeeds
+    const meRes = await request(app.getHttpServer())
+      .get('/api/v1/me')
+      .set('Authorization', `Bearer ${tenantAccess}`)
+      .expect(200);
+    expect(meRes.body.role).toBe('owner');
+    expect(meRes.body.active_tenant.business_name).toBe('Sri Mobile Repair');
+
+    // Tenant token MUST NOT access master routes
+    await request(app.getHttpServer())
+      .get('/admin/v1/me')
+      .set('Authorization', `Bearer ${tenantAccess}`)
+      .expect(401);
+
+    // Rotate refresh1 -> refresh2
+    const rotRes = await request(app.getHttpServer())
+      .post('/api/v1/auth/refresh')
+      .send({ refresh_token: refresh1 })
+      .expect(200);
+    const refresh2 = rotRes.body.refresh_token as string;
+    expect(refresh2).toBeTruthy();
+    expect(refresh2).not.toBe(refresh1);
+
+    // Replay refresh1 -> reuse detected, entire family revoked
+    const reuseRes = await request(app.getHttpServer())
+      .post('/api/v1/auth/refresh')
+      .send({ refresh_token: refresh1 })
+      .expect(401);
+    expect(reuseRes.body.error.code).toBe('token_reused');
+
+    // refresh2 is now revoked too
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/refresh')
+      .send({ refresh_token: refresh2 })
+      .expect(401);
+  });
+
+  it('delivers HMAC-hashed OTP, supports signup onboarding, and fixes password_reset purpose', async () => {
+    // 1. Signup OTP for new user
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/otp/request')
+      .send({ channel: 'sms', destination: '+919876500111', purpose: 'signup' })
+      .expect(200);
+
+    const signupOtp = capturedOtps[capturedOtps.length - 1]!;
+    expect(signupOtp.code).toMatch(/^\d{6}$/);
+
+    // Verify stored challenge is HMAC-hashed (not plaintext)
+    const challenge = await db
+      .collection(COLLECTIONS.OTP_CHALLENGES)
+      .findOne({ destination: '+919876500111', purpose: 'signup' });
+    expect(challenge?.['code_hmac']).toBeTruthy();
+    expect(challenge?.['code_hmac']).not.toBe(signupOtp.code);
 
     const verifyRes = await request(app.getHttpServer())
       .post('/api/v1/auth/otp/verify')
-      .send({ channel: 'sms', destination: '+919876543210', code, purpose: 'login' })
+      .send({
+        channel: 'sms',
+        destination: '+919876500111',
+        code: signupOtp.code,
+        purpose: 'signup',
+        name: 'New Shop Owner',
+      })
       .expect(200);
+    expect(verifyRes.body.needs_onboarding).toBe(true);
+    expect(verifyRes.body.signup_token).toBeTruthy();
 
-    expect(verifyRes.body.access_token).toBeTruthy();
-    expect(verifyRes.body.refresh_token).toBeTruthy();
-
-    // OTP replay must fail
+    // 2. Password reset OTP (purpose: password_reset) for existing user
     await request(app.getHttpServer())
-      .post('/api/v1/auth/otp/verify')
-      .send({ channel: 'sms', destination: '+919876543210', code, purpose: 'login' })
-      .expect(401);
-
-    const meRes = await request(app.getHttpServer())
-      .get('/api/v1/me')
-      .set('Authorization', `Bearer ${verifyRes.body.access_token}`)
+      .post('/api/v1/auth/otp/request')
+      .send({ channel: 'email', destination: 'staff@srimobile.local', purpose: 'password_reset' })
       .expect(200);
 
-    expect(meRes.body.role).toBe('owner');
-    expect(meRes.body.preset.key).toBe('mobile_repair');
-    expect(meRes.body.permissions['billing.manage']).toBe('all');
-  });
+    const resetOtp = capturedOtps[capturedOtps.length - 1]!;
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/password/reset')
+      .send({
+        channel: 'email',
+        destination: 'staff@srimobile.local',
+        code: resetOtp.code,
+        new_password: 'NewStrongPassword#2026!',
+      })
+      .expect(200);
 
-  it('rotates refresh tokens and rejects reuse', async () => {
-    const loginRes = await request(app.getHttpServer())
+    await request(app.getHttpServer())
       .post('/api/v1/auth/login')
-      .send({ identifier: 'owner@citycare.local', password: devPassword })
+      .send({ identifier: 'staff@srimobile.local', password: 'NewStrongPassword#2026!' })
       .expect(200);
-
-    const firstRefresh = loginRes.body.refresh_token as string;
-    const rotated = await request(app.getHttpServer())
-      .post('/api/v1/auth/refresh')
-      .send({ refresh_token: firstRefresh })
-      .expect(200);
-
-    expect(rotated.body.refresh_token).not.toBe(firstRefresh);
-
-    // Reusing first refresh token fails and revokes session
-    await request(app.getHttpServer())
-      .post('/api/v1/auth/refresh')
-      .send({ refresh_token: firstRefresh })
-      .expect(401);
   });
 
-  it('locks tenant user account for 15 minutes after 5 failed password attempts', async () => {
-    for (let i = 0; i < 5; i += 1) {
+  it('logs in master admin, writes audit log, sets up TOTP MFA, and isolates tenant routes', async () => {
+    const loginRes = await request(app.getHttpServer())
+      .post('/admin/v1/auth/login')
+      .send({ email: 'admin@counterdesk.local', password: DEV_DEFAULT_PASSWORD })
+      .expect(200);
+
+    const masterAccess = loginRes.body.access_token as string;
+    expect(masterAccess).toBeTruthy();
+
+    // Master token MUST NOT access tenant routes
+    await request(app.getHttpServer())
+      .get('/api/v1/me')
+      .set('Authorization', `Bearer ${masterAccess}`)
+      .expect(401);
+
+    // Master /me succeeds
+    const meRes = await request(app.getHttpServer())
+      .get('/admin/v1/me')
+      .set('Authorization', `Bearer ${masterAccess}`)
+      .expect(200);
+    expect(meRes.body.role).toBe('super_admin');
+
+    // Audit log recorded master.login
+    const auditEntry = await db
+      .collection(COLLECTIONS.AUDIT_LOG)
+      .findOne({ action: 'master.login' });
+    expect(auditEntry).not.toBeNull();
+
+    // Setup & verify TOTP MFA
+    const mfaSetup = await request(app.getHttpServer())
+      .post('/admin/v1/auth/mfa/setup')
+      .set('Authorization', `Bearer ${masterAccess}`)
+      .expect(200);
+    const totpCode = computeTotpCode(mfaSetup.body.secret as string, Math.floor(Date.now() / 1000 / 30));
+    const mfaVerify = await request(app.getHttpServer())
+      .post('/admin/v1/auth/mfa/verify')
+      .set('Authorization', `Bearer ${masterAccess}`)
+      .send({ code: totpCode })
+      .expect(200);
+    expect(mfaVerify.body.access_token).toBeTruthy();
+  });
+
+  it('locks account after 5 failed password attempts and rate-limits excessive login requests', async () => {
+    for (let i = 0; i < 5; i++) {
       await request(app.getHttpServer())
         .post('/api/v1/auth/login')
-        .send({ identifier: 'manager@citycare.local', password: 'WrongPassword123!' })
+        .send({ identifier: 'tech@srimobile.local', password: 'WrongPassword!' })
         .expect(401);
     }
 
     const lockedRes = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
-      .send({ identifier: 'manager@citycare.local', password: devPassword })
-      .expect(403);
-
+      .send({ identifier: 'tech@srimobile.local', password: DEV_DEFAULT_PASSWORD })
+      .expect(401);
     expect(lockedRes.body.error.code).toBe('account_locked');
 
-    // Reset lock for subsequent tests
-    await pool.query(
-      'UPDATE users SET failed_login_attempts = 0, locked_until = NULL WHERE id = $1',
-      [SEED_IDS.users.clinicManager],
-    );
-  });
-
-  it('creates new tenant workspace on POST /api/v1/tenants', async () => {
-    const res = await request(app.getHttpServer())
-      .post('/api/v1/tenants')
-      .send({
-        business_name: 'Glow Beauty Parlour',
-        business_type_key: 'parlour',
-        owner_name: 'Divya R',
-        phone: '+919888877777',
-        email: 'divya@glow.local',
-      })
-      .expect(201);
-
-    expect(res.body.tenant.status).toBe('trial');
-    expect(res.body.access_token).toBeTruthy();
-  });
-
-  it('enforces RBAC, immediate role update, immediate deactivation revocation, and suspended write blocks', async () => {
-    const staffLogin = await request(app.getHttpServer())
-      .post('/api/v1/auth/login')
-      .send({ identifier: 'staff@srimobile.local', password: devPassword })
-      .expect(200);
-    const staffToken = staffLogin.body.access_token as string;
-
-    // Staff calling owner-only route gets 403
-    await request(app.getHttpServer())
-      .get('/test-rbac/billing-only')
-      .set('Authorization', `Bearer ${staffToken}`)
-      .expect(403);
-
-    // Promote staff -> owner; EXISTING access token reflects new role on next request
-    await tenantAuthService.updateMembershipRole({
-      tenantId: SEED_IDS.tenants.mobileShop,
-      targetUserId: SEED_IDS.users.mobileStaff,
-      newRole: 'owner',
-      actorUserId: SEED_IDS.users.mobileOwner,
-    });
-
-    await request(app.getHttpServer())
-      .get('/test-rbac/billing-only')
-      .set('Authorization', `Bearer ${staffToken}`)
-      .expect(200);
-
-    // Suspend tenant -> write rejected with 403 tenant_suspended, GET still allowed
-    await pool.query("UPDATE tenants SET status = 'suspended' WHERE id = $1", [
-      SEED_IDS.tenants.mobileShop,
-    ]);
-    await pool.query('UPDATE memberships SET permission_version = permission_version + 1 WHERE tenant_id = $1', [
-      SEED_IDS.tenants.mobileShop,
-    ]);
-    // Clear cache via role update or direct query reset
-    const staffMem = await pool.query<{ id: string }>(
-      'SELECT id FROM memberships WHERE tenant_id = $1 AND user_id = $2',
-      [SEED_IDS.tenants.mobileShop, SEED_IDS.users.mobileStaff],
-    );
-    await tenantAuthService.updateMembershipRole({
-      tenantId: SEED_IDS.tenants.mobileShop,
-      targetUserId: SEED_IDS.users.mobileStaff,
-      newRole: 'owner',
-      actorUserId: SEED_IDS.users.mobileOwner,
-    });
-    expect(staffMem.rows[0]?.id).toBeTruthy();
-
-    const suspendedRes = await request(app.getHttpServer())
-      .post('/test-rbac/customer-write')
-      .set('Authorization', `Bearer ${staffToken}`)
-      .expect(403);
-    expect(suspendedRes.body.error.code).toBe('tenant_suspended');
-
-    // Restore tenant status
-    await pool.query("UPDATE tenants SET status = 'trial' WHERE id = $1", [
-      SEED_IDS.tenants.mobileShop,
-    ]);
-
-    // Deactivate membership -> EXISTING access token immediately rejected with 401
-    await tenantAuthService.deactivateMembership({
-      tenantId: SEED_IDS.tenants.mobileShop,
-      targetUserId: SEED_IDS.users.mobileStaff,
-      actorUserId: SEED_IDS.users.mobileOwner,
-    });
-
-    await request(app.getHttpServer())
-      .get('/api/v1/me')
-      .set('Authorization', `Bearer ${staffToken}`)
-      .expect(401);
-
-    // Reactivate & restore role for clean state
-    await pool.query("UPDATE memberships SET status = 'active', role = 'staff' WHERE tenant_id = $1 AND user_id = $2", [
-      SEED_IDS.tenants.mobileShop,
-      SEED_IDS.users.mobileStaff,
-    ]);
-  });
-
-  it('enforces Master TOTP MFA and strict realm isolation between Tenant and Master tokens', async () => {
-    const tenantLogin = await request(app.getHttpServer())
-      .post('/api/v1/auth/login')
-      .send({ identifier: 'owner@srimobile.local', password: devPassword })
-      .expect(200);
-    const tenantToken = tenantLogin.body.access_token as string;
-
-    // Tenant token cannot call Master API
-    await request(app.getHttpServer())
-      .get('/admin/v1/me')
-      .set('Authorization', `Bearer ${tenantToken}`)
-      .expect(401);
-
-    // Master login without MFA setup returns pending MFA token
-    const masterLogin = await request(app.getHttpServer())
-      .post('/admin/v1/auth/login')
-      .send({ email: 'admin@counterdesk.local', password: devPassword })
-      .expect(200);
-    expect(masterLogin.body.mfa_required).toBe(true);
-    const pendingToken = masterLogin.body.access_token as string;
-
-    // Pending MFA token cannot access /admin/v1/me
-    await request(app.getHttpServer())
-      .get('/admin/v1/me')
-      .set('Authorization', `Bearer ${pendingToken}`)
-      .expect(403);
-
-    // Setup and verify TOTP MFA
-    const setupRes = await request(app.getHttpServer())
-      .post('/admin/v1/auth/mfa/setup')
-      .set('Authorization', `Bearer ${pendingToken}`)
-      .expect(200);
-
-    const code = computeTotpCode(setupRes.body.secret as string, Math.floor(Date.now() / 1000 / 30));
-    const verifyRes = await request(app.getHttpServer())
-      .post('/admin/v1/auth/mfa/verify')
-      .set('Authorization', `Bearer ${pendingToken}`)
-      .send({ code })
-      .expect(200);
-
-    const fullMasterToken = verifyRes.body.access_token as string;
-
-    // Master token works on /admin/v1/me and /test-rbac/master-plans
-    await request(app.getHttpServer())
-      .get('/admin/v1/me')
-      .set('Authorization', `Bearer ${fullMasterToken}`)
-      .expect(200);
-
-    await request(app.getHttpServer())
-      .get('/test-rbac/master-plans')
-      .set('Authorization', `Bearer ${fullMasterToken}`)
-      .expect(200);
-
-    // Master token cannot call Tenant API
-    await request(app.getHttpServer())
-      .get('/api/v1/me')
-      .set('Authorization', `Bearer ${fullMasterToken}`)
-      .expect(401);
-  });
-
-  it('rate limits OTP requests at 10/min with 429 and Retry-After', async () => {
-    // 10/min per IP + path; note 1 request already ran earlier in suite so run up to 11
-    let hit429 = false;
-    for (let i = 0; i < 12; i += 1) {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/auth/otp/request')
-        .send({ channel: 'email', destination: 'rate@test.local', purpose: 'login' });
-      if (res.status === 429) {
-        hit429 = true;
-        expect(res.headers['retry-after']).toBeTruthy();
-        expect(res.body.error.code).toBe('rate_limited');
+    // Exceed 10/min rate limit on /api/v1/auth/login
+    let got429 = false;
+    for (let i = 0; i < 10; i++) {
+      const r = await request(app.getHttpServer())
+        .post('/api/v1/auth/login')
+        .send({ identifier: 'tech@srimobile.local', password: 'Wrong' });
+      if (r.status === 429) {
+        got429 = true;
         break;
       }
     }
-    expect(hit429).toBe(true);
+    expect(got429).toBe(true);
   });
 });

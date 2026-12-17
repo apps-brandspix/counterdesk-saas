@@ -1,10 +1,8 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startReverseProxy } from './proxy.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,16 +23,20 @@ function parseDotEnv(filePath) {
     const eqIdx = line.indexOf('=');
     if (eqIdx === -1) continue;
     const key = line.slice(0, eqIdx).trim();
-    const val = line.slice(eqIdx + 1).trim();
+    let val = line.slice(eqIdx + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
     result[key] = val;
   }
   return result;
 }
 
-function ensureLocalEnv() {
+function loadEnv() {
+  const atlasEnv = parseDotEnv(path.join(ROOT, 'atlas-credentials.env'));
   const rootEnvPath = path.join(ROOT, '.env');
   if (existsSync(rootEnvPath)) {
-    return { ...parseDotEnv(rootEnvPath), ...process.env };
+    return { ...atlasEnv, ...parseDotEnv(rootEnvPath), ...process.env };
   }
 
   const localEnvPath = path.join(STATE_DIR, '.env');
@@ -45,56 +47,54 @@ function ensureLocalEnv() {
       ? readFileSync(templatePath, 'utf8')
       : [
           'NODE_ENV=development',
-          'PROXY_PORT=3000',
           'API_PORT=4000',
-          'DATABASE_URL=postgres://postgres:postgres@localhost:5432/counterdesk',
-          'REDIS_URL=redis://localhost:6379',
-          'TENANT_ORIGIN=http://localhost:3000',
-          'MASTER_ORIGIN=http://localhost:3000',
-          'NEXT_PUBLIC_TENANT_API_URL=http://localhost:3000',
-          'NEXT_PUBLIC_MASTER_API_URL=http://localhost:3000',
-          'NEXT_PUBLIC_TENANT_ORIGIN=http://localhost:3000',
+          'TENANT_PORT=3001',
+          'MASTER_PORT=3002',
+          'MONGODB_DB_NAME=counterdesk',
+          'TENANT_ORIGIN=http://localhost:3001',
+          'MASTER_ORIGIN=http://localhost:3002',
+          'NEXT_PUBLIC_TENANT_API_URL=http://localhost:4000',
+          'NEXT_PUBLIC_MASTER_API_URL=http://localhost:4000',
+          'NEXT_PUBLIC_TENANT_ORIGIN=http://localhost:3001',
         ].join('\n');
 
     content = content
-      .replace(/replace-with-local-dev-password/g, 'postgres')
       .replace(/replace-with-min-32-char-tenant-secret/g, randomBytes(32).toString('hex'))
       .replace(/replace-with-min-32-char-master-secret/g, randomBytes(32).toString('hex'))
+      .replace(/replace-with-min-32-char-otp-hmac-secret/g, randomBytes(32).toString('hex'))
       .replace(/replace-with-32-byte-base64-encryption-key/g, randomBytes(32).toString('hex'));
 
     writeFileSync(localEnvPath, content, 'utf8');
     console.log('[start] Initialized local runtime config in .counterdesk/.env');
   }
 
-  return { ...parseDotEnv(localEnvPath), ...process.env };
+  return { ...atlasEnv, ...parseDotEnv(localEnvPath), ...process.env };
 }
 
-function testTcp(host, port, timeoutMs = 1000) {
-  return new Promise((resolve) => {
-    const socket = new net.Socket();
-    let settled = false;
-    const done = (ok) => {
-      if (!settled) {
-        settled = true;
-        socket.destroy();
-        resolve(ok);
-      }
-    };
-    socket.setTimeout(timeoutMs);
-    socket.once('connect', () => done(true));
-    socket.once('timeout', () => done(false));
-    socket.once('error', () => done(false));
-    socket.connect(port, host);
+function resolvePnpmCommand() {
+  const probe = spawnSync(process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', ['--version'], {
+    stdio: 'ignore',
+    shell: process.platform === 'win32',
   });
+  if (probe.status === 0) {
+    return { cmd: process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', prefixArgs: [] };
+  }
+  return {
+    cmd: process.platform === 'win32' ? 'npx.cmd' : 'npx',
+    prefixArgs: ['--yes', 'pnpm@9.15.9'],
+  };
 }
 
-async function waitForTcp(host, port, maxWaitMs = 30000) {
-  const deadline = Date.now() + maxWaitMs;
-  while (Date.now() < deadline) {
-    if (await testTcp(host, port, 800)) return true;
-    await new Promise((r) => setTimeout(r, 500));
+function runSyncOrThrow(cmd, cmdArgs, env, cwd = ROOT) {
+  const res = spawnSync(cmd, cmdArgs, {
+    cwd,
+    env,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+  });
+  if (res.status !== 0) {
+    throw new Error(`Command "${cmd} ${cmdArgs.join(' ')}" exited with code ${res.status}`);
   }
-  return false;
 }
 
 async function waitForHttp(url, maxWaitMs = 60000) {
@@ -111,29 +111,6 @@ async function waitForHttp(url, maxWaitMs = 60000) {
   return false;
 }
 
-function findLocalPgBin() {
-  if (process.platform !== 'win32') return null;
-  for (const ver of ['18', '17', '16', '15']) {
-    const candidate = `C:\\Program Files\\PostgreSQL\\${ver}\\bin`;
-    if (existsSync(path.join(candidate, 'postgres.exe'))) {
-      return candidate;
-    }
-  }
-  return null;
-}
-
-function runSyncOrThrow(cmd, cmdArgs, env, cwd = ROOT) {
-  const res = spawnSync(cmd, cmdArgs, {
-    cwd,
-    env,
-    stdio: 'inherit',
-    shell: process.platform === 'win32' && cmd === 'pnpm',
-  });
-  if (res.status !== 0) {
-    throw new Error(`Command "${cmd} ${cmdArgs.join(' ')}" exited with code ${res.status}`);
-  }
-}
-
 function killTree(pid) {
   if (!pid) return;
   if (process.platform === 'win32') {
@@ -145,99 +122,6 @@ function killTree(pid) {
       // Already exited
     }
   }
-}
-
-function canConnectPg(databaseUrl) {
-  const res = spawnSync(
-    'node',
-    [
-      '-e',
-      "const { Pool } = require('pg'); const p = new Pool({ connectionString: process.argv[1], connectionTimeoutMillis: 2000 }); p.query('SELECT 1').then(() => p.end()).then(() => process.exit(0)).catch(() => process.exit(1));",
-      databaseUrl,
-    ],
-    { cwd: path.join(ROOT, 'apps', 'api'), stdio: 'ignore' },
-  );
-  return res.status === 0;
-}
-
-async function ensureDatabase(env, hasExplicitRootEnv) {
-  const dbUrl = new URL(env.DATABASE_URL);
-  const host = dbUrl.hostname || '127.0.0.1';
-  const port = Number(dbUrl.port || '5432');
-
-  if ((await testTcp(host, port)) && canConnectPg(env.DATABASE_URL)) {
-    console.log(`[start] Connected to PostgreSQL at ${host}:${port}`);
-    return { env, stopPg: async () => {} };
-  }
-
-  if (!hasExplicitRootEnv) {
-    const dockerCheck = spawnSync('docker', ['info'], { stdio: 'ignore' });
-    if (dockerCheck.status === 0 && !(await testTcp(host, port))) {
-      console.log('[start] Starting Postgres & Redis via docker compose...');
-      runSyncOrThrow('docker', ['compose', 'up', '-d', 'postgres', 'redis'], env);
-      if ((await waitForTcp(host, port, 30000)) && canConnectPg(env.DATABASE_URL)) {
-        return { env, stopPg: async () => {} };
-      }
-    }
-
-    const pgBin = findLocalPgBin();
-    if (pgBin) {
-      const pgPort = 55432;
-      const pgData = path.join(STATE_DIR, 'pgdata');
-      mkdirSync(STATE_DIR, { recursive: true });
-      const nextEnv = {
-        ...env,
-        DATABASE_URL: `postgresql://postgres@127.0.0.1:${pgPort}/counterdesk`,
-      };
-
-      if ((await testTcp('127.0.0.1', pgPort)) && canConnectPg(nextEnv.DATABASE_URL)) {
-        console.log(`[start] Connected to local PostgreSQL on port ${pgPort}`);
-        return { env: nextEnv, stopPg: async () => {} };
-      }
-
-      if (!existsSync(path.join(pgData, 'PG_VERSION'))) {
-        console.log('[start] Initializing persistent local PostgreSQL cluster at .counterdesk/pgdata ...');
-        runSyncOrThrow(
-          path.join(pgBin, 'initdb.exe'),
-          ['-D', pgData, '-U', 'postgres', '-A', 'trust', '--encoding=UTF8', '--locale=C'],
-          nextEnv,
-        );
-      }
-
-      console.log(`[start] Starting local PostgreSQL (${pgBin}) on 127.0.0.1:${pgPort}...`);
-      const pgChild = spawn(
-        path.join(pgBin, 'postgres.exe'),
-        ['-D', pgData, '-p', String(pgPort), '-k', pgData],
-        {
-          cwd: ROOT,
-          env: nextEnv,
-          stdio: 'ignore',
-        },
-      );
-
-      if (!(await waitForTcp('127.0.0.1', pgPort, 20000))) {
-        killTree(pgChild.pid);
-        throw new Error('Local PostgreSQL did not become ready on port 55432.');
-      }
-
-      spawnSync(
-        path.join(pgBin, 'createdb.exe'),
-        ['-h', '127.0.0.1', '-p', String(pgPort), '-U', 'postgres', 'counterdesk'],
-        { stdio: 'ignore' },
-      );
-
-      return {
-        env: nextEnv,
-        stopPg: async () => {
-          spawnSync(path.join(pgBin, 'pg_ctl.exe'), ['-D', pgData, 'stop', '-m', 'fast'], { stdio: 'ignore' });
-        },
-      };
-    }
-  }
-
-  throw new Error(
-    `Cannot connect/authenticate to PostgreSQL using ${host}:${port}. Update DATABASE_URL in .env or ensure Docker Desktop is running.`,
-  );
 }
 
 function prefixStream(stream, label) {
@@ -263,48 +147,37 @@ function openBrowser(url) {
 }
 
 async function main() {
-  const hasExplicitRootEnv = existsSync(path.join(ROOT, '.env'));
-  const baseEnv = ensureLocalEnv();
-  const { env, stopPg } = await ensureDatabase(baseEnv, hasExplicitRootEnv);
-
-  const proxyPort = Number(env.PROXY_PORT || '3000');
-  const apiPort = Number(env.API_PORT || '4000');
-  const tenantPort = 3001;
-  const masterPort = 3002;
-  const publicOrigin = `http://localhost:${proxyPort}`;
-
-  const redisUrl = new URL(env.REDIS_URL || 'redis://127.0.0.1:6379');
-  const redisUp = await testTcp(redisUrl.hostname || '127.0.0.1', Number(redisUrl.port || '6379'));
-  if (!redisUp) {
-    console.log(`[start] Redis not reachable at ${redisUrl.host} — running API with SKIP_HEALTH_DEPS=true.`);
+  const env = loadEnv();
+  if (!env.MONGODB_URI || env.MONGODB_URI.includes('replace-with-')) {
+    throw new Error(
+      'MONGODB_URI is not configured. Set MONGODB_URI in .env or atlas-credentials.env.',
+    );
   }
+
+  const pnpm = resolvePnpmCommand();
+  const apiPort = Number(env.API_PORT || '4000');
+  const tenantPort = Number(env.TENANT_PORT || '3001');
+  const masterPort = Number(env.MASTER_PORT || '3002');
+  const apiOrigin = `http://localhost:${apiPort}`;
+  const tenantOrigin = env.TENANT_ORIGIN || `http://localhost:${tenantPort}`;
+  const masterOrigin = env.MASTER_ORIGIN || `http://localhost:${masterPort}`;
 
   const runtimeEnv = {
     ...env,
     NODE_ENV: isDev ? 'development' : 'production',
     API_PORT: String(apiPort),
-    TENANT_ORIGIN: publicOrigin,
-    MASTER_ORIGIN: publicOrigin,
-    NEXT_PUBLIC_TENANT_API_URL: publicOrigin,
-    NEXT_PUBLIC_MASTER_API_URL: publicOrigin,
-    NEXT_PUBLIC_TENANT_ORIGIN: publicOrigin,
-    SKIP_HEALTH_DEPS: redisUp ? (env.SKIP_HEALTH_DEPS || 'false') : 'true',
+    TENANT_PORT: String(tenantPort),
+    MASTER_PORT: String(masterPort),
+    TENANT_ORIGIN: tenantOrigin,
+    MASTER_ORIGIN: masterOrigin,
+    NEXT_PUBLIC_TENANT_API_URL: env.NEXT_PUBLIC_TENANT_API_URL || apiOrigin,
+    NEXT_PUBLIC_MASTER_API_URL: env.NEXT_PUBLIC_MASTER_API_URL || apiOrigin,
+    NEXT_PUBLIC_TENANT_ORIGIN: env.NEXT_PUBLIC_TENANT_ORIGIN || tenantOrigin,
   };
 
-  console.log('[start] Applying database migrations...');
-  runSyncOrThrow('pnpm', ['--filter', '@counterdesk/api', 'db:migrate'], runtimeEnv);
-
-  const checkSeed = spawnSync(
-    'node',
-    [
-      '-e',
-      "const { Pool } = require('pg'); const p = new Pool({ connectionString: process.env.DATABASE_URL }); p.query('SELECT COUNT(*)::int AS c FROM tenants').then(r => { console.log(r.rows[0].c); p.end(); }).catch(() => { console.log(0); p.end(); });",
-    ],
-    { cwd: path.join(ROOT, 'apps', 'api'), env: runtimeEnv, encoding: 'utf8' },
-  );
-  if (String(checkSeed.stdout).trim() === '0') {
-    console.log('[start] Database is empty — running initial seed...');
-    runSyncOrThrow('pnpm', ['--filter', '@counterdesk/api', 'db:seed'], runtimeEnv);
+  if (isDev) {
+    console.log('[start] Ensuring dev seed data (development mode only)...');
+    runSyncOrThrow(pnpm.cmd, [...pnpm.prefixArgs, '--filter', '@counterdesk/api', 'db:seed:dev'], runtimeEnv);
   }
 
   if (!isDev) {
@@ -313,30 +186,24 @@ async function main() {
     const masterBuilt = existsSync(path.join(ROOT, 'apps', 'master', '.next', 'BUILD_ID'));
     if (!apiBuilt || !tenantBuilt || !masterBuilt) {
       console.log('[start] Building workspaces first...');
-      runSyncOrThrow('pnpm', ['build'], runtimeEnv);
+      runSyncOrThrow(pnpm.cmd, [...pnpm.prefixArgs, 'build'], runtimeEnv);
     }
   }
 
   if (dryCheck) {
     console.log('[start] Dry-run verification passed.');
-    await stopPg();
     return;
   }
 
   const children = [];
-  let proxyServer = null;
   let shuttingDown = false;
   const shutdown = async () => {
     if (shuttingDown) return;
     shuttingDown = true;
     console.log('\n[start] Shutting down Counter Desk SaaS...');
-    if (proxyServer) {
-      await new Promise((resolve) => proxyServer.close(() => resolve()));
-    }
     for (const c of children) {
       killTree(c.pid);
     }
-    await stopPg();
     process.exit(0);
   };
   process.on('SIGINT', () => void shutdown());
@@ -344,9 +211,9 @@ async function main() {
 
   const specs = isDev
     ? [
-        { name: 'api', cmd: 'pnpm', args: ['dev:api'], cwd: ROOT },
-        { name: 'tenant', cmd: 'pnpm', args: ['dev:tenant'], cwd: ROOT },
-        { name: 'master', cmd: 'pnpm', args: ['dev:master'], cwd: ROOT },
+        { name: 'api', cmd: pnpm.cmd, args: [...pnpm.prefixArgs, 'dev:api'], cwd: ROOT },
+        { name: 'tenant', cmd: pnpm.cmd, args: [...pnpm.prefixArgs, 'dev:tenant'], cwd: ROOT },
+        { name: 'master', cmd: pnpm.cmd, args: [...pnpm.prefixArgs, 'dev:master'], cwd: ROOT },
       ]
     : [
         { name: 'api', cmd: 'node', args: ['dist/main.js'], cwd: path.join(ROOT, 'apps', 'api') },
@@ -368,7 +235,7 @@ async function main() {
     const child = spawn(spec.cmd, spec.args, {
       cwd: spec.cwd,
       env: runtimeEnv,
-      shell: process.platform === 'win32' && spec.cmd === 'pnpm',
+      shell: process.platform === 'win32' && (spec.cmd.endsWith('.cmd') || spec.cmd === 'pnpm'),
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     prefixStream(child.stdout, spec.name);
@@ -382,43 +249,27 @@ async function main() {
     children.push(child);
   }
 
-  proxyServer = await startReverseProxy({
-    listenPort: proxyPort,
-    tenantPort,
-    masterPort,
-    apiPort,
-  });
-  console.log(`[proxy] Reverse proxy active at ${publicOrigin} (/app -> :${tenantPort}, /admin -> :${masterPort}, /api -> :${apiPort})`);
-
-  const apiUp = await waitForHttp(`${publicOrigin}/api`);
-  const tenantUp = await waitForHttp(`${publicOrigin}/app/login`);
-  const masterUp = await waitForHttp(`${publicOrigin}/admin/login`);
+  const apiUp = await waitForHttp(`http://127.0.0.1:${apiPort}/api/v1/health`);
+  const tenantUp = await waitForHttp(`http://127.0.0.1:${tenantPort}`);
+  const masterUp = await waitForHttp(`http://127.0.0.1:${masterPort}`);
 
   if (!apiUp || !tenantUp || !masterUp) {
-    console.error('[start] One or more services failed single-origin health checks within timeout.');
+    console.error('[start] One or more services failed health checks within timeout.');
     await shutdown();
     return;
   }
 
   console.log('\n============================================================');
-  console.log(` Counter Desk SaaS — Single Origin (${publicOrigin})`);
+  console.log(' Counter Desk SaaS — Separate Origins');
   console.log('------------------------------------------------------------');
-  console.log(` Tenant Dashboard: ${publicOrigin}/app`);
-  console.log(` Tenant Login:     ${publicOrigin}/login`);
-  console.log(` Master Dashboard: ${publicOrigin}/admin`);
-  console.log(` Master Login:     ${publicOrigin}/admin/login`);
-  console.log(` REST API:         ${publicOrigin}/api`);
-  console.log('------------------------------------------------------------');
-  console.log(' Dev credentials (password: CounterDesk#Dev2026!):');
-  console.log('   Owner:          owner@srimobile.local');
-  console.log('   Staff:          staff@srimobile.local');
-  console.log('   Technician:     tech@srimobile.local');
-  console.log('   Master Admin:   admin@counterdesk.local');
+  console.log(` REST API:         ${apiOrigin}`);
+  console.log(` Tenant App:       ${tenantOrigin}`);
+  console.log(` Master Dashboard: ${masterOrigin}`);
   console.log(' Press Ctrl+C to stop.');
   console.log('============================================================\n');
 
   if (shouldOpen) {
-    openBrowser(publicOrigin);
+    openBrowser(tenantOrigin);
   }
 }
 

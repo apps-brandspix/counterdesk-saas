@@ -1,81 +1,69 @@
 import { Global, Inject, Module, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { BullModule } from '@nestjs/bullmq';
-import { Pool } from 'pg';
-import { Redis } from 'ioredis';
+import { MongoClient, type Db } from 'mongodb';
 import type { AppEnv } from '../config/env.schema.js';
-import { TenantDbService } from '../db/tenant-db.service.js';
-import { IdempotencyService } from '../common/http/idempotency.service.js';
-import { PlanLimitService } from '../common/limits/plan-limit.service.js';
 import { ClinicCryptoService } from '../common/crypto/clinic-crypto.service.js';
+import { AuditService } from '../common/audit/audit.service.js';
+import { IndexesService } from '../db/indexes.service.js';
+import {
+  MongoTransactionService,
+  NumberSequenceRepository,
+  TenantRepositoryFactory,
+} from '../db/tenant-scoped.repository.js';
+import { MONGO_CLIENT, MONGO_DB } from './infra.tokens.js';
 
-import { PG_POOL, REDIS_CLIENT } from './infra.tokens.js';
-
-export { PG_POOL, REDIS_CLIENT };
+export { MONGO_CLIENT, MONGO_DB };
 
 @Global()
 @Module({
-  imports: [
-    BullModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<AppEnv, true>) => {
-        const redisUrl = config.get('REDIS_URL', { infer: true });
-        return {
-          connection: {
-            url: redisUrl,
-            maxRetriesPerRequest: null,
-            lazyConnect: true,
-          },
-        };
-      },
-    }),
-  ],
   providers: [
     {
-      provide: PG_POOL,
+      provide: MONGO_CLIENT,
       inject: [ConfigService],
       useFactory: (config: ConfigService<AppEnv, true>) => {
-        return new Pool({
-          connectionString: config.get('DATABASE_URL', { infer: true }),
-          max: 10,
+        const uri = config.get('MONGODB_URI', { infer: true });
+        return new MongoClient(uri, {
+          maxPoolSize: 10,
+          serverSelectionTimeoutMS: 5000,
         });
       },
     },
     {
-      provide: REDIS_CLIENT,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<AppEnv, true>) => {
-        return new Redis(config.get('REDIS_URL', { infer: true }), {
-          lazyConnect: true,
-          maxRetriesPerRequest: 1,
-        });
+      provide: MONGO_DB,
+      inject: [MONGO_CLIENT, ConfigService],
+      useFactory: async (
+        client: MongoClient,
+        config: ConfigService<AppEnv, true>,
+      ): Promise<Db> => {
+        const skip = config.get('SKIP_HEALTH_DEPS', { infer: true });
+        if (!skip) {
+          await client.connect();
+        }
+        return client.db(config.get('MONGODB_DB_NAME', { infer: true }));
       },
     },
-    TenantDbService,
-    IdempotencyService,
-    PlanLimitService,
+    IndexesService,
+    TenantRepositoryFactory,
+    NumberSequenceRepository,
+    MongoTransactionService,
     ClinicCryptoService,
+    AuditService,
   ],
   exports: [
-    PG_POOL,
-    REDIS_CLIENT,
-    BullModule,
-    TenantDbService,
-    IdempotencyService,
-    PlanLimitService,
+    MONGO_CLIENT,
+    MONGO_DB,
+    IndexesService,
+    TenantRepositoryFactory,
+    NumberSequenceRepository,
+    MongoTransactionService,
     ClinicCryptoService,
+    AuditService,
   ],
 })
 export class InfraModule implements OnModuleDestroy {
-  constructor(
-    @Inject(PG_POOL) private readonly pool: Pool,
-    @Inject(REDIS_CLIENT) private readonly redis: Redis,
-  ) {}
+  constructor(@Inject(MONGO_CLIENT) private readonly client: MongoClient) {}
 
   async onModuleDestroy(): Promise<void> {
-    await this.pool.end().catch(() => undefined);
-    if (this.redis.status !== 'end') {
-      await this.redis.quit().catch(() => this.redis.disconnect());
-    }
+    await this.client.close().catch(() => undefined);
   }
 }

@@ -1,88 +1,88 @@
-import { Body, Controller, Get, HttpCode, Inject, Post, Req, UseGuards } from '@nestjs/common';
-import type { Request } from 'express';
-import { z } from 'zod';
-import { RateLimit, RateLimitGuard } from '../common/guards/rate-limit.guard.js';
-import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import {
-  AllowPendingMfa,
-  MasterAuthGuard,
-  type MasterRequest,
-} from './guards/master-auth.guard.js';
-import { MasterPermissionGuard } from './guards/master-permission.guard.js';
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { z } from 'zod';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
+import { RateLimit, RateLimitGuard } from '../common/guards/rate-limit.guard.js';
+import { MasterAuthGuard, type MasterRequest } from './guards/master-auth.guard.js';
 import { MasterAuthService } from './master-auth.service.js';
 
 const masterLoginSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(8),
-  totp_code: z.string().regex(/^\d{6}$/).optional(),
+  password: z.string().min(6),
+  totp_code: z.string().optional(),
 });
 
 const mfaVerifySchema = z.object({
-  code: z.string().regex(/^\d{6}$/, 'Must be a 6-digit authenticator code'),
+  code: z.string().regex(/^\d{6}$/, 'TOTP code must be 6 digits'),
 });
 
-const masterRefreshSchema = z.object({
-  refresh_token: z.string().min(16),
+const refreshSchema = z.object({
+  refresh_token: z.string().min(10),
 });
 
-@Controller(['admin/v1', 'api/admin/v1'])
-@UseGuards(RateLimitGuard)
+const logoutSchema = z.object({
+  refresh_token: z.string().optional(),
+});
+
+@Controller('admin/v1')
 export class MasterAuthController {
-  constructor(@Inject(MasterAuthService) private readonly auth: MasterAuthService) {}
+  constructor(@Inject(MasterAuthService) private readonly masterAuth: MasterAuthService) {}
 
   @Post('auth/login')
   @HttpCode(200)
+  @UseGuards(RateLimitGuard)
   @RateLimit({ max: 10, windowSec: 60, keyBy: 'ip' })
   login(
     @Body(new ZodValidationPipe(masterLoginSchema)) body: z.infer<typeof masterLoginSchema>,
-    @Req() req: Request,
+    @Req() req: MasterRequest,
   ) {
-    return this.auth.login({
-      email: body.email,
-      password: body.password,
-      totpCode: body.totp_code,
-      ip: req.ip,
-      userAgent: req.headers['user-agent'],
-    });
+    return this.masterAuth.login({ ...body, ip: req.ip });
   }
 
   @Post('auth/mfa/setup')
   @HttpCode(200)
   @UseGuards(MasterAuthGuard)
-  @AllowPendingMfa()
   setupMfa(@Req() req: MasterRequest) {
-    return this.auth.setupMfa(req.masterAuth!);
+    return this.masterAuth.setupMfa(req.masterAuth!);
   }
 
   @Post('auth/mfa/verify')
   @HttpCode(200)
-  @RateLimit({ max: 10, windowSec: 60, keyBy: 'ip' })
   @UseGuards(MasterAuthGuard)
-  @AllowPendingMfa()
   verifyMfa(
     @Req() req: MasterRequest,
     @Body(new ZodValidationPipe(mfaVerifySchema)) body: z.infer<typeof mfaVerifySchema>,
   ) {
-    return this.auth.verifyMfa(req.masterAuth!, body.code, req.ip);
+    return this.masterAuth.verifyMfa(req.masterAuth!, body.code);
   }
 
   @Post('auth/refresh')
   @HttpCode(200)
-  refresh(@Body(new ZodValidationPipe(masterRefreshSchema)) body: z.infer<typeof masterRefreshSchema>) {
-    return this.auth.refresh(body.refresh_token);
+  refresh(@Body(new ZodValidationPipe(refreshSchema)) body: z.infer<typeof refreshSchema>) {
+    return this.masterAuth.refresh(body.refresh_token);
   }
 
   @Post('auth/logout')
   @HttpCode(200)
   @UseGuards(MasterAuthGuard)
-  @AllowPendingMfa()
-  logout(@Req() req: MasterRequest) {
-    return this.auth.logout(req.masterAuth!);
+  logout(
+    @Req() req: MasterRequest,
+    @Body(new ZodValidationPipe(logoutSchema)) body: z.infer<typeof logoutSchema>,
+  ) {
+    return this.masterAuth.logout(req.masterAuth!, body?.refresh_token, req.ip);
   }
 
   @Get('me')
-  @UseGuards(MasterAuthGuard, MasterPermissionGuard)
+  @UseGuards(MasterAuthGuard)
   getMe(@Req() req: MasterRequest) {
-    return this.auth.getMe(req.masterAuth!);
+    return this.masterAuth.getMe(req.masterAuth!);
   }
 }

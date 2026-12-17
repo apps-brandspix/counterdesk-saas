@@ -1,76 +1,65 @@
 import {
   CanActivate,
   ExecutionContext,
-  ForbiddenException,
   Inject,
   Injectable,
-  SetMetadata,
   UnauthorizedException,
 } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
-import type { PlatformRole } from '@counterdesk/contracts/permissions';
-import { SessionCacheService } from '../session-cache.service.js';
+import type { Db } from 'mongodb';
+import {
+  COLLECTIONS,
+  type PlatformRole,
+  type PlatformUserDoc,
+} from '../../db/collections.js';
+import { MONGO_DB } from '../../infra/infra.tokens.js';
 import { TokenService } from '../token.service.js';
 
 export interface MasterAuthContext {
-  platformUserId: string;
-  sessionId: string;
+  userId: string;
   role: PlatformRole;
-  mfaVerified: boolean;
+  email: string;
 }
 
-export type MasterRequest = Request & { masterAuth?: MasterAuthContext };
-
-export const ALLOW_PENDING_MFA_KEY = 'cd_allow_pending_mfa';
-export const AllowPendingMfa = () => SetMetadata(ALLOW_PENDING_MFA_KEY, true);
+export type MasterRequest = Request & {
+  masterAuth?: MasterAuthContext;
+};
 
 @Injectable()
 export class MasterAuthGuard implements CanActivate {
   constructor(
-    @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(TokenService) private readonly tokens: TokenService,
-    @Inject(SessionCacheService) private readonly sessions: SessionCacheService,
+    @Inject(MONGO_DB) private readonly db: Db,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<MasterRequest>();
     const authHeader = req.headers.authorization;
-    if (!authHeader?.startsWith('Bearer ')) {
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
       throw new UnauthorizedException({
         code: 'unauthorized',
-        message: 'Missing platform bearer token',
+        message: 'Missing bearer token',
       });
     }
 
-    const rawToken = authHeader.slice(7).trim();
-    const payload = await this.tokens.verifyMasterAccessToken(rawToken);
+    const token = authHeader.slice(7).trim();
+    const claims = await this.tokens.verifyMasterAccessToken(token);
 
-    const valid = await this.sessions.isPlatformSessionValid(payload.sid);
-    if (!valid) {
+    const user = await this.db
+      .collection<PlatformUserDoc>(COLLECTIONS.PLATFORM_USERS)
+      .findOne({ _id: claims.sub, is_active: true });
+
+    if (!user) {
       throw new UnauthorizedException({
-        code: 'session_revoked',
-        message: 'Platform session has been revoked or expired',
-      });
-    }
-
-    const allowPendingMfa = this.reflector.getAllAndOverride<boolean | undefined>(
-      ALLOW_PENDING_MFA_KEY,
-      [context.getHandler(), context.getClass()],
-    );
-
-    if (!payload.mfa && !allowPendingMfa) {
-      throw new ForbiddenException({
-        code: 'mfa_required',
-        message: 'TOTP multi-factor authentication verification is required',
+        code: 'unauthorized',
+        message: 'Platform account is inactive or not found',
       });
     }
 
     req.masterAuth = {
-      platformUserId: payload.sub,
-      sessionId: payload.sid,
-      role: payload.role,
-      mfaVerified: payload.mfa,
+      userId: user._id,
+      role: user.role,
+      email: user.email,
     };
 
     return true;

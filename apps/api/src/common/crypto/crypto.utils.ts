@@ -13,6 +13,19 @@ export function sha256Hex(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
+export function hmacSha256Hex(value: string, secret: string): string {
+  return createHmac('sha256', secret).update(value, 'utf8').digest('hex');
+}
+
+export function timingSafeEqualHex(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'hex');
+  const bufB = Buffer.from(b, 'hex');
+  if (bufA.length !== bufB.length || bufA.length === 0) {
+    return false;
+  }
+  return timingSafeEqual(bufA, bufB);
+}
+
 export function generateOpaqueToken(byteLength = 32): string {
   return randomBytes(byteLength).toString('base64url');
 }

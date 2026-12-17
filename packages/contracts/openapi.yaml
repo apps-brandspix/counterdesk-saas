@@ -1772,10 +1772,9 @@ components:
         timestamp: { type: string, format: date-time }
         checks:
           type: object
-          required: [postgres, redis]
+          required: [mongodb]
           properties:
-            postgres: { $ref: "#/components/schemas/DependencyStatus" }
-            redis: { $ref: "#/components/schemas/DependencyStatus" }
+            mongodb: { $ref: "#/components/schemas/DependencyStatus" }
     TokenPair:
       type: object
       required: [access_token, refresh_token]

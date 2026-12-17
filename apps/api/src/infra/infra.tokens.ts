@@ -1,2 +1,2 @@
-export const PG_POOL = Symbol('PG_POOL');
-export const REDIS_CLIENT = Symbol('REDIS_CLIENT');
+export const MONGO_CLIENT = Symbol('MONGO_CLIENT');
+export const MONGO_DB = Symbol('MONGO_DB');

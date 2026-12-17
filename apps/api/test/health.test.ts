@@ -28,10 +28,12 @@ describe('API Health & PII Masking', () => {
     const tenantRes = await request(app.getHttpServer()).get('/api/v1/health').expect(200);
     expect(tenantRes.body.status).toBe('ok');
     expect(tenantRes.body.service).toBe('counterdesk-api-tenant');
+    expect(tenantRes.body.checks.mongodb).toBeDefined();
 
     const adminRes = await request(app.getHttpServer()).get('/admin/v1/health').expect(200);
     expect(adminRes.body.status).toBe('ok');
     expect(adminRes.body.service).toBe('counterdesk-api-admin');
+    expect(adminRes.body.checks.mongodb).toBeDefined();
   });
 
   it('formats unknown routes with standardized error shape', async () => {

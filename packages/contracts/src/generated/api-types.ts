@@ -1257,8 +1257,7 @@ export interface components {
             /** Format: date-time */
             timestamp: string;
             checks: {
-                postgres: components["schemas"]["DependencyStatus"];
-                redis: components["schemas"]["DependencyStatus"];
+                mongodb: components["schemas"]["DependencyStatus"];
             };
         };
         TokenPair: {

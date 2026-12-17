@@ -24,15 +24,14 @@ A *tenant* is one business. A *customer* is a record of that business and never 
 ## 3. Stack (§5)
 | Layer | Choice |
 |---|---|
-| Tenant app | Flutter 3, Dart, Riverpod, go_router, drift (SQLite) |
-| Master dashboard | Next.js, TypeScript, TanStack Table |
-| API | NestJS (TypeScript). *Proposed: spec also allows Django REST. Confirm before scaffolding.* |
-| DB | PostgreSQL 15+ with row-level security (RLS) |
-| Jobs | Redis + BullMQ (Celery if Django) |
-| Auth | Email/phone OTP, 15 min access token, rotating refresh token |
+| Tenant app | Next.js PWA (TypeScript, TanStack Query, Dexie) |
+| Master dashboard | Next.js, TypeScript, TanStack Table (separate origin) |
+| API | NestJS (TypeScript) |
+| DB | MongoDB (Atlas replica set, official `mongodb` driver, tenant-scoped repository) |
+| Auth | Email/phone OTP + Argon2id password, 15 min access token, rotating refresh token |
 | Push / Pay | Firebase Cloud Messaging / Razorpay (India), Stripe (elsewhere) |
-| Contract | OpenAPI 3; generate Dart and TypeScript clients from it |
-| Hosting | Docker; local dev with Docker Compose |
+| Contract | OpenAPI 3; generate TypeScript types/clients from it |
+| Hosting | Separate origins (`api`, `tenant`, `master`); local dev via `pnpm dev` |
 
 Targets: Android 8+, iOS 14+, current Chrome, Edge, Safari, Firefox.
 
@@ -40,9 +39,9 @@ Targets: Android 8+, iOS 14+, current Chrome, Edge, Safari, Firefox.
 ```
 apps/api              apps/tenant (Next.js)     apps/master (Next.js)
 packages/contracts    packages/ui               packages/ui-tokens
-infra/                tests/e2e
+tests/e2e
 ```
-Run & test commands: `pnpm dev`, `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`.
+Run & test commands: `pnpm dev`, `pnpm start`, `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`.
 
 ## 4. Rules that must never be broken
 **Tenancy and security**

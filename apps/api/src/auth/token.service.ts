@@ -1,138 +1,255 @@
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { jwtVerify, SignJWT } from 'jose';
-import type { PlatformRole, TenantRole } from '@counterdesk/contracts/permissions';
+import { SignJWT, jwtVerify } from 'jose';
+import type { Db } from 'mongodb';
 import type { AppEnv } from '../config/env.schema.js';
+import {
+  COLLECTIONS,
+  type PlatformRole,
+  type RefreshTokenDoc,
+  type TenantRole,
+} from '../db/collections.js';
+import { MONGO_DB } from '../infra/infra.tokens.js';
+import { generateOpaqueToken, sha256Hex } from '../common/crypto/crypto.utils.js';
+import { uuidv7 } from '../common/utils/uuid-v7.js';
 
-export interface TenantAccessPayload {
+export interface TenantAccessClaims {
   sub: string;
-  tid: string;
-  mid: string;
-  sid: string;
+  tenant_id: string;
   role: TenantRole;
-  pv: number;
-  ro?: boolean;
-  impBy?: string;
+  typ: 'access';
+  impersonated_by?: string;
 }
 
-export interface MasterAccessPayload {
+export interface MasterAccessClaims {
   sub: string;
-  sid: string;
   role: PlatformRole;
-  mfa: boolean;
+  typ: 'access';
 }
 
-const ISSUER = 'counterdesk-api';
-const TENANT_AUD = 'counterdesk-tenant';
-const MASTER_AUD = 'counterdesk-master';
+export interface SignupTokenClaims {
+  sub: string;
+  channel: 'sms' | 'email' | 'whatsapp';
+  destination: string;
+  typ: 'signup';
+}
+
+const ACCESS_TTL = '15m';
+const REFRESH_TTL_DAYS = 30;
+const IMPERSONATION_TTL = '30m';
 
 @Injectable()
 export class TokenService {
-  private readonly tenantKey: Uint8Array;
-  private readonly masterKey: Uint8Array;
+  private readonly tenantSecret: Uint8Array;
+  private readonly masterSecret: Uint8Array;
 
-  constructor(@Inject(ConfigService) config: ConfigService<AppEnv, true>) {
-    this.tenantKey = new TextEncoder().encode(config.get('JWT_TENANT_SECRET', { infer: true }));
-    this.masterKey = new TextEncoder().encode(config.get('JWT_MASTER_SECRET', { infer: true }));
+  constructor(
+    @Inject(ConfigService) config: ConfigService<AppEnv, true>,
+    @Inject(MONGO_DB) private readonly db: Db,
+  ) {
+    this.tenantSecret = new TextEncoder().encode(config.get('JWT_TENANT_SECRET', { infer: true }));
+    this.masterSecret = new TextEncoder().encode(config.get('JWT_MASTER_SECRET', { infer: true }));
   }
 
-  async signTenantAccessToken(payload: TenantAccessPayload): Promise<string> {
+  async signTenantAccessToken(claims: Omit<TenantAccessClaims, 'typ'>): Promise<string> {
+    return new SignJWT({ ...claims, typ: 'access' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuer('counterdesk-api')
+      .setAudience('tenant')
+      .setIssuedAt()
+      .setExpirationTime(claims.impersonated_by ? IMPERSONATION_TTL : ACCESS_TTL)
+      .sign(this.tenantSecret);
+  }
+
+  async signSignupToken(params: {
+    userId: string;
+    channel: 'sms' | 'email' | 'whatsapp';
+    destination: string;
+  }): Promise<string> {
     return new SignJWT({
-      tid: payload.tid,
-      mid: payload.mid,
-      sid: payload.sid,
-      role: payload.role,
-      pv: payload.pv,
-      ...(payload.ro ? { ro: true } : {}),
-      ...(payload.impBy ? { impBy: payload.impBy } : {}),
+      sub: params.userId,
+      channel: params.channel,
+      destination: params.destination,
+      typ: 'signup',
     })
       .setProtectedHeader({ alg: 'HS256' })
-      .setSubject(payload.sub)
-      .setIssuer(ISSUER)
-      .setAudience(TENANT_AUD)
+      .setIssuer('counterdesk-api')
+      .setAudience('tenant-signup')
       .setIssuedAt()
-      .setExpirationTime('15m')
-      .sign(this.tenantKey);
+      .setExpirationTime('30m')
+      .sign(this.tenantSecret);
   }
 
-  async verifyTenantAccessToken(token: string): Promise<TenantAccessPayload> {
+  async verifySignupToken(token: string): Promise<SignupTokenClaims> {
     try {
-      const { payload } = await jwtVerify(token, this.tenantKey, {
-        issuer: ISSUER,
-        audience: TENANT_AUD,
+      const { payload } = await jwtVerify(token, this.tenantSecret, {
+        issuer: 'counterdesk-api',
+        audience: 'tenant-signup',
       });
-
-      if (
-        typeof payload.sub !== 'string' ||
-        typeof payload['tid'] !== 'string' ||
-        typeof payload['mid'] !== 'string' ||
-        typeof payload['sid'] !== 'string' ||
-        typeof payload['role'] !== 'string' ||
-        typeof payload['pv'] !== 'number'
-      ) {
-        throw new Error('Malformed tenant token claims');
+      if (payload['typ'] !== 'signup' || typeof payload.sub !== 'string') {
+        throw new Error('Invalid signup token');
       }
-
-      return {
-        sub: payload.sub,
-        tid: payload['tid'],
-        mid: payload['mid'],
-        sid: payload['sid'],
-        role: payload['role'] as TenantRole,
-        pv: payload['pv'],
-        ro: payload['ro'] === true,
-        impBy: typeof payload['impBy'] === 'string' ? payload['impBy'] : undefined,
-      };
+      return payload as unknown as SignupTokenClaims;
     } catch {
       throw new UnauthorizedException({
-        code: 'invalid_token',
+        code: 'invalid_signup_token',
+        message: 'Signup token is invalid or expired',
+      });
+    }
+  }
+
+  async verifyTenantAccessToken(token: string): Promise<TenantAccessClaims> {
+    try {
+      const { payload } = await jwtVerify(token, this.tenantSecret, {
+        issuer: 'counterdesk-api',
+        audience: 'tenant',
+      });
+      if (
+        payload['typ'] !== 'access' ||
+        typeof payload.sub !== 'string' ||
+        typeof payload['tenant_id'] !== 'string' ||
+        typeof payload['role'] !== 'string'
+      ) {
+        throw new Error('Invalid tenant token');
+      }
+      return payload as unknown as TenantAccessClaims;
+    } catch {
+      throw new UnauthorizedException({
+        code: 'unauthorized',
         message: 'Invalid or expired tenant access token',
       });
     }
   }
 
-  async signMasterAccessToken(payload: MasterAccessPayload): Promise<string> {
-    return new SignJWT({
-      sid: payload.sid,
-      role: payload.role,
-      mfa: payload.mfa,
-    })
+  async signMasterAccessToken(claims: Omit<MasterAccessClaims, 'typ'>): Promise<string> {
+    return new SignJWT({ ...claims, typ: 'access' })
       .setProtectedHeader({ alg: 'HS256' })
-      .setSubject(payload.sub)
-      .setIssuer(ISSUER)
-      .setAudience(MASTER_AUD)
+      .setIssuer('counterdesk-api')
+      .setAudience('master')
       .setIssuedAt()
-      .setExpirationTime('15m')
-      .sign(this.masterKey);
+      .setExpirationTime(ACCESS_TTL)
+      .sign(this.masterSecret);
   }
 
-  async verifyMasterAccessToken(token: string): Promise<MasterAccessPayload> {
+  async verifyMasterAccessToken(token: string): Promise<MasterAccessClaims> {
     try {
-      const { payload } = await jwtVerify(token, this.masterKey, {
-        issuer: ISSUER,
-        audience: MASTER_AUD,
+      const { payload } = await jwtVerify(token, this.masterSecret, {
+        issuer: 'counterdesk-api',
+        audience: 'master',
       });
-
       if (
+        payload['typ'] !== 'access' ||
         typeof payload.sub !== 'string' ||
-        typeof payload['sid'] !== 'string' ||
-        typeof payload['role'] !== 'string' ||
-        typeof payload['mfa'] !== 'boolean'
+        typeof payload['role'] !== 'string'
       ) {
-        throw new Error('Malformed master token claims');
+        throw new Error('Invalid master token');
       }
-
-      return {
-        sub: payload.sub,
-        sid: payload['sid'],
-        role: payload['role'] as PlatformRole,
-        mfa: payload['mfa'],
-      };
+      return payload as unknown as MasterAccessClaims;
     } catch {
       throw new UnauthorizedException({
-        code: 'invalid_token',
-        message: 'Invalid or expired platform access token',
+        code: 'unauthorized',
+        message: 'Invalid or expired master access token',
       });
     }
+  }
+
+  async issueRefreshToken(params: {
+    subjectType: 'tenant' | 'master';
+    subjectId: string;
+    tenantId: string | null;
+    familyId?: string;
+  }): Promise<{ rawToken: string; doc: RefreshTokenDoc }> {
+    const rawToken = generateOpaqueToken(32);
+    const now = new Date();
+    const doc: RefreshTokenDoc = {
+      _id: uuidv7(),
+      subject_type: params.subjectType,
+      subject_id: params.subjectId,
+      tenantId: params.tenantId,
+      family_id: params.familyId ?? uuidv7(),
+      token_hash: sha256Hex(rawToken),
+      revoked_at: null,
+      replaced_by_id: null,
+      expires_at: new Date(now.getTime() + REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000),
+      created_at: now,
+    };
+    await this.db.collection<RefreshTokenDoc>(COLLECTIONS.REFRESH_TOKENS).insertOne(doc);
+    return { rawToken, doc };
+  }
+
+  async rotateRefreshToken(
+    subjectType: 'tenant' | 'master',
+    rawToken: string,
+  ): Promise<{ subjectId: string; tenantId: string | null; familyId: string; newRawToken: string }> {
+    const col = this.db.collection<RefreshTokenDoc>(COLLECTIONS.REFRESH_TOKENS);
+    const tokenHash = sha256Hex(rawToken);
+    const existing = await col.findOne({ token_hash: tokenHash, subject_type: subjectType });
+
+    if (!existing) {
+      throw new UnauthorizedException({
+        code: 'invalid_refresh_token',
+        message: 'Refresh token is invalid',
+      });
+    }
+
+    const now = new Date();
+    if (existing.revoked_at !== null) {
+      // Reuse detected: revoke entire family immediately
+      await col.updateMany(
+        { family_id: existing.family_id, revoked_at: null },
+        { $set: { revoked_at: now } },
+      );
+      throw new UnauthorizedException({
+        code: 'token_reused',
+        message: 'Refresh token reuse detected. Session revoked.',
+      });
+    }
+
+    if (existing.expires_at <= now) {
+      throw new UnauthorizedException({
+        code: 'refresh_token_expired',
+        message: 'Refresh token has expired',
+      });
+    }
+
+    const next = await this.issueRefreshToken({
+      subjectType,
+      subjectId: existing.subject_id,
+      tenantId: existing.tenantId,
+      familyId: existing.family_id,
+    });
+
+    await col.updateOne(
+      { _id: existing._id },
+      { $set: { revoked_at: now, replaced_by_id: next.doc._id } },
+    );
+
+    return {
+      subjectId: existing.subject_id,
+      tenantId: existing.tenantId,
+      familyId: existing.family_id,
+      newRawToken: next.rawToken,
+    };
+  }
+
+  async revokeRefreshToken(subjectType: 'tenant' | 'master', rawToken: string): Promise<void> {
+    const tokenHash = sha256Hex(rawToken);
+    const existing = await this.db
+      .collection<RefreshTokenDoc>(COLLECTIONS.REFRESH_TOKENS)
+      .findOne({ token_hash: tokenHash, subject_type: subjectType });
+    if (existing) {
+      await this.db
+        .collection<RefreshTokenDoc>(COLLECTIONS.REFRESH_TOKENS)
+        .updateMany({ family_id: existing.family_id, revoked_at: null }, { $set: { revoked_at: new Date() } });
+    }
+  }
+
+  async revokeAllForSubject(subjectType: 'tenant' | 'master', subjectId: string): Promise<void> {
+    await this.db
+      .collection<RefreshTokenDoc>(COLLECTIONS.REFRESH_TOKENS)
+      .updateMany(
+        { subject_type: subjectType, subject_id: subjectId, revoked_at: null },
+        { $set: { revoked_at: new Date() } },
+      );
   }
 }

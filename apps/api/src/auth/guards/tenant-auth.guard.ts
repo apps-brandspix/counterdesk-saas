@@ -1,84 +1,112 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Inject,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import type { AccessScope, TenantRole } from '@counterdesk/contracts/permissions';
-import { SessionCacheService } from '../session-cache.service.js';
+import type { Db } from 'mongodb';
+import {
+  COLLECTIONS,
+  type MembershipDoc,
+  type TenantDoc,
+  type TenantRole,
+  type TenantStatus,
+} from '../../db/collections.js';
+import { TenantRepositoryFactory } from '../../db/tenant-scoped.repository.js';
+import { MONGO_DB } from '../../infra/infra.tokens.js';
 import { TokenService } from '../token.service.js';
 
 export interface TenantAuthContext {
   userId: string;
   tenantId: string;
-  membershipId: string;
-  sessionId: string;
   role: TenantRole;
-  permissionVersion: number;
-  tenantStatus: 'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled';
-  isReadOnly: boolean;
-  impersonatedBy?: string;
+  isImpersonation: boolean;
+  impersonatedBy: string | null;
+  tenantStatus: TenantStatus;
 }
 
 export type TenantRequest = Request & {
   tenantAuth?: TenantAuthContext;
-  tenantAccessScope?: AccessScope;
 };
 
 @Injectable()
 export class TenantAuthGuard implements CanActivate {
   constructor(
     @Inject(TokenService) private readonly tokens: TokenService,
-    @Inject(SessionCacheService) private readonly sessions: SessionCacheService,
+    @Inject(MONGO_DB) private readonly db: Db,
+    @Inject(TenantRepositoryFactory) private readonly repoFactory: TenantRepositoryFactory,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<TenantRequest>();
     const authHeader = req.headers.authorization;
-    if (!authHeader?.startsWith('Bearer ')) {
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
       throw new UnauthorizedException({
         code: 'unauthorized',
-        message: 'Missing bearer access token',
+        message: 'Missing bearer token',
       });
     }
 
-    const rawToken = authHeader.slice(7).trim();
-    const payload = await this.tokens.verifyTenantAccessToken(rawToken);
+    const token = authHeader.slice(7).trim();
+    const claims = await this.tokens.verifyTenantAccessToken(token);
 
-    const session = await this.sessions.isTenantSessionValid(payload.sid);
-    if (session.revoked) {
+    const tenant = await this.db
+      .collection<TenantDoc>(COLLECTIONS.TENANTS)
+      .findOne({ _id: claims.tenant_id, deleted_at: null });
+
+    if (!tenant) {
       throw new UnauthorizedException({
-        code: 'session_revoked',
-        message: 'Session has been revoked or expired',
+        code: 'tenant_not_found',
+        message: 'Workspace not found',
       });
     }
 
-    const live = await this.sessions.getLiveMembershipState(payload.mid);
+    let role: TenantRole = claims.role;
+    if (!claims.impersonated_by) {
+      const membershipsRepo = this.repoFactory.forCollection<MembershipDoc>(COLLECTIONS.MEMBERSHIPS);
+      const membership = await membershipsRepo.findOne(claims.tenant_id, {
+        user_id: claims.sub,
+        status: 'active',
+      });
+      if (!membership) {
+        throw new UnauthorizedException({
+          code: 'membership_inactive',
+          message: 'Workspace membership is inactive or removed',
+        });
+      }
+      role = membership.role;
+    }
+
+    const isWriteMethod = !['GET', 'HEAD', 'OPTIONS'].includes(req.method.toUpperCase());
+    if (claims.impersonated_by && isWriteMethod) {
+      throw new ForbiddenException({
+        code: 'impersonation_read_only',
+        message: 'Impersonation sessions are strictly read-only',
+      });
+    }
+
     if (
-      !live ||
-      live.tenantId !== payload.tid ||
-      live.userId !== payload.sub ||
-      live.membershipStatus !== 'active' ||
-      live.userStatus !== 'active'
+      isWriteMethod &&
+      (tenant.status === 'suspended' || tenant.status === 'cancelled') &&
+      !req.path.startsWith('/api/v1/billing') &&
+      !req.path.startsWith('/api/v1/auth')
     ) {
-      throw new UnauthorizedException({
-        code: 'membership_inactive',
-        message: 'Workspace membership is inactive or deactivated',
+      throw new ForbiddenException({
+        code: 'tenant_suspended',
+        message: `Workspace is ${tenant.status} (read-only).`,
       });
     }
 
     req.tenantAuth = {
-      userId: live.userId,
-      tenantId: live.tenantId,
-      membershipId: live.membershipId,
-      sessionId: payload.sid,
-      role: live.role,
-      permissionVersion: live.permissionVersion,
-      tenantStatus: live.tenantStatus,
-      isReadOnly: session.isReadOnly || payload.ro === true,
-      impersonatedBy: payload.impBy,
+      userId: claims.sub,
+      tenantId: claims.tenant_id,
+      role,
+      isImpersonation: Boolean(claims.impersonated_by),
+      impersonatedBy: claims.impersonated_by ?? null,
+      tenantStatus: tenant.status,
     };
 
     return true;

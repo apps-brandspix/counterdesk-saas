@@ -10,39 +10,16 @@ jobs:
   verify:
     runs-on: ubuntu-latest
 
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: ci-postgres-password
-          POSTGRES_DB: counterdesk_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
     env:
       NODE_ENV: test
-      DATABASE_URL: postgres://postgres:ci-postgres-password@localhost:5432/counterdesk_test
-      REDIS_URL: redis://localhost:6379
+      MONGODB_URI: ${{ secrets.TEST_MONGODB_URI }}
+      MONGODB_DB_NAME: counterdesk_test
       JWT_TENANT_SECRET: ci-tenant-secret-key-at-least-32-chars
       JWT_MASTER_SECRET: ci-master-secret-key-at-least-32-chars
+      OTP_HMAC_SECRET: ci-otp-hmac-secret-at-least-32-chars
       TENANT_ORIGIN: http://localhost:3001
       MASTER_ORIGIN: http://localhost:3002
+      SKIP_HEALTH_DEPS: 'true'
 
     steps:
       - name: Checkout repository
@@ -74,8 +51,5 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Run tests (including PostgreSQL RLS isolation)
-        env:
-          RUN_DB_TESTS: 'true'
-          TEST_DATABASE_URL: postgres://postgres:ci-postgres-password@localhost:5432/counterdesk_test
+      - name: Run tests
         run: pnpm test
