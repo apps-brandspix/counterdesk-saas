@@ -941,7 +941,7 @@ export interface paths {
         };
         get: operations["listAdminTenants"];
         put?: never;
-        post?: never;
+        post: operations["createAdminTenant"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1102,6 +1102,22 @@ export interface paths {
         get: operations["listAdminInvoices"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/invoices/{id}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["refundAdminInvoice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3296,6 +3312,43 @@ export interface operations {
             };
         };
     };
+    createAdminTenant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    business_name: string;
+                    business_type_key: string;
+                    owner_name: string;
+                    owner_email?: string;
+                    owner_phone?: string;
+                    owner_password?: string;
+                    plan_key?: string;
+                    country_code?: string;
+                    timezone?: string;
+                    currency?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Tenant created by platform staff */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     getAdminTenantDetail: {
         parameters: {
             query?: never;
@@ -3570,6 +3623,37 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Invoices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    refundAdminInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    amount_minor: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Refund recorded */
             200: {
                 headers: {
                     [name: string]: unknown;

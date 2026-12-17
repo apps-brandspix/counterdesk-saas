@@ -1404,6 +1404,36 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+    post:
+      tags: [AdminTenants]
+      operationId: createAdminTenant
+      security: [{ AdminBearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [business_name, business_type_key, owner_name]
+              properties:
+                business_name: { type: string }
+                business_type_key: { type: string }
+                owner_name: { type: string }
+                owner_email: { type: string }
+                owner_phone: { type: string }
+                owner_password: { type: string }
+                plan_key: { type: string }
+                country_code: { type: string }
+                timezone: { type: string }
+                currency: { type: string }
+      responses:
+        "201":
+          description: Tenant created by platform staff
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
   /admin/v1/tenants/{id}:
     get:
       tags: [AdminTenants]
@@ -1578,6 +1608,31 @@ paths:
       responses:
         "200":
           description: Invoices
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/v1/invoices/{id}/refund:
+    post:
+      tags: [AdminBilling]
+      operationId: refundAdminInvoice
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount_minor, reason]
+              properties:
+                amount_minor: { type: integer }
+                reason: { type: string }
+      responses:
+        "200":
+          description: Refund recorded
           content:
             application/json:
               schema:
