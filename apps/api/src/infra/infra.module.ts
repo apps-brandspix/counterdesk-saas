@@ -4,6 +4,8 @@ import { MongoClient, type Db } from 'mongodb';
 import type { AppEnv } from '../config/env.schema.js';
 import { ClinicCryptoService } from '../common/crypto/clinic-crypto.service.js';
 import { AuditService } from '../common/audit/audit.service.js';
+import { IdempotencyService } from '../common/http/idempotency.service.js';
+import { PlanLimitService } from '../common/limits/plan-limit.service.js';
 import { IndexesService } from '../db/indexes.service.js';
 import {
   MongoTransactionService,
@@ -48,6 +50,8 @@ export { MONGO_CLIENT, MONGO_DB };
     MongoTransactionService,
     ClinicCryptoService,
     AuditService,
+    IdempotencyService,
+    PlanLimitService,
   ],
   exports: [
     MONGO_CLIENT,
@@ -58,6 +62,8 @@ export { MONGO_CLIENT, MONGO_DB };
     MongoTransactionService,
     ClinicCryptoService,
     AuditService,
+    IdempotencyService,
+    PlanLimitService,
   ],
 })
 export class InfraModule implements OnModuleDestroy {
