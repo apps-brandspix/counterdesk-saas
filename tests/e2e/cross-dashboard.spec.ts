@@ -10,7 +10,7 @@ test.use({ trace: 'off' });
 test.describe('Cross-Dashboard Live Flow (Master + Owner + Technician)', () => {
   test.setTimeout(60_000);
 
-  test('master creates tenant -> owner logs in -> adds customer -> books appointment -> tech updates card -> owner sees it -> master suspends tenant -> tenant blocked', async ({
+  test('master creates shop -> owner logs in -> adds customer -> books appointment -> technician updates card -> owner sees it -> master suspends shop -> shop blocked', async ({
     browser,
   }) => {
     const masterContext = await browser.newContext({ serviceWorkers: 'block' });
@@ -22,7 +22,7 @@ test.describe('Cross-Dashboard Live Flow (Master + Owner + Technician)', () => {
     const techPage = await techContext.newPage();
 
     try {
-      // 1. Master logs in and creates tenant
+      // 1. Master logs in and creates shop
       await masterPage.goto(`${MASTER_URL}/login`);
       await masterPage.getByLabel(/email/i).fill('admin@counterdesk.local');
       await masterPage.getByLabel(/password/i).fill(DEV_PASSWORD);
@@ -46,17 +46,19 @@ test.describe('Cross-Dashboard Live Flow (Master + Owner + Technician)', () => {
           owner_email: e2eEmail,
           owner_password: DEV_PASSWORD,
           plan_key: 'growth',
+          country_code: '91',
+          timezone: 'Asia/Kolkata',
+          currency: 'INR',
         },
       });
       expect(createTenantRes.status()).toBe(201);
       const createdTenant = (await createTenantRes.json()) as { id: string; business_name: string };
 
-      await masterPage.goto(`${MASTER_URL}/super-admin/tenants`);
+      await masterPage.goto(`${MASTER_URL}/tenants`);
       await expect(masterPage.getByText(createdTenant.business_name)).toBeVisible({ timeout: 15_000 });
 
-      // 2. Owner logs in on Tenant origin (:3001)
-      await ownerPage.goto(`${TENANT_URL}/login`);
-      await ownerPage.getByRole('button', { name: /Continue as Shop Owner/i }).click();
+      // 2. Owner logs in via real /login?type=owner password form
+      await ownerPage.goto(`${TENANT_URL}/login?type=owner`);
       await ownerPage.getByRole('button', { name: /Sign in with password/i }).click();
       await ownerPage.getByLabel(/Phone or email/i).fill('owner@srimobile.local');
       await ownerPage.getByLabel(/Password/i).fill(DEV_PASSWORD);
@@ -78,7 +80,7 @@ test.describe('Cross-Dashboard Live Flow (Master + Owner + Technician)', () => {
       expect(custRes.status()).toBe(201);
       const customer = (await custRes.json()) as { id: string; name: string };
 
-      await ownerPage.goto(`${TENANT_URL}/owner/customers`);
+      await ownerPage.goto(`${TENANT_URL}/customers`);
       await expect(ownerPage.getByText(customer.name)).toBeVisible({ timeout: 15_000 });
 
       const teamRes = await ownerPage.request.get(`${API_URL}/api/v1/team`, {
@@ -115,12 +117,11 @@ test.describe('Cross-Dashboard Live Flow (Master + Owner + Technician)', () => {
       expect(cardRes.status()).toBe(201);
       const card = (await cardRes.json()) as { id: string; number: string };
 
-      await ownerPage.goto(`${TENANT_URL}/owner/cards`);
+      await ownerPage.goto(`${TENANT_URL}/cards`);
       await expect(ownerPage.getByText(card.number)).toBeVisible({ timeout: 15_000 });
 
-      // 4. Technician logs in and updates card status to "ready"
-      await techPage.goto(`${TENANT_URL}/login`);
-      await techPage.getByRole('button', { name: /Continue as Employee/i }).click();
+      // 4. Technician logs in via /login?type=employee and updates card status to "ready"
+      await techPage.goto(`${TENANT_URL}/login?type=employee`);
       await techPage.getByRole('button', { name: /Sign in with password/i }).click();
       await techPage.getByLabel(/Phone or email/i).fill('tech@srimobile.local');
       await techPage.getByLabel(/Password/i).fill(DEV_PASSWORD);
@@ -142,7 +143,7 @@ test.describe('Cross-Dashboard Live Flow (Master + Owner + Technician)', () => {
       await ownerPage.reload();
       await expect(ownerPage.getByText('Ready for pickup').first()).toBeVisible({ timeout: 15_000 });
 
-      // 6. Master suspends the created tenant -> tenant writes are blocked (403)
+      // 6. Master suspends the created shop -> tenant writes are blocked (403)
       const suspendRes = await masterPage.request.post(
         `${API_URL}/admin/v1/tenants/${createdTenant.id}/suspend`,
         {

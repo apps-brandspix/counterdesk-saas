@@ -357,7 +357,6 @@ export function OwnerAuthPortal({ initialTab = 'login' }: { initialTab?: OwnerPo
         needs_onboarding: boolean;
         access_token: string | null;
         refresh_token: string | null;
-        memberships: Array<{ tenant_id: string }>;
       }>('/api/v1/auth/otp/verify', {
         method: 'POST',
         body: { channel, destination, code: otpCode, purpose: 'login', portal: 'owner' },
@@ -372,11 +371,7 @@ export function OwnerAuthPortal({ initialTab = 'login' }: { initialTab?: OwnerPo
         accessToken: res.access_token,
         refreshToken: res.refresh_token,
       });
-      if (res.memberships.length > 1) {
-        router.replace('/tenants');
-      } else {
-        router.replace(profile ? getHomeRouteForRole(profile.role) : '/owner');
-      }
+      router.replace(profile ? getHomeRouteForRole(profile.role) : '/today');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Invalid OTP');
     } finally {
@@ -393,7 +388,6 @@ export function OwnerAuthPortal({ initialTab = 'login' }: { initialTab?: OwnerPo
       const res = await apiRequest<{
         access_token: string;
         refresh_token: string;
-        memberships: Array<{ tenant_id: string }>;
       }>('/api/v1/auth/login', {
         method: 'POST',
         body: { identifier, password, portal: 'owner' },
@@ -403,11 +397,7 @@ export function OwnerAuthPortal({ initialTab = 'login' }: { initialTab?: OwnerPo
         accessToken: res.access_token,
         refreshToken: res.refresh_token,
       });
-      if (res.memberships.length > 1) {
-        router.replace('/tenants');
-      } else {
-        router.replace(profile ? getHomeRouteForRole(profile.role) : '/owner');
-      }
+      router.replace(profile ? getHomeRouteForRole(profile.role) : '/today');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Sign in failed');
     } finally {

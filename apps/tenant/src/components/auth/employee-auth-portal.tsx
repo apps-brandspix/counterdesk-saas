@@ -158,7 +158,6 @@ export function EmployeeAuthPortal({
       const res = await apiRequest<{
         access_token: string | null;
         refresh_token: string | null;
-        memberships: Array<{ tenant_id: string }>;
       }>('/api/v1/auth/otp/verify', {
         method: 'POST',
         body: { channel, destination, code: otpCode, purpose: 'login', portal: 'employee' },
@@ -172,11 +171,7 @@ export function EmployeeAuthPortal({
         accessToken: res.access_token,
         refreshToken: res.refresh_token,
       });
-      if (res.memberships.length > 1) {
-        router.replace('/tenants');
-      } else {
-        router.replace(profile ? getHomeRouteForRole(profile.role) : '/staff');
-      }
+      router.replace(profile ? getHomeRouteForRole(profile.role) : '/today');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Invalid OTP');
     } finally {
@@ -193,7 +188,6 @@ export function EmployeeAuthPortal({
       const res = await apiRequest<{
         access_token: string;
         refresh_token: string;
-        memberships: Array<{ tenant_id: string }>;
       }>('/api/v1/auth/login', {
         method: 'POST',
         body: { identifier, password, portal: 'employee' },
@@ -203,11 +197,7 @@ export function EmployeeAuthPortal({
         accessToken: res.access_token,
         refreshToken: res.refresh_token,
       });
-      if (res.memberships.length > 1) {
-        router.replace('/tenants');
-      } else {
-        router.replace(profile ? getHomeRouteForRole(profile.role) : '/staff');
-      }
+      router.replace(profile ? getHomeRouteForRole(profile.role) : '/today');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Sign in failed');
     } finally {
