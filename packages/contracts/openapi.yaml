@@ -1148,6 +1148,18 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+  /api/v1/events/stream:
+    get:
+      tags: [Sync]
+      operationId: streamTenantEvents
+      security: [{ TenantBearerAuth: [] }]
+      responses:
+        "200":
+          description: Server-Sent Events stream for live tenant updates
+          content:
+            text/event-stream:
+              schema:
+                type: string
   /api/v1/billing/plans:
     get:
       tags: [Billing]
@@ -1792,6 +1804,18 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+  /admin/v1/events/stream:
+    get:
+      tags: [AdminOverview]
+      operationId: streamAdminEvents
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "200":
+          description: Server-Sent Events stream for live master updates
+          content:
+            text/event-stream:
+              schema:
+                type: string
 components:
   securitySchemes:
     TenantBearerAuth:

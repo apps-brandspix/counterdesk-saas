@@ -21,6 +21,7 @@ import { MONGO_DB } from '../infra/infra.tokens.js';
 import { normalizePhoneE164 } from '../common/crypto/crypto.utils.js';
 import { decodeCursor, encodeCursor, parsePageLimit } from '../common/http/concurrency.utils.js';
 import { IdempotencyService } from '../common/http/idempotency.service.js';
+import { RealtimeBusService } from '../sync/realtime-bus.service.js';
 import { uuidv7 } from '../common/utils/uuid-v7.js';
 
 @Injectable()
@@ -30,6 +31,7 @@ export class CustomersService {
     @Inject(TenantRepositoryFactory) private readonly repoFactory: TenantRepositoryFactory,
     @Inject(MongoTransactionService) private readonly tx: MongoTransactionService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+    @Inject(RealtimeBusService) private readonly bus: RealtimeBusService,
   ) {}
 
   private customersRepo() {
@@ -139,6 +141,7 @@ export class CustomersService {
             deleted_at: null,
             version: 1,
           });
+          this.bus.emitTenant(tenantId, { type: 'customer.changed', entity_id: doc._id, version: doc.version });
           return this.toResponse(tenantId, doc);
         } catch (err) {
           if (err instanceof Error && err.message.includes('E11000')) {
@@ -231,6 +234,11 @@ export class CustomersService {
           current: latest ? await this.toResponse(tenantId, latest) : null,
         });
       }
+      this.bus.emitTenant(tenantId, {
+        type: 'customer.changed',
+        entity_id: updated._id,
+        version: updated.version,
+      });
       return this.toResponse(tenantId, updated);
     } catch (err) {
       if (err instanceof Error && err.message.includes('E11000')) {
@@ -254,10 +262,8 @@ export class CustomersService {
       const apptsRepo = this.repoFactory.forCollection<AppointmentDoc>(COLLECTIONS.APPOINTMENTS);
       const cardsRepo = this.repoFactory.forCollection<ServiceCardDoc>(COLLECTIONS.SERVICE_CARDS);
 
-      const [appts, cards] = await Promise.all([
-        apptsRepo.findMany(tenantId, { customer_id: id }, { session }),
-        cardsRepo.findMany(tenantId, { customer_id: id }, { session }),
-      ]);
+      const appts = await apptsRepo.findMany(tenantId, { customer_id: id }, { session });
+      const cards = await cardsRepo.findMany(tenantId, { customer_id: id }, { session });
 
       for (const a of appts) {
         await apptsRepo.softDeleteWithVersion(tenantId, a._id, a.version, { session });
@@ -266,6 +272,7 @@ export class CustomersService {
         await cardsRepo.softDeleteWithVersion(tenantId, c._id, c.version, { session });
       }
       await this.customersRepo().softDeleteWithVersion(tenantId, id, current.version, { session });
+      this.bus.emitTenant(tenantId, { type: 'customer.changed', entity_id: id });
 
       return {
         deleted: true,

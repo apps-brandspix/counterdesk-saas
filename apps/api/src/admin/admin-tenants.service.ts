@@ -13,6 +13,7 @@ import { AuditService } from '../common/audit/audit.service.js';
 import { normalizePhoneE164 } from '../common/crypto/crypto.utils.js';
 import { decodeCursor, encodeCursor, parsePageLimit } from '../common/http/concurrency.utils.js';
 import { PlanLimitService } from '../common/limits/plan-limit.service.js';
+import { RealtimeBusService } from '../sync/realtime-bus.service.js';
 import { uuidv7 } from '../common/utils/uuid-v7.js';
 import {
   COLLECTIONS,
@@ -36,6 +37,7 @@ export class AdminTenantsService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(PlanLimitService) private readonly planLimits: PlanLimitService,
     @Inject(TokenService) private readonly tokens: TokenService,
+    @Inject(RealtimeBusService) private readonly bus: RealtimeBusService,
   ) {}
 
   async getOverview() {
@@ -436,6 +438,9 @@ export class AdminTenantsService {
       ip,
     });
 
+    this.bus.emitTenant(tenantId, { type: 'tenant.changed', entity_id: tenantId });
+    this.bus.emitMaster({ type: 'tenant.changed', tenant_id: tenantId });
+
     return {
       id: updated!._id,
       business_name: updated!.business_name,
@@ -474,6 +479,9 @@ export class AdminTenantsService {
       ip,
     });
 
+    this.bus.emitTenant(tenantId, { type: 'tenant.changed', entity_id: tenantId });
+    this.bus.emitMaster({ type: 'tenant.changed', tenant_id: tenantId });
+
     return { id: updated!._id, status: updated!.status };
   }
 
@@ -504,6 +512,9 @@ export class AdminTenantsService {
       afterState: { status: 'active' },
       ip,
     });
+
+    this.bus.emitTenant(tenantId, { type: 'tenant.changed', entity_id: tenantId });
+    this.bus.emitMaster({ type: 'tenant.changed', tenant_id: tenantId });
 
     return { id: updated!._id, status: updated!.status };
   }

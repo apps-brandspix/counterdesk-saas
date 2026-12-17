@@ -6,6 +6,7 @@ import { ClinicCryptoService } from '../common/crypto/clinic-crypto.service.js';
 import { AuditService } from '../common/audit/audit.service.js';
 import { IdempotencyService } from '../common/http/idempotency.service.js';
 import { PlanLimitService } from '../common/limits/plan-limit.service.js';
+import { RealtimeBusService } from '../sync/realtime-bus.service.js';
 import { IndexesService } from '../db/indexes.service.js';
 import {
   MongoTransactionService,
@@ -52,6 +53,7 @@ export { MONGO_CLIENT, MONGO_DB };
     AuditService,
     IdempotencyService,
     PlanLimitService,
+    RealtimeBusService,
   ],
   exports: [
     MONGO_CLIENT,
@@ -64,6 +66,7 @@ export { MONGO_CLIENT, MONGO_DB };
     AuditService,
     IdempotencyService,
     PlanLimitService,
+    RealtimeBusService,
   ],
 })
 export class InfraModule implements OnModuleDestroy {

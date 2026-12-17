@@ -18,6 +18,7 @@ import { TenantRepositoryFactory } from '../db/tenant-scoped.repository.js';
 import { decodeCursor, encodeCursor, parsePageLimit } from '../common/http/concurrency.utils.js';
 import { IdempotencyService } from '../common/http/idempotency.service.js';
 import { PlanLimitService } from '../common/limits/plan-limit.service.js';
+import { RealtimeBusService } from '../sync/realtime-bus.service.js';
 import { uuidv7 } from '../common/utils/uuid-v7.js';
 
 @Injectable()
@@ -26,6 +27,7 @@ export class AppointmentsService {
     @Inject(TenantRepositoryFactory) private readonly repoFactory: TenantRepositoryFactory,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
     @Inject(PlanLimitService) private readonly planLimits: PlanLimitService,
+    @Inject(RealtimeBusService) private readonly bus: RealtimeBusService,
   ) {}
 
   private repo() {
@@ -187,6 +189,11 @@ export class AppointmentsService {
           version: 1,
         });
 
+        this.bus.emitTenant(auth.tenantId, {
+          type: 'appointment.changed',
+          entity_id: doc._id,
+          version: doc.version,
+        });
         return this.toResponse(doc, doubleBooking);
       },
     });
@@ -262,6 +269,11 @@ export class AppointmentsService {
       updated.scheduled_at,
       updated._id,
     );
+    this.bus.emitTenant(auth.tenantId, {
+      type: 'appointment.changed',
+      entity_id: updated._id,
+      version: updated.version,
+    });
     return this.toResponse(updated, doubleBooking);
   }
 
@@ -271,6 +283,7 @@ export class AppointmentsService {
       throw new NotFoundException({ code: 'not_found', message: 'Appointment not found' });
     }
     await this.repo().softDeleteWithVersion(auth.tenantId, id, current.version);
+    this.bus.emitTenant(auth.tenantId, { type: 'appointment.changed', entity_id: id });
     return { deleted: true };
   }
 

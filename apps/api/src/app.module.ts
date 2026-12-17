@@ -12,6 +12,7 @@ import { DashboardModule } from './dashboard/dashboard.module.js';
 import { TeamModule } from './team/team.module.js';
 import { ShopModule } from './shop/shop.module.js';
 import { ReportsModule } from './reports/reports.module.js';
+import { SyncModule } from './sync/sync.module.js';
 import { BillingModule } from './billing/billing.module.js';
 import { AdminModule } from './admin/admin.module.js';
 
@@ -33,6 +34,7 @@ import { AdminModule } from './admin/admin.module.js';
     TeamModule,
     ShopModule,
     ReportsModule,
+    SyncModule,
     BillingModule,
     AdminModule,
   ],

@@ -28,6 +28,7 @@ import { ClinicCryptoService } from '../common/crypto/clinic-crypto.service.js';
 import { decodeCursor, encodeCursor, parsePageLimit } from '../common/http/concurrency.utils.js';
 import { IdempotencyService } from '../common/http/idempotency.service.js';
 import { PlanLimitService } from '../common/limits/plan-limit.service.js';
+import { RealtimeBusService } from '../sync/realtime-bus.service.js';
 import { uuidv7 } from '../common/utils/uuid-v7.js';
 
 @Injectable()
@@ -40,6 +41,7 @@ export class CardsService {
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
     @Inject(PlanLimitService) private readonly planLimits: PlanLimitService,
     @Inject(ClinicCryptoService) private readonly clinicCrypto: ClinicCryptoService,
+    @Inject(RealtimeBusService) private readonly bus: RealtimeBusService,
   ) {}
 
   private cardsRepo() {
@@ -259,6 +261,11 @@ export class CardsService {
             );
           }
 
+          this.bus.emitTenant(auth.tenantId, {
+            type: 'card.changed',
+            entity_id: card._id,
+            version: card.version,
+          });
           return this.toResponse(card);
         });
       },
@@ -427,6 +434,11 @@ export class CardsService {
         { session },
       );
 
+      this.bus.emitTenant(auth.tenantId, {
+        type: 'card.changed',
+        entity_id: updated._id,
+        version: updated.version,
+      });
       return this.toResponse(updated);
     });
   }
@@ -485,6 +497,11 @@ export class CardsService {
         { session },
       );
 
+      this.bus.emitTenant(auth.tenantId, {
+        type: 'card.changed',
+        entity_id: updated._id,
+        version: updated.version,
+      });
       return this.toResponse(updated);
     });
   }
@@ -542,6 +559,11 @@ export class CardsService {
         { session },
       );
 
+      this.bus.emitTenant(auth.tenantId, {
+        type: 'card.changed',
+        entity_id: updated._id,
+        version: updated.version,
+      });
       return this.toResponse(updated);
     });
   }
