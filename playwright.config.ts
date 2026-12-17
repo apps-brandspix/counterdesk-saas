@@ -8,6 +8,7 @@ export default defineConfig({
   timeout: 60_000,
   use: {
     headless: true,
+    channel: 'chrome',
     trace: 'retain-on-failure',
   },
 });

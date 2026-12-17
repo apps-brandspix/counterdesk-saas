@@ -57,7 +57,16 @@ export class AdminTenantsService {
       .filter((t) => t.status === 'active')
       .reduce((sum, t) => sum + (planMap.get(t.plan_id)?.price_monthly_minor ?? 0), 0);
 
+    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const soonEnd = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    const trialsEndingSoon = tenants.filter(
+      (t) => t.status === 'trial' && t.trial_ends_at && t.trial_ends_at <= soonEnd,
+    ).length;
+    const newThisWeek = tenants.filter((t) => t.created_at >= weekAgo).length;
+
     const planMix = plans.map((p) => ({
+      code: p.key,
+      name: p.name,
       plan_key: p.key,
       plan_name: p.name,
       count: tenants.filter((t) => t.plan_id === p._id).length,
@@ -67,22 +76,32 @@ export class AdminTenantsService {
       .filter((t) => t.status === 'past_due' || t.status === 'suspended')
       .slice(0, 10)
       .map((t) => ({
+        id: t._id,
         tenant_id: t._id,
+        name: t.business_name,
         business_name: t.business_name,
         status: t.status,
+        plan_name: planMap.get(t.plan_id)?.name ?? null,
+        trial_ends_at: t.trial_ends_at?.toISOString() ?? null,
         reason: t.status === 'past_due' ? 'Payment past due' : 'Suspended',
       }));
 
+    const metrics = {
+      total_tenants: tenants.length,
+      active_tenants: activeCount,
+      trial_tenants: trialCount,
+      past_due_tenants: pastDueCount,
+      suspended_tenants: suspendedCount,
+      trials_ending_soon: trialsEndingSoon,
+      new_this_week: newThisWeek,
+      mrr_minor: mrrMinor,
+      failed_payments: 0,
+      active_subscriptions: subs.filter((s) => s.status === 'active').length,
+    };
+
     return {
-      kpis: {
-        total_tenants: tenants.length,
-        active_tenants: activeCount,
-        trial_tenants: trialCount,
-        past_due_tenants: pastDueCount,
-        suspended_tenants: suspendedCount,
-        mrr_minor: mrrMinor,
-        active_subscriptions: subs.filter((s) => s.status === 'active').length,
-      },
+      metrics,
+      kpis: metrics,
       plan_mix: planMix,
       needs_attention: needsAttention,
     };
@@ -126,26 +145,49 @@ export class AdminTenantsService {
       .limit(limit + 1)
       .toArray();
 
-    const plans = await this.db.collection<PlanDoc>(COLLECTIONS.PLANS).find({}).toArray();
+    const [plans, businessTypes] = await Promise.all([
+      this.db.collection<PlanDoc>(COLLECTIONS.PLANS).find({}).toArray(),
+      this.db.collection<BusinessTypeDoc>(COLLECTIONS.BUSINESS_TYPES).find({}).toArray(),
+    ]);
     const planMap = new Map(plans.map((p) => [p._id, p]));
+    const btMap = new Map(businessTypes.map((b) => [b.key, b]));
 
     const hasMore = docs.length > limit;
     const page = hasMore ? docs.slice(0, limit) : docs;
     const last = page[page.length - 1];
 
+    const ownerIds = page.map((t) => t.owner_user_id);
+    const owners = ownerIds.length
+      ? await this.db
+          .collection<UserDoc>(COLLECTIONS.USERS)
+          .find({ _id: { $in: ownerIds } })
+          .toArray()
+      : [];
+    const ownerMap = new Map(owners.map((u) => [u._id, u]));
+
     return {
-      items: page.map((t) => ({
-        id: t._id,
-        business_name: t.business_name,
-        business_type_key: t.business_type_key,
-        status: t.status,
-        plan_id: t.plan_id,
-        plan_key: planMap.get(t.plan_id)?.key ?? null,
-        plan_name: planMap.get(t.plan_id)?.name ?? null,
-        timezone: t.timezone,
-        currency: t.currency,
-        created_at: t.created_at.toISOString(),
-      })),
+      items: page.map((t) => {
+        const owner = ownerMap.get(t.owner_user_id);
+        return {
+          id: t._id,
+          name: t.business_name,
+          business_name: t.business_name,
+          business_type_key: t.business_type_key,
+          business_type_label: btMap.get(t.business_type_key as BusinessTypeDoc['key'])?.name ?? t.business_type_key,
+          status: t.status,
+          plan_id: t.plan_id,
+          plan_key: planMap.get(t.plan_id)?.key ?? null,
+          plan_name: planMap.get(t.plan_id)?.name ?? null,
+          owner_name: owner?.name ?? 'Owner',
+          owner_phone: owner?.phone ?? null,
+          owner_email: owner?.email ?? null,
+          monthly_appointments: 0,
+          user_count: 1,
+          timezone: t.timezone,
+          currency: t.currency,
+          created_at: t.created_at.toISOString(),
+        };
+      }),
       next_cursor: hasMore && last ? encodeCursor(last.created_at, last._id) : null,
     };
   }

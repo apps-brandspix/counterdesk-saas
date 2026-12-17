@@ -231,9 +231,12 @@ export function MasterAuthProvider({ children }: { children: React.ReactNode }) 
       }
     };
 
+    const onPageHide = () => controller.abort();
+    window.addEventListener('pagehide', onPageHide);
     void connect();
     return () => {
       active = false;
+      window.removeEventListener('pagehide', onPageHide);
       if (timer) clearTimeout(timer);
       controller.abort();
     };

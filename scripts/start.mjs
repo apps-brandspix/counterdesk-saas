@@ -68,7 +68,7 @@ function loadEnv() {
     console.log('[start] Initialized local runtime config in .counterdesk/.env');
   }
 
-  return { ...atlasEnv, ...parseDotEnv(localEnvPath), ...process.env };
+  return { ...parseDotEnv(localEnvPath), ...atlasEnv, ...process.env };
 }
 
 function resolvePnpmCommand() {
@@ -159,8 +159,14 @@ async function main() {
   const tenantPort = Number(env.TENANT_PORT || '3001');
   const masterPort = Number(env.MASTER_PORT || '3002');
   const apiOrigin = `http://localhost:${apiPort}`;
-  const tenantOrigin = env.TENANT_ORIGIN || `http://localhost:${tenantPort}`;
-  const masterOrigin = env.MASTER_ORIGIN || `http://localhost:${masterPort}`;
+  const tenantOrigin =
+    !env.TENANT_ORIGIN || env.TENANT_ORIGIN === 'http://localhost:3000'
+      ? `http://localhost:${tenantPort}`
+      : env.TENANT_ORIGIN;
+  const masterOrigin =
+    !env.MASTER_ORIGIN || env.MASTER_ORIGIN === 'http://localhost:3000'
+      ? `http://localhost:${masterPort}`
+      : env.MASTER_ORIGIN;
 
   const runtimeEnv = {
     ...env,
