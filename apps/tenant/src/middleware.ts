@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-const apiOrigin = process.env['NEXT_PUBLIC_TENANT_API_URL'] ?? 'http://localhost:3000';
+const apiOrigin = process.env['NEXT_PUBLIC_TENANT_API_URL'] ?? 'http://localhost:4000';
 
 export function buildCspHeader(params: {
   nonce: string;

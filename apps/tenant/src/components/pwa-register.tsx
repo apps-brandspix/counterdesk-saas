@@ -29,7 +29,7 @@ export function PwaRegister() {
     };
     navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
 
-    void navigator.serviceWorker.register('/app/sw.js').then((reg) => {
+    void navigator.serviceWorker.register('/sw.js').then((reg) => {
       if (reg.waiting) {
         setWaitingWorker(reg.waiting);
       }

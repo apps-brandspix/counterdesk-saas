@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ThemeMode } from '@counterdesk/ui-tokens';
-import { ApiClientError, apiRequest, type TenantMeResponse } from './api';
+import { ApiClientError, apiRequest, getApiBaseUrl, type TenantMeResponse } from './api';
 
 interface StoredTokens {
   accessToken: string;
@@ -275,15 +275,69 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     const access = tokensRef.current?.accessToken;
+    const refreshToken = tokensRef.current?.refreshToken;
     if (access) {
       await apiRequest('/api/v1/auth/logout', {
         method: 'POST',
         token: access,
+        body: { refresh_token: refreshToken },
       }).catch(() => undefined);
     }
     persistTokens(null);
     setMe(null);
   }, [persistTokens]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !me || !tokens?.accessToken) {
+      return;
+    }
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let active = true;
+
+    const connect = async () => {
+      try {
+        const res = await fetch(`${getApiBaseUrl()}/api/v1/events/stream`, {
+          headers: { Authorization: `Bearer ${tokens.accessToken}` },
+          signal: controller.signal,
+        });
+        if (!res.ok || !res.body) {
+          throw new Error('SSE unavailable');
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (active) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split('\n\n');
+          buffer = frames.pop() ?? '';
+          for (const frame of frames) {
+            const eventLine = frame.split('\n').find((l) => l.startsWith('event:'));
+            const eventName = eventLine?.slice(6).trim();
+            if (eventName && eventName !== 'connected') {
+              window.dispatchEvent(new CustomEvent('counterdesk:realtime', { detail: eventName }));
+              if (eventName === 'tenant.changed') {
+                void refreshMe().catch(() => undefined);
+              }
+            }
+          }
+        }
+      } catch {
+        if (active && !controller.signal.aborted) {
+          timer = setTimeout(() => void connect(), 3000);
+        }
+      }
+    };
+
+    void connect();
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+      controller.abort();
+    };
+  }, [me, tokens?.accessToken, refreshMe]);
 
   return (
     <AuthContext.Provider

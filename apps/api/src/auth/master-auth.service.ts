@@ -167,6 +167,14 @@ export class MasterAuthService {
       name: user?.name ?? auth.email,
       role: auth.role,
       totp_enabled: user?.totp_enabled ?? false,
+      platform_user: {
+        id: auth.userId,
+        email: auth.email,
+        name: user?.name ?? auth.email,
+        role: auth.role,
+        mfa_enabled: user?.totp_enabled ?? false,
+        last_login_at: null,
+      },
       permissions: PLATFORM_PERMISSIONS[auth.role],
     };
   }

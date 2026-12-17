@@ -598,15 +598,43 @@ export class TenantAuthService {
       cardsRepo.countDocuments(auth.tenantId, { status: { $ne: 'closed' } }),
     ]);
 
+    const tenantIds = allMemberships.map((m) => m.tenantId);
+    const memberTenants = tenantIds.length
+      ? await this.db
+          .collection<TenantDoc>(COLLECTIONS.TENANTS)
+          .find({ _id: { $in: tenantIds }, deleted_at: null })
+          .toArray()
+      : [];
+    const tenantMap = new Map(memberTenants.map((t) => [t._id, t]));
+
     return {
       user: user
-        ? { id: user._id, name: user.name, email: user.email, phone: user.phone }
-        : { id: auth.userId, name: 'Support Impersonation', email: null, phone: null },
+        ? {
+            id: user._id,
+            name: user.name,
+            email: user.email,
+            phone_e164: user.phone,
+            phone: user.phone,
+            mfa_enabled: false,
+          }
+        : {
+            id: auth.userId,
+            name: 'Support Impersonation',
+            email: null,
+            phone_e164: null,
+            phone: null,
+            mfa_enabled: false,
+          },
       role: auth.role,
       is_impersonation: auth.isImpersonation,
+      session: {
+        is_read_only: auth.isImpersonation,
+        impersonated_by: auth.impersonatedBy,
+      },
       permissions: TENANT_PERMISSIONS[auth.role],
       active_tenant: {
         id: tenant._id,
+        name: tenant.business_name,
         business_name: tenant.business_name,
         business_type_key: tenant.business_type_key,
         card_prefix: tenant.card_prefix,
@@ -618,11 +646,33 @@ export class TenantAuthService {
         whatsapp_app: tenant.whatsapp_app,
         status: tenant.status,
         trial_ends_at: tenant.trial_ends_at?.toISOString() ?? null,
+        settings: {
+          phone: tenant.phone ?? undefined,
+          address: tenant.address ?? undefined,
+          whatsapp_app: tenant.whatsapp_app,
+        },
       },
+      preset: businessType
+        ? {
+            key: businessType.key,
+            label: businessType.name,
+            practitioner_label: businessType.practitioner_label,
+            card_label: businessType.card_label,
+            item_label: businessType.item_label,
+            issue_label: businessType.issue_label,
+            search_hint: businessType.search_hint,
+            card_prefix: businessType.card_prefix,
+            services: businessType.services,
+            card_statuses: businessType.card_statuses,
+            has_visits: businessType.has_visits,
+            has_warranty: businessType.has_warranty,
+          }
+        : null,
       business_type: businessType,
       plan: activePlan
         ? {
             id: activePlan._id,
+            code: activePlan.key,
             key: activePlan.key,
             name: activePlan.name,
             limits: activePlan.limits,
@@ -634,6 +684,13 @@ export class TenantAuthService {
         appointments_this_month: apptsThisMonth,
         open_cards: openCardsCount,
       },
+      memberships: allMemberships.map((m) => ({
+        id: m._id,
+        tenant_id: m.tenantId,
+        tenant_name: tenantMap.get(m.tenantId)?.business_name ?? 'Workspace',
+        tenant_status: tenantMap.get(m.tenantId)?.status ?? 'active',
+        role: m.role,
+      })),
       workspaces: allMemberships.map((m) => ({
         tenant_id: m.tenantId,
         role: m.role,

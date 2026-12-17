@@ -42,10 +42,10 @@ const mono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: 'Counter Desk',
   description: 'Appointments, customers, and service cards.',
-  manifest: '/app/manifest.webmanifest',
+  manifest: '/manifest.webmanifest',
   icons: {
-    icon: '/app/icons/icon-192.png',
-    apple: '/app/icons/apple-touch-icon.png',
+    icon: '/icons/icon-192.png',
+    apple: '/icons/apple-touch-icon.png',
   },
 };
 

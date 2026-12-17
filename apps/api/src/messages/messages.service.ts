@@ -122,18 +122,42 @@ export class MessagesService implements MessagingProvider {
     auth: TenantAuthContext,
     params: {
       template_key: TemplateKey;
-      customer_id: string;
+      customer_id?: string;
       appointment_id?: string;
       card_id?: string;
+      ref_type?: 'appointment' | 'service_card';
+      ref_id?: string;
     },
   ) {
+    const resolvedAppointmentId =
+      params.appointment_id ?? (params.ref_type === 'appointment' ? params.ref_id : undefined);
+    const resolvedCardId =
+      params.card_id ?? (params.ref_type === 'service_card' ? params.ref_id : undefined);
+
+    const appointment = resolvedAppointmentId
+      ? await this.repoFactory
+          .forCollection<AppointmentDoc>(COLLECTIONS.APPOINTMENTS)
+          .findById(auth.tenantId, resolvedAppointmentId)
+      : null;
+
+    const card = resolvedCardId
+      ? await this.repoFactory
+          .forCollection<ServiceCardDoc>(COLLECTIONS.SERVICE_CARDS)
+          .findById(auth.tenantId, resolvedCardId)
+      : null;
+
+    const resolvedCustomerId =
+      params.customer_id ?? appointment?.customer_id ?? card?.customer_id;
+
     const [tenant, customer, template] = await Promise.all([
       this.db
         .collection<TenantDoc>(COLLECTIONS.TENANTS)
         .findOne({ _id: auth.tenantId, deleted_at: null }),
-      this.repoFactory
-        .forCollection<CustomerDoc>(COLLECTIONS.CUSTOMERS)
-        .findById(auth.tenantId, params.customer_id),
+      resolvedCustomerId
+        ? this.repoFactory
+            .forCollection<CustomerDoc>(COLLECTIONS.CUSTOMERS)
+            .findById(auth.tenantId, resolvedCustomerId)
+        : Promise.resolve(null),
       this.templatesRepo().findOne(
         auth.tenantId,
         { key: params.template_key },
@@ -148,18 +172,6 @@ export class MessagesService implements MessagingProvider {
     const bt = await this.db
       .collection<BusinessTypeDoc>(COLLECTIONS.BUSINESS_TYPES)
       .findOne({ key: tenant.business_type_key as BusinessTypeDoc['key'] });
-
-    const appointment = params.appointment_id
-      ? await this.repoFactory
-          .forCollection<AppointmentDoc>(COLLECTIONS.APPOINTMENTS)
-          .findById(auth.tenantId, params.appointment_id)
-      : null;
-
-    const card = params.card_id
-      ? await this.repoFactory
-          .forCollection<ServiceCardDoc>(COLLECTIONS.SERVICE_CARDS)
-          .findById(auth.tenantId, params.card_id)
-      : null;
 
     const practitionerId = appointment?.practitioner_id ?? card?.practitioner_id ?? null;
     const staffUser = practitionerId
@@ -207,24 +219,50 @@ export class MessagesService implements MessagingProvider {
       text = text.split(token).join(val);
     }
 
+    const link = this.buildClickToChatUrl(customer.phone, text, tenant.country_code);
     return {
       text,
-      wa_link: this.buildClickToChatUrl(customer.phone, text, tenant.country_code),
+      link,
+      wa_link: link,
     };
   }
 
   async logOpened(
     auth: TenantAuthContext,
     body: {
-      customer_id: string;
+      customer_id?: string;
       template_key: TemplateKey | 'custom';
       appointment_id?: string;
       card_id?: string;
+      ref_type?: 'appointment' | 'service_card';
+      ref_id?: string;
+      body?: string;
     },
   ) {
-    const customer = await this.repoFactory
-      .forCollection<CustomerDoc>(COLLECTIONS.CUSTOMERS)
-      .findById(auth.tenantId, body.customer_id);
+    const resolvedAppointmentId =
+      body.appointment_id ?? (body.ref_type === 'appointment' ? body.ref_id : undefined);
+    const resolvedCardId =
+      body.card_id ?? (body.ref_type === 'service_card' ? body.ref_id : undefined);
+
+    let resolvedCustomerId = body.customer_id;
+    if (!resolvedCustomerId && resolvedAppointmentId) {
+      const a = await this.repoFactory
+        .forCollection<AppointmentDoc>(COLLECTIONS.APPOINTMENTS)
+        .findById(auth.tenantId, resolvedAppointmentId);
+      resolvedCustomerId = a?.customer_id;
+    }
+    if (!resolvedCustomerId && resolvedCardId) {
+      const c = await this.repoFactory
+        .forCollection<ServiceCardDoc>(COLLECTIONS.SERVICE_CARDS)
+        .findById(auth.tenantId, resolvedCardId);
+      resolvedCustomerId = c?.customer_id;
+    }
+
+    const customer = resolvedCustomerId
+      ? await this.repoFactory
+          .forCollection<CustomerDoc>(COLLECTIONS.CUSTOMERS)
+          .findById(auth.tenantId, resolvedCustomerId)
+      : null;
     if (!customer) {
       throw new NotFoundException({ code: 'not_found', message: 'Customer not found' });
     }
@@ -233,8 +271,8 @@ export class MessagesService implements MessagingProvider {
     const doc = await this.logRepo().insertOne(auth.tenantId, {
       _id: uuidv7(),
       customer_id: customer._id,
-      appointment_id: body.appointment_id ?? null,
-      card_id: body.card_id ?? null,
+      appointment_id: resolvedAppointmentId ?? null,
+      card_id: resolvedCardId ?? null,
       template_key: body.template_key,
       channel: 'whatsapp',
       destination_masked: maskPhone(customer.phone),
@@ -242,9 +280,9 @@ export class MessagesService implements MessagingProvider {
       created_at: now,
     });
 
-    if (body.appointment_id) {
+    if (resolvedAppointmentId) {
       const apptRepo = this.repoFactory.forCollection<AppointmentDoc>(COLLECTIONS.APPOINTMENTS);
-      const appt = await apptRepo.findById(auth.tenantId, body.appointment_id);
+      const appt = await apptRepo.findById(auth.tenantId, resolvedAppointmentId);
       if (appt) {
         await apptRepo.updateWithVersion(auth.tenantId, appt._id, appt.version, {
           reminder_opened_at: now,
@@ -252,9 +290,9 @@ export class MessagesService implements MessagingProvider {
       }
     }
 
-    if (body.card_id) {
+    if (resolvedCardId) {
       const cardsRepo = this.repoFactory.forCollection<ServiceCardDoc>(COLLECTIONS.SERVICE_CARDS);
-      const card = await cardsRepo.findById(auth.tenantId, body.card_id);
+      const card = await cardsRepo.findById(auth.tenantId, resolvedCardId);
       if (card) {
         await cardsRepo.updateWithVersion(auth.tenantId, card._id, card.version, {
           message_opened_at: now,

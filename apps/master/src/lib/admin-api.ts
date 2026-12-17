@@ -1,7 +1,7 @@
 import type { PlatformCapability, PlatformRole } from '@counterdesk/contracts/permissions';
 
 export const MASTER_API_BASE_URL =
-  process.env['NEXT_PUBLIC_MASTER_API_URL'] ?? 'http://localhost:3000';
+  process.env['NEXT_PUBLIC_MASTER_API_URL'] ?? 'http://localhost:4000';
 
 export function getMasterApiBaseUrl(): string {
   if (typeof window !== 'undefined') {
@@ -16,7 +16,7 @@ export function getMasterApiBaseUrl(): string {
 }
 
 export const TENANT_APP_URL =
-  process.env['NEXT_PUBLIC_TENANT_ORIGIN'] ?? 'http://localhost:3000';
+  process.env['NEXT_PUBLIC_TENANT_ORIGIN'] ?? 'http://localhost:3001';
 
 export interface MasterApiErrorShape {
   code: string;
@@ -65,9 +65,8 @@ export async function masterRequest<T>(
     if (options.body !== undefined) {
       headers['Content-Type'] = 'application/json';
     }
-    const apiPath = path.startsWith('/admin/v1') ? `/api${path}` : path;
     try {
-      return await fetch(`${getMasterApiBaseUrl()}${apiPath}`, {
+      return await fetch(`${getMasterApiBaseUrl()}${path}`, {
         method: options.method ?? 'GET',
         headers,
         body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
@@ -79,7 +78,7 @@ export async function masterRequest<T>(
       }
       if (err instanceof TypeError) {
         throw new Error(
-          'Cannot reach the Counter Desk API server. Ensure the local server is running on http://localhost:3000 and try again.',
+          'Cannot reach the Counter Desk API server. Ensure the local server is running on http://localhost:4000 and try again.',
         );
       }
       throw err;

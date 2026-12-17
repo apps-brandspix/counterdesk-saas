@@ -29,16 +29,21 @@ const updateTemplateSchema = z.object({
 
 const renderSchema = z.object({
   template_key: templateKeySchema,
-  customer_id: z.string().uuid(),
+  customer_id: z.string().uuid().optional(),
   appointment_id: z.string().uuid().optional(),
   card_id: z.string().uuid().optional(),
+  ref_type: z.enum(['appointment', 'service_card']).optional(),
+  ref_id: z.string().uuid().optional(),
 });
 
 const openedSchema = z.object({
-  customer_id: z.string().uuid(),
+  customer_id: z.string().uuid().optional(),
   template_key: z.enum(['confirm', 'reminder', 'status', 'thanks', 'custom']),
   appointment_id: z.string().uuid().optional(),
   card_id: z.string().uuid().optional(),
+  ref_type: z.enum(['appointment', 'service_card']).optional(),
+  ref_id: z.string().uuid().optional(),
+  body: z.string().max(2000).optional(),
 });
 
 @Controller('api/v1/messages')
