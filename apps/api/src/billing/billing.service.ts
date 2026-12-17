@@ -257,6 +257,43 @@ export class BillingService {
 
     if (tenantId) {
       if (eventType === 'subscription.activated' || eventType === 'invoice.paid') {
+        const sub = await this.db
+          .collection<SubscriptionDoc>(COLLECTIONS.SUBSCRIPTIONS)
+          .findOne({ tenantId });
+        const plan = sub
+          ? await this.db.collection<PlanDoc>(COLLECTIONS.PLANS).findOne({ _id: sub.plan_id })
+          : null;
+
+        const rawAmount = params.payload['amount_minor'] ?? plan?.price_monthly_minor;
+        const rawCurrency =
+          typeof params.payload['currency'] === 'string'
+            ? params.payload['currency']
+            : plan?.currency;
+
+        if (
+          !sub ||
+          typeof rawAmount !== 'number' ||
+          !Number.isInteger(rawAmount) ||
+          rawAmount <= 0 ||
+          !rawCurrency
+        ) {
+          await webhooksCol.insertOne({
+            _id: uuidv7(),
+            provider: params.provider,
+            event_id: eventId,
+            event_type: eventType,
+            payload: params.payload,
+            status: 'failed',
+            error_message: 'Missing subscription, plan price_monthly_minor, or currency',
+            processed_at: now,
+            created_at: now,
+          });
+          throw new BadRequestException({
+            code: 'invalid_webhook_payload',
+            message: 'Missing subscription, amount_minor, or currency for invoice creation',
+          });
+        }
+
         await this.db
           .collection<TenantDoc>(COLLECTIONS.TENANTS)
           .updateOne({ _id: tenantId }, { $set: { status: 'active', updated_at: now } });
@@ -264,32 +301,26 @@ export class BillingService {
           .collection<SubscriptionDoc>(COLLECTIONS.SUBSCRIPTIONS)
           .updateOne({ tenantId }, { $set: { status: 'active', updated_at: now } });
 
-        const amountMinor = Number(params.payload['amount_minor'] ?? 99900);
         const taxRateBps = this.config.get('GST_TAX_RATE_BPS', { infer: true });
-        const taxMinor = Math.round((amountMinor * taxRateBps) / 10000);
-        const sub = await this.db
-          .collection<SubscriptionDoc>(COLLECTIONS.SUBSCRIPTIONS)
-          .findOne({ tenantId });
+        const taxMinor = Math.round((rawAmount * taxRateBps) / 10000);
 
-        if (sub) {
-          await this.db.collection<InvoiceDoc>(COLLECTIONS.INVOICES).insertOne({
-            _id: uuidv7(),
-            tenantId,
-            subscription_id: sub._id,
-            invoice_number: `INV-${Date.now()}`,
-            amount_minor: amountMinor,
-            tax_minor: taxMinor,
-            total_minor: amountMinor + taxMinor,
-            currency: 'INR',
-            status: 'paid',
-            gateway_payment_id: eventId,
-            refunded_minor: 0,
-            issued_at: now,
-            paid_at: now,
-            created_at: now,
-            updated_at: now,
-          });
-        }
+        await this.db.collection<InvoiceDoc>(COLLECTIONS.INVOICES).insertOne({
+          _id: uuidv7(),
+          tenantId,
+          subscription_id: sub._id,
+          invoice_number: `INV-${Date.now()}`,
+          amount_minor: rawAmount,
+          tax_minor: taxMinor,
+          total_minor: rawAmount + taxMinor,
+          currency: rawCurrency,
+          status: 'paid',
+          gateway_payment_id: eventId,
+          refunded_minor: 0,
+          issued_at: now,
+          paid_at: now,
+          created_at: now,
+          updated_at: now,
+        });
       } else if (eventType === 'payment.failed' || eventType === 'invoice.payment_failed') {
         await this.db
           .collection<TenantDoc>(COLLECTIONS.TENANTS)

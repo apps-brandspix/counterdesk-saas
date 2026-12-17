@@ -269,11 +269,11 @@ export class TenantAuthService {
       });
     }
 
-    const starterPlan =
-      (await this.db.collection<PlanDoc>(COLLECTIONS.PLANS).findOne({ key: 'starter' })) ??
+    const defaultPlan =
+      (await this.db.collection<PlanDoc>(COLLECTIONS.PLANS).findOne({ is_default: true, is_active: true })) ??
       (await this.db.collection<PlanDoc>(COLLECTIONS.PLANS).findOne({ is_active: true }));
 
-    if (!starterPlan) {
+    if (!defaultPlan) {
       throw new BadRequestException({ code: 'missing_plan', message: 'No active plan available' });
     }
 
@@ -287,7 +287,15 @@ export class TenantAuthService {
     }
 
     const normalizedEmail = params.email?.trim().toLowerCase() ?? null;
-    const countryCode = params.country_code?.trim() || '91';
+    const countryCode = params.country_code?.trim();
+    const timezone = params.timezone?.trim();
+    const currency = params.currency?.trim();
+    if (!countryCode || !timezone || !currency) {
+      throw new BadRequestException({
+        code: 'validation_failed',
+        message: 'country_code, timezone, and currency are required',
+      });
+    }
     const normalizedPhone = params.phone ? normalizePhoneE164(params.phone, countryCode) : null;
 
     if (!userId) {
@@ -332,20 +340,20 @@ export class TenantAuthService {
     }
 
     const tenantId = uuidv7();
-    const trialEndsAt = new Date(now.getTime() + starterPlan.trial_days * 24 * 60 * 60 * 1000);
+    const trialEndsAt = new Date(now.getTime() + defaultPlan.trial_days * 24 * 60 * 60 * 1000);
     await this.db.collection<TenantDoc>(COLLECTIONS.TENANTS).insertOne({
       _id: tenantId,
       business_name: params.business_name.trim(),
       business_type_key: bt.key,
       card_prefix: bt.card_prefix,
       country_code: countryCode,
-      timezone: params.timezone?.trim() || 'Asia/Kolkata',
-      currency: params.currency?.trim() || 'INR',
+      timezone,
+      currency,
       phone: normalizedPhone,
       address: params.address?.trim() ?? null,
       whatsapp_app: 'whatsapp',
       status: 'trial',
-      plan_id: starterPlan._id,
+      plan_id: defaultPlan._id,
       trial_ends_at: trialEndsAt,
       owner_user_id: userId,
       created_at: now,
@@ -357,7 +365,7 @@ export class TenantAuthService {
     await this.db.collection<SubscriptionDoc>(COLLECTIONS.SUBSCRIPTIONS).insertOne({
       _id: uuidv7(),
       tenantId,
-      plan_id: starterPlan._id,
+      plan_id: defaultPlan._id,
       status: 'trial',
       gateway: 'manual',
       gateway_subscription_id: null,

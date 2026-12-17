@@ -94,6 +94,7 @@ export interface PlanDoc {
   limits: PlanLimits;
   features: Record<string, boolean>;
   is_active: boolean;
+  is_default?: boolean;
   created_at: Date;
   updated_at: Date;
 }
@@ -261,6 +262,7 @@ export interface CustomerDoc extends TenantScopedDoc {
   phone: string;
   email: string | null;
   notes: string | null;
+  is_sample?: boolean;
   updated_at: Date;
   deleted_at: Date | null;
   version: number;
@@ -275,6 +277,7 @@ export interface AppointmentDoc extends TenantScopedDoc {
   expected_charge_minor: number;
   notes: string | null;
   reminder_opened_at: Date | null;
+  is_sample?: boolean;
   updated_at: Date;
   deleted_at: Date | null;
   version: number;
@@ -295,6 +298,7 @@ export interface ServiceCardDoc extends TenantScopedDoc {
   visits_total: number | null;
   visits_used: number | null;
   message_opened_at: Date | null;
+  is_sample?: boolean;
   updated_at: Date;
   deleted_at: Date | null;
   version: number;

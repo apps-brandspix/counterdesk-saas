@@ -2,7 +2,7 @@ import i18n from './i18n';
 
 export { minorToInput, parseMoneyToMinor } from '@counterdesk/contracts/domain';
 
-export function formatMoney(amountMinor: number, currency = 'INR', locale = 'en-IN'): string {
+export function formatMoney(amountMinor: number, currency: string, locale?: string): string {
   return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency,
@@ -10,7 +10,7 @@ export function formatMoney(amountMinor: number, currency = 'INR', locale = 'en-
   }).format(amountMinor / 100);
 }
 
-export function formatNumber(value: number, locale = 'en-IN'): string {
+export function formatNumber(value: number, locale?: string): string {
   return new Intl.NumberFormat(locale).format(value);
 }
 

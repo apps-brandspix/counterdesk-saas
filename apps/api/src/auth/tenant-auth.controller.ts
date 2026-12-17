@@ -52,9 +52,9 @@ const createTenantSchema = z.object({
   phone: z.string().optional(),
   email: z.string().email().optional(),
   password: z.string().min(8).optional(),
-  country_code: z.string().optional(),
-  timezone: z.string().optional(),
-  currency: z.string().optional(),
+  country_code: z.string().min(1).default('91'),
+  timezone: z.string().min(1).default('Asia/Kolkata'),
+  currency: z.string().min(3).default('INR'),
   address: z.string().optional(),
   signup_token: z.string().optional(),
 });

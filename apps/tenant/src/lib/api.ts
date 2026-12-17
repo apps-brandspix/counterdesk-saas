@@ -5,8 +5,11 @@ import type {
   TenantRole,
 } from '@counterdesk/contracts/permissions';
 
-export const API_BASE_URL =
-  process.env['NEXT_PUBLIC_TENANT_API_URL'] ?? 'http://localhost:4000';
+const rawTenantApiUrl = process.env['NEXT_PUBLIC_TENANT_API_URL'];
+if (!rawTenantApiUrl && process.env.NODE_ENV === 'production') {
+  throw new Error('NEXT_PUBLIC_TENANT_API_URL is required in production');
+}
+export const API_BASE_URL = rawTenantApiUrl ?? 'http://localhost:4000';
 
 export function getApiBaseUrl(): string {
   if (typeof window !== 'undefined') {
@@ -152,7 +155,7 @@ export async function apiRequest<T>(
       }
       if (err instanceof TypeError) {
         throw new Error(
-          'Cannot reach the Counter Desk API server. Ensure the local server is running on http://localhost:4000 and try again.',
+          `Cannot reach the Counter Desk API server (${getApiBaseUrl()}). Ensure the API server is running and try again.`,
         );
       }
       throw err;

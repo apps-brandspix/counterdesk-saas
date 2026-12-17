@@ -28,9 +28,9 @@ const createTenantSchema = z.object({
   owner_phone: z.string().min(6).optional(),
   owner_password: z.string().min(8).optional(),
   plan_key: z.string().optional(),
-  country_code: z.string().optional(),
-  timezone: z.string().optional(),
-  currency: z.string().optional(),
+  country_code: z.string().min(1).default('91'),
+  timezone: z.string().min(1).default('Asia/Kolkata'),
+  currency: z.string().min(3).default('INR'),
 });
 
 const updateTenantSchema = z.object({

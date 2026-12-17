@@ -17,6 +17,7 @@ import { RealtimeBusService } from '../sync/realtime-bus.service.js';
 import { uuidv7 } from '../common/utils/uuid-v7.js';
 import {
   COLLECTIONS,
+  type AppointmentDoc,
   type AuditLogDoc,
   type BusinessTypeDoc,
   type InvoiceDoc,
@@ -157,13 +158,41 @@ export class AdminTenantsService {
     const last = page[page.length - 1];
 
     const ownerIds = page.map((t) => t.owner_user_id);
-    const owners = ownerIds.length
-      ? await this.db
-          .collection<UserDoc>(COLLECTIONS.USERS)
-          .find({ _id: { $in: ownerIds } })
-          .toArray()
-      : [];
+    const tenantIds = page.map((t) => t._id);
+    const monthStart = new Date();
+    monthStart.setUTCDate(1);
+    monthStart.setUTCHours(0, 0, 0, 0);
+
+    const [owners, apptCounts, memberCounts] = await Promise.all([
+      ownerIds.length
+        ? this.db
+            .collection<UserDoc>(COLLECTIONS.USERS)
+            .find({ _id: { $in: ownerIds } })
+            .toArray()
+        : Promise.resolve([]),
+      tenantIds.length
+        ? this.db
+            .collection<AppointmentDoc>(COLLECTIONS.APPOINTMENTS)
+            .aggregate<{ _id: string; count: number }>([
+              { $match: { tenantId: { $in: tenantIds }, deleted_at: null, scheduled_at: { $gte: monthStart } } },
+              { $group: { _id: '$tenantId', count: { $sum: 1 } } },
+            ])
+            .toArray()
+        : Promise.resolve([]),
+      tenantIds.length
+        ? this.db
+            .collection<MembershipDoc>(COLLECTIONS.MEMBERSHIPS)
+            .aggregate<{ _id: string; count: number }>([
+              { $match: { tenantId: { $in: tenantIds }, deleted_at: null, status: 'active' } },
+              { $group: { _id: '$tenantId', count: { $sum: 1 } } },
+            ])
+            .toArray()
+        : Promise.resolve([]),
+    ]);
+
     const ownerMap = new Map(owners.map((u) => [u._id, u]));
+    const apptCountMap = new Map(apptCounts.map((r) => [r._id, r.count]));
+    const memberCountMap = new Map(memberCounts.map((r) => [r._id, r.count]));
 
     return {
       items: page.map((t) => {
@@ -181,8 +210,8 @@ export class AdminTenantsService {
           owner_name: owner?.name ?? 'Owner',
           owner_phone: owner?.phone ?? null,
           owner_email: owner?.email ?? null,
-          monthly_appointments: 0,
-          user_count: 1,
+          monthly_appointments: apptCountMap.get(t._id) ?? 0,
+          user_count: memberCountMap.get(t._id) ?? 0,
           timezone: t.timezone,
           currency: t.currency,
           created_at: t.created_at.toISOString(),
@@ -219,7 +248,7 @@ export class AdminTenantsService {
       (body.plan_key
         ? await this.db.collection<PlanDoc>(COLLECTIONS.PLANS).findOne({ key: body.plan_key })
         : null) ??
-      (await this.db.collection<PlanDoc>(COLLECTIONS.PLANS).findOne({ key: 'starter' })) ??
+      (await this.db.collection<PlanDoc>(COLLECTIONS.PLANS).findOne({ is_default: true, is_active: true })) ??
       (await this.db.collection<PlanDoc>(COLLECTIONS.PLANS).findOne({ is_active: true }));
 
     if (!plan) {
@@ -227,7 +256,15 @@ export class AdminTenantsService {
     }
 
     const email = body.owner_email?.trim().toLowerCase() ?? null;
-    const countryCode = body.country_code?.trim() || '91';
+    const countryCode = body.country_code?.trim();
+    const timezone = body.timezone?.trim();
+    const currency = body.currency?.trim();
+    if (!countryCode || !timezone || !currency) {
+      throw new BadRequestException({
+        code: 'validation_failed',
+        message: 'country_code, timezone, and currency are required',
+      });
+    }
     const phone = body.owner_phone ? normalizePhoneE164(body.owner_phone, countryCode) : null;
     if (!email && !phone) {
       throw new BadRequestException({
@@ -267,8 +304,8 @@ export class AdminTenantsService {
       business_type_key: bt.key,
       card_prefix: bt.card_prefix,
       country_code: countryCode,
-      timezone: body.timezone?.trim() || 'Asia/Kolkata',
-      currency: body.currency?.trim() || 'INR',
+      timezone,
+      currency,
       phone,
       address: null,
       whatsapp_app: 'whatsapp',

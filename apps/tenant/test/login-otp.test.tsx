@@ -29,17 +29,11 @@ describe('TenantLoginPage welcome cards & C1 OTP (F-13)', () => {
     cleanup();
   });
 
-  it('renders three account selection cards by default at /login', () => {
+  it('renders simple owner/employee account selection without master link or demo stats', () => {
     render(<TenantLoginPage />);
 
     expect(screen.getByText('Counter Desk')).toBeTruthy();
-    expect(screen.getByText('One platform. Everything your business needs.')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Welcome to Counter Desk' })).toBeTruthy();
-    expect(screen.getByText('Choose how you want to sign in.')).toBeTruthy();
-
-    expect(screen.getByRole('heading', { name: 'Shop Owner' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Employee / Technician' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Master Admin' })).toBeTruthy();
+    expect(screen.getByText('Appointments, customers, and service cards for your shop.')).toBeTruthy();
 
     expect(screen.getByRole('link', { name: /continue as shop owner/i }).getAttribute('href')).toBe(
       '/login?type=owner',
@@ -47,9 +41,7 @@ describe('TenantLoginPage welcome cards & C1 OTP (F-13)', () => {
     expect(screen.getByRole('link', { name: /continue as employee/i }).getAttribute('href')).toBe(
       '/login?type=employee',
     );
-    expect(screen.getByRole('link', { name: /continue as admin/i }).getAttribute('href')).toBe(
-      '/admin/login',
-    );
+    expect(screen.queryByText(/continue as admin/i)).toBeNull();
   });
 
   it('renders employee helper copy when ?type=employee is selected', () => {

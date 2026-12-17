@@ -1,12 +1,12 @@
 import { z } from 'zod';
 
-export const envSchema = z.object({
+const baseEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_PORT: z.coerce.number().int().positive().default(4000),
   MONGODB_URI: z.string().min(1),
   MONGODB_DB_NAME: z.string().min(1).default('counterdesk'),
-  TENANT_ORIGIN: z.string().url().default('http://localhost:3001'),
-  MASTER_ORIGIN: z.string().url().default('http://localhost:3002'),
+  TENANT_ORIGIN: z.string().url().optional(),
+  MASTER_ORIGIN: z.string().url().optional(),
   JWT_TENANT_SECRET: z.string().min(16),
   JWT_MASTER_SECRET: z.string().min(16),
   OTP_HMAC_SECRET: z.string().min(16).optional(),
@@ -23,7 +23,29 @@ export const envSchema = z.object({
     .transform((v) => v === 'true'),
 });
 
-export type AppEnv = z.infer<typeof envSchema>;
+export const envSchema = baseEnvSchema.superRefine((data, ctx) => {
+  if (data.NODE_ENV === 'production') {
+    if (!data.TENANT_ORIGIN) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['TENANT_ORIGIN'],
+        message: 'TENANT_ORIGIN is required in production',
+      });
+    }
+    if (!data.MASTER_ORIGIN) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['MASTER_ORIGIN'],
+        message: 'MASTER_ORIGIN is required in production',
+      });
+    }
+  }
+});
+
+export type AppEnv = Omit<z.infer<typeof baseEnvSchema>, 'TENANT_ORIGIN' | 'MASTER_ORIGIN'> & {
+  TENANT_ORIGIN: string;
+  MASTER_ORIGIN: string;
+};
 
 export function validateEnv(config: Record<string, unknown>): AppEnv {
   const parsed = envSchema.safeParse(config);
@@ -33,5 +55,9 @@ export function validateEnv(config: Record<string, unknown>): AppEnv {
       .join('; ');
     throw new Error(`Invalid environment configuration: ${formatted}`);
   }
-  return parsed.data;
+  return {
+    ...parsed.data,
+    TENANT_ORIGIN: parsed.data.TENANT_ORIGIN ?? 'http://localhost:3001',
+    MASTER_ORIGIN: parsed.data.MASTER_ORIGIN ?? 'http://localhost:3002',
+  };
 }

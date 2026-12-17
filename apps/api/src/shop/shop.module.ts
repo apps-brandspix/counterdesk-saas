@@ -158,15 +158,21 @@ export class ShopService {
     const apptsRepo = this.repoFactory.forCollection<AppointmentDoc>(COLLECTIONS.APPOINTMENTS);
     const cardsRepo = this.repoFactory.forCollection<ServiceCardDoc>(COLLECTIONS.SERVICE_CARDS);
 
+    const existingSample = await customersRepo.findOne(auth.tenantId, { is_sample: true });
+    if (existingSample) {
+      return { loaded: true, already_loaded: true };
+    }
+
     const now = new Date();
     const custId = uuidv7();
-    const samplePhone = `+9199000${String(Math.floor(10000 + Math.random() * 89999))}`;
+    const samplePhone = normalizePhoneE164('9900010001', tenant.country_code);
     await customersRepo.insertOne(auth.tenantId, {
       _id: custId,
       name: 'Sample Customer',
       phone: samplePhone,
       email: null,
       notes: 'Sample record',
+      is_sample: true,
       created_at: now,
       updated_at: now,
       deleted_at: null,
@@ -183,6 +189,7 @@ export class ShopService {
       expected_charge_minor: 50000,
       notes: 'Sample record',
       reminder_opened_at: null,
+      is_sample: true,
       created_at: now,
       updated_at: now,
       deleted_at: null,
@@ -206,13 +213,14 @@ export class ShopService {
       visits_total: null,
       visits_used: null,
       message_opened_at: null,
+      is_sample: true,
       created_at: now,
       updated_at: now,
       deleted_at: null,
       version: 1,
     });
 
-    return { loaded: true };
+    return { loaded: true, already_loaded: false };
   }
 
   async clearSampleData(tenantId: string) {
@@ -220,9 +228,9 @@ export class ShopService {
     const apptsRepo = this.repoFactory.forCollection<AppointmentDoc>(COLLECTIONS.APPOINTMENTS);
     const cardsRepo = this.repoFactory.forCollection<ServiceCardDoc>(COLLECTIONS.SERVICE_CARDS);
 
-    const sampleCustomers = await customersRepo.findMany(tenantId, { notes: 'Sample record' });
-    const sampleAppts = await apptsRepo.findMany(tenantId, { notes: 'Sample record' });
-    const sampleCards = await cardsRepo.findMany(tenantId, { issue: 'Sample checkup' });
+    const sampleCustomers = await customersRepo.findMany(tenantId, { is_sample: true });
+    const sampleAppts = await apptsRepo.findMany(tenantId, { is_sample: true });
+    const sampleCards = await cardsRepo.findMany(tenantId, { is_sample: true });
 
     for (const c of sampleCustomers) {
       await customersRepo.softDeleteWithVersion(tenantId, c._id, c.version);

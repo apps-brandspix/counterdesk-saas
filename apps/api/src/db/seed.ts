@@ -160,6 +160,7 @@ export async function seedDevDatabase(db: Db): Promise<void> {
       limits: { max_users: 2, max_appointments_per_month: 300, max_open_cards: 200 },
       features: { whatsapp_click_to_chat: true, reports: true },
       is_active: true,
+      is_default: true,
     },
     {
       _id: uuidv7(),
@@ -171,6 +172,7 @@ export async function seedDevDatabase(db: Db): Promise<void> {
       limits: { max_users: 6, max_appointments_per_month: 1500, max_open_cards: 1000 },
       features: { whatsapp_click_to_chat: true, reports: true },
       is_active: true,
+      is_default: true,
     },
     {
       _id: uuidv7(),
@@ -182,6 +184,7 @@ export async function seedDevDatabase(db: Db): Promise<void> {
       limits: { max_users: 20, max_appointments_per_month: null, max_open_cards: null },
       features: { whatsapp_click_to_chat: true, reports: true },
       is_active: true,
+      is_default: true,
     },
   ];
 

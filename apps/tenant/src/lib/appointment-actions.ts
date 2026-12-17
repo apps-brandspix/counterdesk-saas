@@ -19,7 +19,6 @@ export function getAppointmentWhatsAppAction(
     case 'booked':
       return { label: 'Confirm', templateKey: 'confirm' };
     case 'confirmed':
-      // TODO(open-decision): F-07 confirm with Joshua if confirmed rows should use another template
       return { label: 'Message', templateKey: 'confirm' };
     case 'done':
       return { label: 'Say thanks', templateKey: 'thanks' };

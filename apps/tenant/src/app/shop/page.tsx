@@ -451,8 +451,25 @@ export default function ShopPage() {
                 </Button>
               ) : null}
               {canTenant(role, 'settings.edit') ? (
+                <Button
+                  variant="secondary"
+                  onClick={async () => {
+                    setError(null);
+                    setMessage(null);
+                    try {
+                      await authedFetch('/api/v1/shop/sample-data', { method: 'POST' });
+                      setMessage('Sample data loaded.');
+                    } catch (err: unknown) {
+                      setError(err instanceof Error ? err.message : 'Could not load sample data');
+                    }
+                  }}
+                >
+                  Load sample data
+                </Button>
+              ) : null}
+              {canTenant(role, 'settings.edit') ? (
                 <Button variant="secondary" onClick={() => setClearSampleOpen(true)}>
-                  Clear sample data
+                  Remove sample data
                 </Button>
               ) : null}
               {canTenant(role, 'data.export') ? (

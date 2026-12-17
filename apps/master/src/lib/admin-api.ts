@@ -1,7 +1,16 @@
 import type { PlatformCapability, PlatformRole } from '@counterdesk/contracts/permissions';
 
-export const MASTER_API_BASE_URL =
-  process.env['NEXT_PUBLIC_MASTER_API_URL'] ?? 'http://localhost:4000';
+const rawMasterApiUrl = process.env['NEXT_PUBLIC_MASTER_API_URL'];
+const rawTenantOrigin = process.env['NEXT_PUBLIC_TENANT_ORIGIN'];
+if (process.env.NODE_ENV === 'production') {
+  if (!rawMasterApiUrl) {
+    throw new Error('NEXT_PUBLIC_MASTER_API_URL is required in production');
+  }
+  if (!rawTenantOrigin) {
+    throw new Error('NEXT_PUBLIC_TENANT_ORIGIN is required in production');
+  }
+}
+export const MASTER_API_BASE_URL = rawMasterApiUrl ?? 'http://localhost:4000';
 
 export function getMasterApiBaseUrl(): string {
   if (typeof window !== 'undefined') {
@@ -15,8 +24,7 @@ export function getMasterApiBaseUrl(): string {
   return MASTER_API_BASE_URL;
 }
 
-export const TENANT_APP_URL =
-  process.env['NEXT_PUBLIC_TENANT_ORIGIN'] ?? 'http://localhost:3001';
+export const TENANT_APP_URL = rawTenantOrigin ?? 'http://localhost:3001';
 
 export interface MasterApiErrorShape {
   code: string;
@@ -78,7 +86,7 @@ export async function masterRequest<T>(
       }
       if (err instanceof TypeError) {
         throw new Error(
-          'Cannot reach the Counter Desk API server. Ensure the local server is running on http://localhost:4000 and try again.',
+          `Cannot reach the Counter Desk API server (${getMasterApiBaseUrl()}). Ensure the API server is running and try again.`,
         );
       }
       throw err;
@@ -114,8 +122,8 @@ export async function masterRequest<T>(
 
 export { minorToInput, parseMoneyToMinor } from '@counterdesk/contracts/domain';
 
-export function formatMasterMoney(amountMinor: number, currency = 'INR'): string {
-  return new Intl.NumberFormat('en-IN', {
+export function formatMasterMoney(amountMinor: number, currency: string): string {
+  return new Intl.NumberFormat(undefined, {
     style: 'currency',
     currency,
     maximumFractionDigits: amountMinor % 100 === 0 ? 0 : 2,
