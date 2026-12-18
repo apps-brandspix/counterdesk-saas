@@ -92,13 +92,13 @@ describe('TenantLoginPage welcome cards & C1 OTP (F-13)', () => {
     expect((screen.getByLabelText('OTP digit 6') as HTMLInputElement).value).toBe('6');
   });
 
-  it('provides Create Workspace and Forgot Password tabs on Shop Owner portal, and Join Workspace on Employee portal', () => {
+  it('provides Sign in and Create Workspace tabs on Shop Owner portal, and Join Workspace on Employee portal without Forgot Password', () => {
     mockSearch = 'type=owner';
     render(<TenantLoginPage />);
 
     expect(screen.getByRole('tab', { name: 'Sign in' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Create Workspace' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Forgot Password' })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Forgot Password' })).toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Create Workspace' }));
     expect(screen.getByRole('heading', { name: 'Create New Workspace' })).toBeTruthy();
@@ -110,7 +110,7 @@ describe('TenantLoginPage welcome cards & C1 OTP (F-13)', () => {
 
     expect(screen.getByRole('tab', { name: 'Employee Login' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Join Workspace' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Forgot Password' })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Forgot Password' })).toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Join Workspace' }));
     expect(screen.getByRole('heading', { name: 'Join Existing Workspace' })).toBeTruthy();

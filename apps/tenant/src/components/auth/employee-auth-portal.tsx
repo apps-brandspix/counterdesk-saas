@@ -16,9 +16,9 @@ import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
 import { getHomeRouteForRole } from '../../lib/role-routing';
 import { ErrorBanner, Input } from '../ui/primitives';
-import { ForgotPasswordOtpForm, OTP_LENGTH, OtpSixDigitInput } from './otp-recovery-panel';
+import { OTP_LENGTH, OtpSixDigitInput } from './otp-recovery-panel';
 
-export type EmployeePortalTab = 'login' | 'register' | 'forgot';
+export type EmployeePortalTab = 'login' | 'register';
 
 interface InvitationPreview {
   tenant_name: string;
@@ -364,11 +364,7 @@ export function EmployeeAuthPortal({
           <div className="mb-5">
             <TiltedLabelTag tone="orange">Staff &amp; Practitioner</TiltedLabelTag>
             <h1 className="mt-3 font-[family-name:var(--cd-font-display)] text-3xl font-extrabold tracking-tight text-[var(--cd-text)]">
-              {tab === 'register'
-                ? 'Join Existing Workspace'
-                : tab === 'forgot'
-                  ? 'Reset Employee Password'
-                  : 'Employee & Technician sign in'}
+              {tab === 'register' ? 'Join Existing Workspace' : 'Employee & Technician sign in'}
             </h1>
             <p className="mt-1.5 text-sm text-[var(--cd-text-muted)]">
               {tab === 'register'
@@ -404,7 +400,7 @@ export function EmployeeAuthPortal({
           <div
             role="tablist"
             aria-label="Employee authentication options"
-            className="mb-5 grid grid-cols-3 gap-1.5 rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-1.5"
+            className="mb-5 grid grid-cols-2 gap-1.5 rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-1.5"
           >
             <button
               type="button"
@@ -437,22 +433,6 @@ export function EmployeeAuthPortal({
               }`}
             >
               Join Workspace
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'forgot'}
-              onClick={() => {
-                setTab('forgot');
-                setError(null);
-              }}
-              className={`min-h-[44px] rounded-full px-3 text-xs font-bold transition-colors ${
-                tab === 'forgot'
-                  ? 'bg-[var(--cd-charcoal)] text-white shadow-sm'
-                  : 'text-[var(--cd-text-muted)] hover:text-[var(--cd-text)]'
-              }`}
-            >
-              Forgot Password
             </button>
           </div>
 
@@ -641,16 +621,6 @@ export function EmployeeAuthPortal({
                   {submitting ? 'Completing registration...' : 'Complete registration & join'}
                 </PillButton>
               </form>
-            ) : tab === 'forgot' ? (
-              <ForgotPasswordOtpForm
-                onResetComplete={(dest) => {
-                  setIdentifier(dest);
-                  setLoginMethod('password');
-                  setTab('login');
-                  setStatusMessage('Password updated. Sign in with your new credentials.');
-                }}
-                onCancel={() => setTab('login')}
-              />
             ) : (
               <>
                 {error ? (
@@ -833,16 +803,6 @@ export function EmployeeAuthPortal({
                         className="min-h-[44px] font-semibold text-[var(--cd-accent-text)] underline"
                       >
                         Sign in with OTP instead
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTab('forgot');
-                          setError(null);
-                        }}
-                        className="min-h-[44px] font-semibold text-[var(--cd-text-muted)] underline"
-                      >
-                        Forgot password?
                       </button>
                     </div>
                   </form>

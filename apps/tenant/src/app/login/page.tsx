@@ -72,14 +72,12 @@ function TenantLoginRouter() {
   const rawMode = searchParams.get('mode');
 
   if (rawType === 'owner') {
-    const ownerTab: OwnerPortalTab =
-      rawMode === 'create' ? 'create' : rawMode === 'forgot' ? 'forgot' : 'login';
+    const ownerTab: OwnerPortalTab = rawMode === 'create' ? 'create' : 'login';
     return <OwnerAuthPortal initialTab={ownerTab} />;
   }
 
   if (rawType === 'employee') {
-    const empTab: EmployeePortalTab =
-      rawMode === 'register' ? 'register' : rawMode === 'forgot' ? 'forgot' : 'login';
+    const empTab: EmployeePortalTab = rawMode === 'register' ? 'register' : 'login';
     return <EmployeeAuthPortal initialTab={empTab} />;
   }
 

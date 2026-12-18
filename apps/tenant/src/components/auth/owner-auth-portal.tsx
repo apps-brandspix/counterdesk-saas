@@ -15,9 +15,9 @@ import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
 import { getHomeRouteForRole } from '../../lib/role-routing';
 import { ErrorBanner, Input } from '../ui/primitives';
-import { ForgotPasswordOtpForm, OTP_LENGTH, OtpSixDigitInput } from './otp-recovery-panel';
+import { OTP_LENGTH, OtpSixDigitInput } from './otp-recovery-panel';
 
-export type OwnerPortalTab = 'login' | 'create' | 'forgot';
+export type OwnerPortalTab = 'login' | 'create';
 
 export const BUSINESS_PRESET_OPTIONS = [
   { key: 'mobile_repair', label: 'Repair Shop', sub: 'Repair cards, technician, warranty' },
@@ -489,11 +489,7 @@ export function OwnerAuthPortal({ initialTab = 'login' }: { initialTab?: OwnerPo
           <div className="mb-5">
             <TiltedLabelTag tone="mint">Owner Workspace</TiltedLabelTag>
             <h1 className="mt-3 font-[family-name:var(--cd-font-display)] text-3xl font-extrabold tracking-tight text-[var(--cd-text)]">
-              {tab === 'create'
-                ? 'Create New Workspace'
-                : tab === 'forgot'
-                  ? 'Reset Owner Password'
-                  : 'Shop Owner sign in'}
+              {tab === 'create' ? 'Create New Workspace' : 'Shop Owner sign in'}
             </h1>
             <p className="mt-1.5 text-sm text-[var(--cd-text-muted)]">
               {tab === 'create'
@@ -529,7 +525,7 @@ export function OwnerAuthPortal({ initialTab = 'login' }: { initialTab?: OwnerPo
           <div
             role="tablist"
             aria-label="Shop Owner actions"
-            className="mb-5 grid grid-cols-3 gap-1.5 rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-1.5"
+            className="mb-5 grid grid-cols-2 gap-1.5 rounded-full border border-[var(--cd-border)] bg-[var(--cd-surface-muted)] p-1.5"
           >
             <button
               type="button"
@@ -563,22 +559,6 @@ export function OwnerAuthPortal({ initialTab = 'login' }: { initialTab?: OwnerPo
             >
               Create Workspace
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'forgot'}
-              onClick={() => {
-                setTab('forgot');
-                setError(null);
-              }}
-              className={`min-h-[44px] rounded-full px-3 text-xs font-bold transition-colors ${
-                tab === 'forgot'
-                  ? 'bg-[#06301D] text-white shadow-sm'
-                  : 'text-[var(--cd-text-muted)] hover:text-[var(--cd-text)]'
-              }`}
-            >
-              Forgot Password
-            </button>
           </div>
 
           <div className="rounded-[32px] border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)]/92 p-6 shadow-[var(--cd-shadow-float)] backdrop-blur-md sm:p-7">
@@ -593,16 +573,6 @@ export function OwnerAuthPortal({ initialTab = 'login' }: { initialTab?: OwnerPo
 
             {tab === 'create' ? (
               <CreateWorkspaceForm compact />
-            ) : tab === 'forgot' ? (
-              <ForgotPasswordOtpForm
-                onResetComplete={(dest) => {
-                  setIdentifier(dest);
-                  setLoginMethod('password');
-                  setTab('login');
-                  setStatusMessage('Password updated. Sign in with your new credentials.');
-                }}
-                onCancel={() => setTab('login')}
-              />
             ) : (
               <>
                 {error ? (
@@ -785,16 +755,6 @@ export function OwnerAuthPortal({ initialTab = 'login' }: { initialTab?: OwnerPo
                         className="min-h-[44px] font-semibold text-[var(--cd-accent-text)] underline"
                       >
                         Sign in with OTP instead
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTab('forgot');
-                          setError(null);
-                        }}
-                        className="min-h-[44px] font-semibold text-[var(--cd-text-muted)] underline"
-                      >
-                        Forgot password?
                       </button>
                     </div>
                   </form>
