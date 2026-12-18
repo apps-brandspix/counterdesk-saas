@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import React, { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import {
   CounterHeroPeekIllustration,
@@ -12,13 +11,15 @@ import {
   SparkleDivider,
   TiltedLabelTag,
 } from '@counterdesk/ui';
-import { masterRequest } from '../../lib/admin-api';
+import { getFriendlyMasterErrorMessage, masterRequest } from '../../lib/admin-api';
 import { useMasterAuth } from '../../lib/master-auth-context';
-import { getMasterHomeRoute } from '../../lib/master-routing';
+import { getMasterHomeRoute, isSafeMasterNextPath } from '../../lib/master-routing';
 
-export default function MasterLoginPage() {
+function MasterLoginContent() {
   const router = useRouter();
-  const { me, logout, setSessionTokens } = useMasterAuth();
+  const searchParams = useSearchParams();
+  const { loading, wakingUp: authWakingUp, me, setSessionTokens } = useMasterAuth();
+  const safeNext = isSafeMasterNextPath(searchParams.get('next'));
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -28,11 +29,37 @@ export default function MasterLoginPage() {
   const [setupSecret, setSetupSecret] = useState<string | null>(null);
   const [otpAuthUri, setOtpAuthUri] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [wakingUp, setWakingUp] = useState(false);
+  const [canRetry, setCanRetry] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (!loading && me) {
+      router.replace(safeNext ?? getMasterHomeRoute(me.platform_user.role));
+    }
+  }, [loading, me, router, safeNext]);
+
+  if (loading || me) {
+    return (
+      <div
+        role="status"
+        className="flex min-h-[100dvh] flex-col items-center justify-center gap-2 bg-[var(--cd-bg)] p-6 text-center text-sm text-[var(--cd-text-muted)]"
+      >
+        <span>
+          {authWakingUp
+            ? 'Waking up the server, please wait...'
+            : me
+              ? 'Redirecting to Master Console...'
+              : 'Loading...'}
+        </span>
+      </div>
+    );
+  }
+
+  const performLogin = async () => {
     setSubmitting(true);
+    setWakingUp(false);
+    setCanRetry(false);
     setError(null);
     try {
       const res = await masterRequest<{
@@ -42,7 +69,8 @@ export default function MasterLoginPage() {
         refresh_token: string | null;
       }>('/admin/v1/auth/login', {
         method: 'POST',
-        body: { email, password, ...(totpCode ? { totp_code: totpCode } : {}) },
+        body: { email: email.trim(), password, ...(totpCode ? { totp_code: totpCode } : {}) },
+        onSlowStart: () => setWakingUp(true),
       });
 
       if (!res.mfa_required && res.refresh_token) {
@@ -50,7 +78,7 @@ export default function MasterLoginPage() {
           accessToken: res.access_token,
           refreshToken: res.refresh_token,
         });
-        router.replace(getMasterHomeRoute(profile.platform_user.role));
+        router.replace(safeNext ?? getMasterHomeRoute(profile.platform_user.role));
         return;
       }
 
@@ -58,24 +86,37 @@ export default function MasterLoginPage() {
       if (res.mfa_setup_required) {
         const setup = await masterRequest<{ secret: string; otpauth_uri: string }>(
           '/admin/v1/auth/mfa/setup',
-          { method: 'POST', token: res.access_token },
+          { method: 'POST', token: res.access_token, onSlowStart: () => setWakingUp(true) },
         );
         setSetupSecret(setup.secret);
         setOtpAuthUri(setup.otpauth_uri);
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      const msg = getFriendlyMasterErrorMessage(err);
+      setError(msg);
+      if (msg.includes('wake up') || msg.includes('Unable to connect')) {
+        setCanRetry(true);
+      }
     } finally {
+      setWakingUp(false);
       setSubmitting(false);
     }
   };
 
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+    await performLogin();
+  };
+
   const handleVerifyMfa = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!pendingToken) {
+    if (!pendingToken || submitting) {
       return;
     }
     setSubmitting(true);
+    setWakingUp(false);
+    setCanRetry(false);
     setError(null);
     try {
       const res = await masterRequest<{ access_token: string; refresh_token: string }>(
@@ -84,16 +125,18 @@ export default function MasterLoginPage() {
           method: 'POST',
           token: pendingToken,
           body: { code: totpCode },
+          onSlowStart: () => setWakingUp(true),
         },
       );
       const profile = await setSessionTokens({
         accessToken: res.access_token,
         refreshToken: res.refresh_token,
       });
-      router.replace(getMasterHomeRoute(profile.platform_user.role));
+      router.replace(safeNext ?? getMasterHomeRoute(profile.platform_user.role));
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Invalid TOTP code');
+      setError(getFriendlyMasterErrorMessage(err));
     } finally {
+      setWakingUp(false);
       setSubmitting(false);
     }
   };
@@ -204,38 +247,35 @@ export default function MasterLoginPage() {
               <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
                 Platform staff sign-in · TOTP MFA required
               </p>
-              {me ? (
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[20px] border border-[var(--cd-border)] bg-[var(--cd-surface-tinted)] px-3.5 py-2.5 text-xs">
-                  <span className="text-[var(--cd-text)]">
-                    Active: <strong>{me.platform_user.name}</strong> ({me.platform_user.role})
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <Link
-                      href={getMasterHomeRoute(me.platform_user.role)}
-                      className="font-bold text-[var(--cd-accent-text)] underline"
-                    >
-                      Open workspace
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => void logout()}
-                      className="font-semibold text-[var(--cd-text)] underline"
-                    >
-                      Sign out
-                    </button>
-                  </div>
-                </div>
-              ) : null}
             </div>
 
             <SparkleDivider className="mb-5" />
 
+            {wakingUp ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mb-4 rounded-[20px] border border-[var(--cd-status-amber-fg)]/30 bg-[var(--cd-status-amber-bg)] px-4 py-3 text-xs font-semibold text-[var(--cd-status-amber-fg)]"
+              >
+                Waking up the server, please wait... (First request can take up to 60 seconds.)
+              </div>
+            ) : null}
+
             {error ? (
               <div
                 role="alert"
-                className="mb-4 rounded-[20px] border border-[var(--cd-status-red-fg)]/30 bg-[var(--cd-status-red-bg)] px-4 py-3 text-xs font-semibold text-[var(--cd-status-red-fg)]"
+                className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[20px] border border-[var(--cd-status-red-fg)]/30 bg-[var(--cd-status-red-bg)] px-4 py-3 text-xs font-semibold text-[var(--cd-status-red-fg)]"
               >
-                {error}
+                <span>{error}</span>
+                {canRetry && !pendingToken ? (
+                  <button
+                    type="button"
+                    onClick={() => void performLogin()}
+                    className="rounded-full border border-[var(--cd-status-red-fg)]/40 px-3 py-1 text-xs font-bold underline"
+                  >
+                    Retry
+                  </button>
+                ) : null}
               </div>
             ) : null}
 
@@ -297,7 +337,7 @@ export default function MasterLoginPage() {
                   disabled={submitting}
                   className="w-full justify-between"
                 >
-                  {submitting ? 'Signing in...' : 'Sign in'}
+                  {submitting ? (wakingUp ? 'Waking up server...' : 'Signing in...') : 'Sign in'}
                 </PillButton>
               </form>
             ) : (
@@ -353,5 +393,19 @@ export default function MasterLoginPage() {
         </div>
       </section>
     </main>
+  );
+}
+
+export default function MasterLoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--cd-bg)] p-6 text-sm text-[var(--cd-text-muted)]">
+          Loading...
+        </div>
+      }
+    >
+      <MasterLoginContent />
+    </Suspense>
   );
 }

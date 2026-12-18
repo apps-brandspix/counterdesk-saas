@@ -23,6 +23,8 @@ function loadEnvFile(filePath: string) {
 
 async function main() {
   const root = path.resolve(process.cwd(), '..', '..');
+  loadEnvFile(path.join(root, 'apps', 'api', '.env'));
+  loadEnvFile(path.join(process.cwd(), '.env'));
   loadEnvFile(path.join(root, '.env'));
   loadEnvFile(path.join(root, 'atlas-credentials.env'));
 

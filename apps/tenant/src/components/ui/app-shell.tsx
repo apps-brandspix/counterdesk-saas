@@ -15,10 +15,15 @@ import {
   Sun,
 } from 'lucide-react';
 import { canTenant } from '@counterdesk/contracts/permissions';
-import { Avatar, DockNav, IconButton, ModalDialog } from '@counterdesk/ui';
+import { Avatar, DockNav, ForbiddenState, IconButton, ModalDialog, PillButton, SurfaceCard } from '@counterdesk/ui';
 import { useAuth } from '../../lib/auth-context';
 import { formatCount } from '../../lib/format';
-import { getHomeRouteForRole, getWorkspaceLinks } from '../../lib/role-routing';
+import {
+  buildLoginRedirectUrl,
+  canAccessTenantRoute,
+  getHomeRouteForRole,
+  getWorkspaceLinks,
+} from '../../lib/role-routing';
 import { getTenantWorkspaceConfig } from '../workspaces/workspace-nav';
 
 interface ShellMeta {
@@ -41,10 +46,61 @@ const SHELL_EXCLUDED_PREFIXES = [
 
 export function TenantShellProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { loading, wakingUp, bootError, retryBootstrap, me } = useAuth();
   const [meta, setMeta] = useState<ShellMeta>({ active: false, title: 'Counter Desk' });
-  const isExcluded = SHELL_EXCLUDED_PREFIXES.some(
-    (p) => pathname === p || pathname.startsWith(`${p}/`),
-  );
+  const isExcluded =
+    pathname === '/' ||
+    SHELL_EXCLUDED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+
+  useEffect(() => {
+    if (!isExcluded && !loading && !me && !bootError) {
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      router.replace(buildLoginRedirectUrl(`${pathname}${search}`));
+    }
+  }, [isExcluded, loading, me, bootError, pathname, router]);
+
+  if (!isExcluded) {
+    if (bootError) {
+      return (
+        <main className="flex min-h-[100dvh] items-center justify-center bg-[var(--cd-bg)] p-6">
+          <SurfaceCard className="w-full max-w-md space-y-4 p-6 text-center">
+            <p className="font-[family-name:var(--cd-font-display)] text-lg font-bold text-[var(--cd-text)]">
+              Unable to restore your session
+            </p>
+            <p className="text-sm text-[var(--cd-text-muted)]">{bootError}</p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <PillButton variant="orange" onClick={retryBootstrap}>
+                Retry
+              </PillButton>
+              <Link
+                href="/login"
+                className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--cd-border)] px-4 text-xs font-semibold text-[var(--cd-text)]"
+              >
+                Sign in
+              </Link>
+            </div>
+          </SurfaceCard>
+        </main>
+      );
+    }
+
+    if (loading || !me) {
+      return (
+        <div
+          role="status"
+          className="flex min-h-[100dvh] flex-col items-center justify-center gap-2 bg-[var(--cd-bg)] p-6 text-center text-sm font-medium text-[var(--cd-text-muted)]"
+        >
+          <span>{wakingUp ? 'Waking up the server, please wait...' : 'Loading workspace...'}</span>
+          {wakingUp ? (
+            <span className="text-xs opacity-80">
+              First request after inactivity can take up to 60 seconds.
+            </span>
+          ) : null}
+        </div>
+      );
+    }
+  }
 
   if (isExcluded || !meta.active) {
     return <ShellContext.Provider value={setMeta}>{children}</ShellContext.Provider>;
@@ -98,7 +154,7 @@ function AppShellFrame({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { loading, me, theme, setTheme, logout, exitImpersonation, switchTenant } = useAuth();
+  const { loading, wakingUp, bootError, retryBootstrap, me, theme, setTheme, logout, exitImpersonation, switchTenant } = useAuth();
   const [online, setOnline] = useState(true);
   const [impRemaining, setImpRemaining] = useState<string | null>(null);
   const [railCollapsed, setRailCollapsed] = useState(false);
@@ -141,15 +197,48 @@ function AppShellFrame({
   }, []);
 
   useEffect(() => {
-    if (!loading && !me) {
-      router.replace('/login');
+    if (!loading && !me && !bootError) {
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      router.replace(buildLoginRedirectUrl(`${pathname}${search}`));
     }
-  }, [loading, me, router]);
+  }, [loading, me, bootError, pathname, router]);
+
+  if (bootError) {
+    return (
+      <main className="flex min-h-[100dvh] items-center justify-center bg-[var(--cd-bg)] p-6">
+        <SurfaceCard className="w-full max-w-md space-y-4 p-6 text-center">
+          <p className="font-[family-name:var(--cd-font-display)] text-lg font-bold text-[var(--cd-text)]">
+            Unable to restore your session
+          </p>
+          <p className="text-sm text-[var(--cd-text-muted)]">{bootError}</p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <PillButton variant="orange" onClick={retryBootstrap}>
+              Retry
+            </PillButton>
+            <Link
+              href="/login"
+              className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--cd-border)] px-4 text-xs font-semibold text-[var(--cd-text)]"
+            >
+              Sign in
+            </Link>
+          </div>
+        </SurfaceCard>
+      </main>
+    );
+  }
 
   if (loading || !me) {
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--cd-bg)] p-6 text-sm font-medium text-[var(--cd-text-muted)]">
-        Loading workspace...
+      <div
+        role="status"
+        className="flex min-h-[100dvh] flex-col items-center justify-center gap-2 bg-[var(--cd-bg)] p-6 text-center text-sm font-medium text-[var(--cd-text-muted)]"
+      >
+        <span>{wakingUp ? 'Waking up the server, please wait...' : 'Loading workspace...'}</span>
+        {wakingUp ? (
+          <span className="text-xs opacity-80">
+            First request after inactivity can take up to 60 seconds.
+          </span>
+        ) : null}
       </div>
     );
   }
@@ -198,7 +287,11 @@ function AppShellFrame({
 
   const leftMobileNav = mobileNavItems.slice(0, 2);
   const rightMobileNav = canQuickCreate ? mobileNavItems.slice(2, 4) : mobileNavItems.slice(2, 5);
-  const mobileAvatarHref = mobileNavItems[4]?.href ?? links.settings;
+  const mobileAvatarHref =
+    canTenant(role, 'settings.view') || canTenant(role, 'team.view')
+      ? (mobileNavItems[4]?.href ?? links.settings)
+      : links.today;
+  const routeAllowed = canAccessTenantRoute(role, pathname);
   const labelVisClass = railCollapsed ? 'sr-only' : 'sr-only lg:not-sr-only';
 
   const dockItems = navItems.map((item) => {
@@ -446,7 +539,21 @@ function AppShellFrame({
             </div>
           </header>
 
-          {children}
+          {routeAllowed ? (
+            children
+          ) : (
+            <ForbiddenState
+              message="Your current role does not have permission to view this page."
+              action={
+                <Link
+                  href={getHomeRouteForRole(role)}
+                  className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-[var(--cd-accent)] px-5 text-sm font-semibold text-white"
+                >
+                  Go to Today
+                </Link>
+              }
+            />
+          )}
         </main>
       </div>
 

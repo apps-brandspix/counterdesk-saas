@@ -1,7 +1,11 @@
 import React, { useEffect } from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MasterAuthProvider, useMasterAuth } from '../src/lib/master-auth-context';
+import {
+  MASTER_REFRESH_STORAGE_KEY,
+  MasterAuthProvider,
+  useMasterAuth,
+} from '../src/lib/master-auth-context';
 
 function Probe({ onReady }: { onReady?: (ctx: ReturnType<typeof useMasterAuth>) => void }) {
   const ctx = useMasterAuth();
@@ -14,13 +18,15 @@ function Probe({ onReady }: { onReady?: (ctx: ReturnType<typeof useMasterAuth>) 
     <div>
       <span data-testid="loading">{String(ctx.loading)}</span>
       <span data-testid="user">{ctx.me?.platform_user.name ?? 'none'}</span>
+      <span data-testid="accessToken">{ctx.accessToken ?? 'none'}</span>
     </div>
   );
 }
 
-describe('MasterAuthProvider (F-02)', () => {
+describe('MasterAuthProvider (in-memory access token & single-flight refresh)', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     vi.restoreAllMocks();
   });
 
@@ -28,11 +34,8 @@ describe('MasterAuthProvider (F-02)', () => {
     cleanup();
   });
 
-  it('recovers from an expired access token and deduplicates 5 parallel 401 refreshes', async () => {
-    window.localStorage.setItem(
-      'counterdesk_master_tokens',
-      JSON.stringify({ accessToken: 'expired-1', refreshToken: 'refresh-1' }),
-    );
+  it('keeps access token in memory only, never stores tokens in localStorage, and deduplicates 5 parallel 401 refreshes', async () => {
+    window.sessionStorage.setItem(MASTER_REFRESH_STORAGE_KEY, 'refresh-1');
 
     let refreshCalls = 0;
 
@@ -40,13 +43,17 @@ describe('MasterAuthProvider (F-02)', () => {
       const url = String(input);
       const auth = (init?.headers as Record<string, string> | undefined)?.['Authorization'];
 
+      if (url.endsWith('/admin/v1/auth/refresh')) {
+        refreshCalls += 1;
+        const body = JSON.parse(String(init?.body ?? '{}')) as { refresh_token?: string };
+        const nextNum = body.refresh_token === 'refresh-1' ? 2 : 3;
+        return new Response(
+          JSON.stringify({ access_token: `fresh-${nextNum}`, refresh_token: `refresh-${nextNum}` }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
       if (url.endsWith('/admin/v1/me')) {
-        if (auth === 'Bearer expired-1') {
-          return new Response(JSON.stringify({ error: { code: 'unauthorized', message: 'expired' } }), {
-            status: 401,
-            headers: { 'content-type': 'application/json' },
-          });
-        }
         return new Response(
           JSON.stringify({
             platform_user: {
@@ -63,16 +70,6 @@ describe('MasterAuthProvider (F-02)', () => {
         );
       }
 
-      if (url.endsWith('/admin/v1/auth/refresh')) {
-        refreshCalls += 1;
-        const body = JSON.parse(String(init?.body ?? '{}')) as { refresh_token?: string };
-        const nextNum = body.refresh_token === 'refresh-1' ? 2 : 3;
-        return new Response(
-          JSON.stringify({ access_token: `fresh-${nextNum}`, refresh_token: `refresh-${nextNum}` }),
-          { status: 200, headers: { 'content-type': 'application/json' } },
-        );
-      }
-
       if (url.includes('/admin/v1/parallel')) {
         if (auth !== 'Bearer fresh-3') {
           return new Response(JSON.stringify({ error: { code: 'unauthorized', message: 'expired' } }), {
@@ -80,6 +77,13 @@ describe('MasterAuthProvider (F-02)', () => {
             headers: { 'content-type': 'application/json' },
           });
         }
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+
+      if (url.endsWith('/admin/v1/auth/logout')) {
         return new Response(JSON.stringify({ ok: true }), {
           status: 200,
           headers: { 'content-type': 'application/json' },
@@ -106,7 +110,10 @@ describe('MasterAuthProvider (F-02)', () => {
       expect(screen.getByTestId('loading').textContent).toBe('false');
     });
     expect(screen.getByTestId('user').textContent).toBe('Super Admin');
+    expect(screen.getByTestId('accessToken').textContent).toBe('fresh-2');
     expect(refreshCalls).toBe(1);
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.getItem(MASTER_REFRESH_STORAGE_KEY)).toBe('refresh-2');
 
     await Promise.all([
       capturedCtx!.authedFetch('/admin/v1/parallel?i=1'),
@@ -117,5 +124,13 @@ describe('MasterAuthProvider (F-02)', () => {
     ]);
 
     expect(refreshCalls).toBe(2);
+    expect(window.sessionStorage.getItem(MASTER_REFRESH_STORAGE_KEY)).toBe('refresh-3');
+
+    await act(async () => {
+      await capturedCtx!.logout();
+    });
+    expect(window.sessionStorage.getItem(MASTER_REFRESH_STORAGE_KEY)).toBeNull();
+    expect(screen.getByTestId('user').textContent).toBe('none');
+    expect(screen.getByTestId('accessToken').textContent).toBe('none');
   });
 });

@@ -2,10 +2,10 @@
 
 import React, { useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import type { TenantRole } from '@counterdesk/contracts/permissions';
 import { useAuth } from '../../lib/auth-context';
-import { getHomeRouteForRole } from '../../lib/role-routing';
+import { buildLoginRedirectUrl, getHomeRouteForRole } from '../../lib/role-routing';
 import { ForbiddenState } from '../ui/primitives';
 
 export function RoleWorkspaceGuard({
@@ -17,19 +17,21 @@ export function RoleWorkspaceGuard({
   workspaceLabel: string;
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
   const router = useRouter();
-  const { loading, me } = useAuth();
+  const { loading, wakingUp, me } = useAuth();
 
   useEffect(() => {
     if (!loading && !me) {
-      router.replace('/login');
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      router.replace(buildLoginRedirectUrl(`${pathname}${search}`));
     }
-  }, [loading, me, router]);
+  }, [loading, me, pathname, router]);
 
   if (loading || !me) {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--cd-bg)] p-6 text-sm text-[var(--cd-text-muted)]">
-        Loading workspace...
+        {wakingUp ? 'Waking up the server, please wait...' : 'Loading workspace...'}
       </div>
     );
   }

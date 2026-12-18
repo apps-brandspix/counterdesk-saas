@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthProvider, useAuth } from '../src/lib/auth-context';
+import { AuthProvider, TENANT_REFRESH_STORAGE_KEY, useAuth } from '../src/lib/auth-context';
 
 function Probe({ onReady }: { onReady: (ctx: ReturnType<typeof useAuth>) => void }) {
   const ctx = useAuth();
@@ -24,16 +24,19 @@ describe('Impersonation session isolation (F-18)', () => {
     cleanup();
   });
 
-  it('stores impersonation token in sessionStorage only and preserves normal localStorage session', async () => {
-    const normalSession = JSON.stringify({
-      accessToken: 'normal-access',
-      refreshToken: 'normal-refresh',
-    });
-    window.localStorage.setItem('counterdesk_tenant_tokens', normalSession);
+  it('stores impersonation token in sessionStorage only, keeps normal refresh token, and never writes tokens to localStorage', async () => {
+    window.sessionStorage.setItem(TENANT_REFRESH_STORAGE_KEY, 'normal-refresh');
 
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/api/v1/auth/refresh')) {
+          return new Response(
+            JSON.stringify({ access_token: 'normal-access', refresh_token: 'normal-refresh-2' }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
         const auth = (init?.headers as Record<string, string> | undefined)?.['Authorization'];
         const name = auth === 'Bearer imp-token' ? 'Impersonated Tenant' : 'Normal User';
         return new Response(
@@ -78,12 +81,13 @@ describe('Impersonation session isolation (F-18)', () => {
     expect(window.sessionStorage.getItem('counterdesk_impersonation_expires')).toBe(
       '2026-12-13T10:00:00.000Z',
     );
-    // Normal localStorage session is completely untouched
-    expect(window.localStorage.getItem('counterdesk_tenant_tokens')).toBe(normalSession);
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.getItem(TENANT_REFRESH_STORAGE_KEY)).toBe('normal-refresh-2');
 
     ctxRef!.exitImpersonation();
     expect(window.sessionStorage.getItem('counterdesk_impersonation_token')).toBeNull();
     expect(window.sessionStorage.getItem('counterdesk_impersonation_expires')).toBeNull();
-    expect(window.localStorage.getItem('counterdesk_tenant_tokens')).toBe(normalSession);
+    expect(window.sessionStorage.getItem(TENANT_REFRESH_STORAGE_KEY)).toBe('normal-refresh-2');
+    expect(window.localStorage.length).toBe(0);
   });
 });

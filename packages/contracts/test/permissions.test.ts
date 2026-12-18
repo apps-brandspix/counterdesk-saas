@@ -12,7 +12,7 @@ describe('RBAC permission matrix', () => {
     expect(canTenant('manager', 'billing.view')).toBe(false);
     expect(canTenant('manager', 'settings.edit')).toBe(false);
     expect(canTenant('manager', 'team.manage_roles')).toBe(false);
-    expect(canTenant('manager', 'reports.export_csv')).toBe(true);
+    expect(canTenant('manager', 'reports.export_csv')).toBe(false);
   });
 
   it('restricts staff from deletes, reports, team, and settings', () => {

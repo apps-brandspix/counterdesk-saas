@@ -12,7 +12,7 @@ import {
   StatusPill,
   TiltedLabelTag,
 } from '@counterdesk/ui';
-import { apiRequest } from '../../lib/api';
+import { apiRequest, getFriendlyTenantErrorMessage } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
 import { getHomeRouteForRole } from '../../lib/role-routing';
 import { ErrorBanner, Input } from '../ui/primitives';
@@ -33,14 +33,16 @@ interface InvitationPreview {
 
 export function EmployeeAuthPortal({
   initialTab = 'login',
+  nextPath = null,
 }: {
   initialTab?: EmployeePortalTab;
+  nextPath?: string | null;
 }) {
   const router = useRouter();
   const { me, logout, setSessionTokens } = useAuth();
 
   const [tab, setTab] = useState<EmployeePortalTab>(initialTab);
-  const [loginMethod, setLoginMethod] = useState<'otp' | 'password'>('otp');
+  const [loginMethod, setLoginMethod] = useState<'otp' | 'password'>('password');
 
   // Login OTP state
   const [channel, setChannel] = useState<'sms' | 'email'>('sms');
@@ -69,6 +71,8 @@ export function EmployeeAuthPortal({
   const [regOtpDigits, setRegOtpDigits] = useState<string[]>(Array(OTP_LENGTH).fill(''));
 
   const [submitting, setSubmitting] = useState(false);
+  const [wakingUp, setWakingUp] = useState(false);
+  const [canRetry, setCanRetry] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -128,19 +132,23 @@ export function EmployeeAuthPortal({
   const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
+    setWakingUp(false);
+    setCanRetry(false);
     setError(null);
     setStatusMessage(null);
     try {
       await apiRequest('/api/v1/auth/otp/request', {
         method: 'POST',
         body: { channel, destination, purpose: 'login' },
+        onSlowStart: () => setWakingUp(true),
       });
       setOtpSent(true);
       setOtpDigits(Array(OTP_LENGTH).fill(''));
       setResendSec(24);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to send OTP');
+      setError(getFriendlyTenantErrorMessage(err));
     } finally {
+      setWakingUp(false);
       setSubmitting(false);
     }
   };
@@ -153,6 +161,8 @@ export function EmployeeAuthPortal({
       return;
     }
     setSubmitting(true);
+    setWakingUp(false);
+    setCanRetry(false);
     setError(null);
     try {
       const res = await apiRequest<{
@@ -161,6 +171,7 @@ export function EmployeeAuthPortal({
       }>('/api/v1/auth/otp/verify', {
         method: 'POST',
         body: { channel, destination, code: otpCode, purpose: 'login', portal: 'employee' },
+        onSlowStart: () => setWakingUp(true),
       });
 
       if (!res.access_token || !res.refresh_token) {
@@ -171,38 +182,60 @@ export function EmployeeAuthPortal({
         accessToken: res.access_token,
         refreshToken: res.refresh_token,
       });
-      router.replace(profile ? getHomeRouteForRole(profile.role) : '/today');
+      router.replace(nextPath ?? (profile ? getHomeRouteForRole(profile.role) : '/today'));
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Invalid OTP');
+      setError(getFriendlyTenantErrorMessage(err));
     } finally {
+      setWakingUp(false);
+      setSubmitting(false);
+    }
+  };
+
+  const submitPasswordLogin = async () => {
+    setSubmitting(true);
+    setWakingUp(false);
+    setCanRetry(false);
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const res = await apiRequest<{
+        needs_onboarding?: boolean;
+        access_token: string | null;
+        refresh_token: string | null;
+      }>('/api/v1/auth/login', {
+        method: 'POST',
+        body: { identifier: identifier.trim(), password, portal: 'employee' },
+        onSlowStart: () => setWakingUp(true),
+      });
+
+      if (res.needs_onboarding || !res.access_token || !res.refresh_token) {
+        setError(
+          'Your employee account has been deactivated or has no active shop access. Contact your shop owner.',
+        );
+        return;
+      }
+
+      const profile = await setSessionTokens({
+        accessToken: res.access_token,
+        refreshToken: res.refresh_token,
+      });
+      router.replace(nextPath ?? (profile ? getHomeRouteForRole(profile.role) : '/today'));
+    } catch (err: unknown) {
+      const msg = getFriendlyTenantErrorMessage(err);
+      setError(msg);
+      if (msg.includes('wake up') || msg.includes('Unable to connect')) {
+        setCanRetry(true);
+      }
+    } finally {
+      setWakingUp(false);
       setSubmitting(false);
     }
   };
 
   const handlePasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitting(true);
-    setError(null);
-    setStatusMessage(null);
-    try {
-      const res = await apiRequest<{
-        access_token: string;
-        refresh_token: string;
-      }>('/api/v1/auth/login', {
-        method: 'POST',
-        body: { identifier, password, portal: 'employee' },
-      });
-
-      const profile = await setSessionTokens({
-        accessToken: res.access_token,
-        refreshToken: res.refresh_token,
-      });
-      router.replace(profile ? getHomeRouteForRole(profile.role) : '/today');
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Sign in failed');
-    } finally {
-      setSubmitting(false);
-    }
+    if (submitting) return;
+    await submitPasswordLogin();
   };
 
   const handleSendRegOtp = async () => {
@@ -623,9 +656,26 @@ export function EmployeeAuthPortal({
               </form>
             ) : (
               <>
+                {wakingUp ? (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="mb-4 rounded-[20px] border border-[var(--cd-status-amber-fg)]/30 bg-[var(--cd-status-amber-bg)] px-4 py-3 text-xs font-semibold text-[var(--cd-status-amber-fg)]"
+                  >
+                    Waking up the server, please wait... (First request can take up to 60 seconds.)
+                  </div>
+                ) : null}
+
                 {error ? (
                   <div className="mb-4">
-                    <ErrorBanner message={error} />
+                    <ErrorBanner
+                      message={error}
+                      onRetry={
+                        canRetry && loginMethod === 'password'
+                          ? () => void submitPasswordLogin()
+                          : undefined
+                      }
+                    />
                   </div>
                 ) : null}
 
@@ -791,7 +841,7 @@ export function EmployeeAuthPortal({
                       disabled={submitting}
                       className="w-full justify-between"
                     >
-                      {submitting ? 'Signing in...' : 'Sign in'}
+                      {submitting ? (wakingUp ? 'Waking up server...' : 'Signing in...') : 'Sign in'}
                     </PillButton>
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
                       <button

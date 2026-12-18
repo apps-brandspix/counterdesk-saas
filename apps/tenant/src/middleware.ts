@@ -1,10 +1,40 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-const rawApiOrigin = process.env['NEXT_PUBLIC_TENANT_API_URL'];
-if (!rawApiOrigin && process.env.NODE_ENV === 'production') {
-  throw new Error('NEXT_PUBLIC_TENANT_API_URL is required in production');
+const isProduction = process.env.NODE_ENV === 'production';
+
+function resolveOriginValue(raw: string | undefined, name: string, devFallback: string): string {
+  const trimmed = raw?.trim();
+  if (!trimmed) {
+    if (isProduction) {
+      throw new Error(`${name} is required in production`);
+    }
+    return devFallback;
+  }
+  return new URL(trimmed).origin;
 }
-const apiOrigin = rawApiOrigin ?? 'http://localhost:4000';
+
+const apiOrigin = resolveOriginValue(
+  process.env['NEXT_PUBLIC_TENANT_API_URL'],
+  'NEXT_PUBLIC_TENANT_API_URL',
+  'http://localhost:4000',
+);
+const tenantOrigin = resolveOriginValue(
+  process.env['NEXT_PUBLIC_TENANT_ORIGIN'],
+  'NEXT_PUBLIC_TENANT_ORIGIN',
+  'http://localhost:3001',
+);
+
+function getConnectSources(params: { isDev: boolean; connectOrigin?: string }): string[] {
+  const primary = params.connectOrigin ? new URL(params.connectOrigin).origin : apiOrigin;
+  const sources = new Set<string>(["'self'", primary]);
+  if (!params.connectOrigin) {
+    sources.add(tenantOrigin);
+  }
+  if (params.isDev && primary.includes('://localhost')) {
+    sources.add(primary.replace('://localhost', '://127.0.0.1'));
+  }
+  return Array.from(sources);
+}
 
 export function buildCspHeader(params: {
   nonce: string;
@@ -14,14 +44,14 @@ export function buildCspHeader(params: {
   const scriptSrc = params.isDev
     ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
     : `script-src 'self' 'nonce-${params.nonce}' 'strict-dynamic'`;
-  const connect = params.connectOrigin ?? apiOrigin;
+  const connectSources = getConnectSources(params);
   return [
     "default-src 'self'",
     scriptSrc,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    `connect-src 'self' ${connect}`,
+    `connect-src ${connectSources.join(' ')}`,
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",

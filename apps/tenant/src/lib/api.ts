@@ -5,21 +5,33 @@ import type {
   TenantRole,
 } from '@counterdesk/contracts/permissions';
 
-const rawTenantApiUrl = process.env['NEXT_PUBLIC_TENANT_API_URL'];
-if (!rawTenantApiUrl && process.env.NODE_ENV === 'production') {
-  throw new Error('NEXT_PUBLIC_TENANT_API_URL is required in production');
+function normalizeOrigin(raw: string | undefined, name: string, devFallback: string): string {
+  const trimmed = raw?.trim();
+  if (!trimmed) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error(`${name} is required in production`);
+    }
+    return devFallback;
+  }
+  return trimmed.replace(/\/+$/, '');
 }
-export const API_BASE_URL = rawTenantApiUrl ?? 'http://localhost:4000';
+
+export const API_BASE_URL = normalizeOrigin(
+  process.env['NEXT_PUBLIC_TENANT_API_URL'],
+  'NEXT_PUBLIC_TENANT_API_URL',
+  'http://localhost:4000',
+);
+
+export const TENANT_APP_URL = normalizeOrigin(
+  process.env['NEXT_PUBLIC_TENANT_ORIGIN'],
+  'NEXT_PUBLIC_TENANT_ORIGIN',
+  'http://localhost:3001',
+);
+
+export const DEFAULT_REQUEST_TIMEOUT_MS = 65_000;
+export const DEFAULT_SLOW_THRESHOLD_MS = 3_500;
 
 export function getApiBaseUrl(): string {
-  if (typeof window !== 'undefined') {
-    const { protocol, port, origin } = window.location;
-    if ((protocol === 'http:' || protocol === 'https:') && origin !== 'null') {
-      if (port !== '3001' && port !== '3002') {
-        return origin;
-      }
-    }
-  }
   return API_BASE_URL;
 }
 
@@ -43,6 +55,58 @@ export class ApiClientError extends Error {
     this.fields = detail.fields;
     this.currentRecord = detail.current_record;
   }
+}
+
+export function getNetworkFailureMessage(): string {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return 'You appear to be offline. Check your internet connection and try again.';
+  }
+  return 'Unable to connect to the server. Please check your connection and try again in a moment.';
+}
+
+export function getFriendlyTenantErrorMessage(err: unknown): string {
+  if (err instanceof ApiClientError) {
+    switch (err.code) {
+      case 'request_timeout':
+        return 'The server is taking longer than expected to wake up. Please try again.';
+      case 'network_error':
+        return err.message || getNetworkFailureMessage();
+      case 'server_unavailable':
+        return 'The server is waking up or temporarily unavailable. Please try again in a moment.';
+      case 'invalid_credentials':
+        return 'Incorrect email/phone or password. Please check your details and try again.';
+      case 'account_locked':
+        return 'Too many failed sign-in attempts. Your account is temporarily locked for 15 minutes.';
+      case 'tenant_suspended':
+      case 'workspace_suspended':
+        return 'This shop workspace is suspended (read-only). Contact your shop owner or support to reactivate.';
+      case 'membership_inactive':
+      case 'account_inactive':
+      case 'user_deactivated':
+        return 'Your employee account has been deactivated. Contact your shop owner for access.';
+      case 'wrong_app_token':
+        return 'This account cannot be used in the shop app. Sign in with a shop account.';
+      case 'forbidden':
+        return 'No access. Your current role does not have permission for this action.';
+      case 'unauthorized':
+      case 'invalid_refresh_token':
+      case 'refresh_token_expired':
+      case 'token_reused':
+        return 'Your session has expired. Please sign in again.';
+      default:
+        if (err.status >= 500 && err.message.startsWith('Request failed with status')) {
+          return 'Something went wrong on the server. Please try again in a moment.';
+        }
+        return err.message || 'Unable to complete request. Please try again.';
+    }
+  }
+  if (err instanceof Error) {
+    if (err instanceof TypeError) {
+      return getNetworkFailureMessage();
+    }
+    return err.message;
+  }
+  return 'Something went wrong. Please try again.';
 }
 
 export interface PresetInfo {
@@ -124,9 +188,15 @@ export async function apiRequest<T>(
     idempotencyKey?: string;
     ifMatch?: number;
     signal?: AbortSignal;
+    timeoutMs?: number;
+    slowThresholdMs?: number;
+    onSlowStart?: () => void;
     onUnauthorized?: () => Promise<string | null>;
   } = {},
 ): Promise<T> {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+  const slowThresholdMs = options.slowThresholdMs ?? DEFAULT_SLOW_THRESHOLD_MS;
+
   const doFetch = async (bearer?: string | null) => {
     const headers: Record<string, string> = {};
     if (bearer) {
@@ -142,23 +212,57 @@ export async function apiRequest<T>(
       headers['If-Match'] = String(options.ifMatch);
     }
 
+    const controller = new AbortController();
+    let timedOut = false;
+
+    const onExternalAbort = () => controller.abort();
+    if (options.signal) {
+      if (options.signal.aborted) {
+        controller.abort();
+      } else {
+        options.signal.addEventListener('abort', onExternalAbort, { once: true });
+      }
+    }
+
+    const slowTimer = options.onSlowStart
+      ? setTimeout(() => {
+          options.onSlowStart?.();
+        }, slowThresholdMs)
+      : null;
+
+    const timeoutTimer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+
     try {
       return await fetch(`${getApiBaseUrl()}${path}`, {
         method: options.method ?? 'GET',
         headers,
         body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-        signal: options.signal,
+        signal: controller.signal,
       });
     } catch (err: unknown) {
+      if (timedOut) {
+        throw new ApiClientError(504, {
+          code: 'request_timeout',
+          message: 'The server is taking longer than expected to wake up. Please try again.',
+        });
+      }
       if (err instanceof DOMException && err.name === 'AbortError') {
         throw err;
       }
       if (err instanceof TypeError) {
-        throw new Error(
-          `Cannot reach the Counter Desk API server (${getApiBaseUrl()}). Ensure the API server is running and try again.`,
-        );
+        throw new ApiClientError(0, {
+          code: 'network_error',
+          message: getNetworkFailureMessage(),
+        });
       }
       throw err;
+    } finally {
+      if (slowTimer) clearTimeout(slowTimer);
+      clearTimeout(timeoutTimer);
+      options.signal?.removeEventListener('abort', onExternalAbort);
     }
   };
 
@@ -172,8 +276,11 @@ export async function apiRequest<T>(
 
   if (!res.ok) {
     let detail: ApiErrorShape = {
-      code: 'request_failed',
-      message: `Request failed with status ${res.status}`,
+      code: res.status >= 502 && res.status <= 504 ? 'server_unavailable' : 'request_failed',
+      message:
+        res.status >= 502 && res.status <= 504
+          ? 'The server is waking up or temporarily unavailable. Please try again in a moment.'
+          : `Request failed with status ${res.status}`,
     };
     try {
       const json = (await res.json()) as { error?: ApiErrorShape };

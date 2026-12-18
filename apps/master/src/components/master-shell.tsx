@@ -13,8 +13,13 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { Avatar, DockNav, IconButton } from '@counterdesk/ui';
+import { Avatar, DockNav, ForbiddenState, IconButton, PillButton, SurfaceCard } from '@counterdesk/ui';
 import { useMasterAuth } from '../lib/master-auth-context';
+import {
+  buildMasterLoginRedirectUrl,
+  canAccessMasterRoute,
+  getMasterHomeRoute,
+} from '../lib/master-routing';
 import { getMasterWorkspaceConfig } from './workspaces/master-nav';
 
 interface MasterShellMeta {
@@ -29,7 +34,60 @@ const MasterShellContext = createContext<React.Dispatch<
 
 export function MasterShellProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { loading, wakingUp, bootError, retryBootstrap, me } = useMasterAuth();
   const [meta, setMeta] = useState<MasterShellMeta>({ active: false, title: 'Master Console' });
+  const isExcluded = pathname === '/' || pathname === '/login';
+
+  useEffect(() => {
+    if (!isExcluded && !loading && !me && !bootError) {
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      router.replace(buildMasterLoginRedirectUrl(`${pathname}${search}`));
+    }
+  }, [isExcluded, loading, me, bootError, pathname, router]);
+
+  if (!isExcluded) {
+    if (bootError) {
+      return (
+        <main className="flex min-h-[100dvh] items-center justify-center bg-[var(--cd-bg)] p-6">
+          <SurfaceCard className="w-full max-w-md space-y-4 p-6 text-center">
+            <p className="font-[family-name:var(--cd-font-display)] text-lg font-bold text-[var(--cd-text)]">
+              Unable to restore your session
+            </p>
+            <p className="text-sm text-[var(--cd-text-muted)]">{bootError}</p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <PillButton variant="burgundy" onClick={retryBootstrap}>
+                Retry
+              </PillButton>
+              <Link
+                href="/login"
+                className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--cd-border)] px-4 text-xs font-semibold text-[var(--cd-text)]"
+              >
+                Sign in
+              </Link>
+            </div>
+          </SurfaceCard>
+        </main>
+      );
+    }
+
+    if (loading || !me) {
+      return (
+        <div
+          role="status"
+          className="flex min-h-[100dvh] flex-col items-center justify-center gap-2 bg-[var(--cd-bg)] p-6 text-center text-sm font-medium text-[var(--cd-text-muted)]"
+        >
+          <span>{wakingUp ? 'Waking up the server, please wait...' : 'Loading Master Console...'}</span>
+          {wakingUp ? (
+            <span className="text-xs opacity-80">
+              First request after inactivity can take up to 60 seconds.
+            </span>
+          ) : null}
+        </div>
+      );
+    }
+  }
+
   if (pathname === '/login' || !meta.active) {
     return <MasterShellContext.Provider value={setMeta}>{children}</MasterShellContext.Provider>;
   }
@@ -81,7 +139,7 @@ function MasterShellFrame({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { loading, me, theme, setTheme, logout } = useMasterAuth();
+  const { loading, wakingUp, bootError, retryBootstrap, me, theme, setTheme, logout } = useMasterAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(false);
 
@@ -99,15 +157,48 @@ function MasterShellFrame({
   }, [drawerOpen]);
 
   useEffect(() => {
-    if (!loading && !me) {
-      router.replace('/login');
+    if (!loading && !me && !bootError) {
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      router.replace(buildMasterLoginRedirectUrl(`${pathname}${search}`));
     }
-  }, [loading, me, router]);
+  }, [loading, me, bootError, pathname, router]);
+
+  if (bootError) {
+    return (
+      <main className="flex min-h-[100dvh] items-center justify-center bg-[var(--cd-bg)] p-6">
+        <SurfaceCard className="w-full max-w-md space-y-4 p-6 text-center">
+          <p className="font-[family-name:var(--cd-font-display)] text-lg font-bold text-[var(--cd-text)]">
+            Unable to restore your session
+          </p>
+          <p className="text-sm text-[var(--cd-text-muted)]">{bootError}</p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <PillButton variant="burgundy" onClick={retryBootstrap}>
+              Retry
+            </PillButton>
+            <Link
+              href="/login"
+              className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--cd-border)] px-4 text-xs font-semibold text-[var(--cd-text)]"
+            >
+              Sign in
+            </Link>
+          </div>
+        </SurfaceCard>
+      </main>
+    );
+  }
 
   if (loading || !me) {
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--cd-bg)] p-6 text-sm font-medium text-[var(--cd-text-muted)]">
-        Loading Master Console...
+      <div
+        role="status"
+        className="flex min-h-[100dvh] flex-col items-center justify-center gap-2 bg-[var(--cd-bg)] p-6 text-center text-sm font-medium text-[var(--cd-text-muted)]"
+      >
+        <span>{wakingUp ? 'Waking up the server, please wait...' : 'Loading Master Console...'}</span>
+        {wakingUp ? (
+          <span className="text-xs opacity-80">
+            First request after inactivity can take up to 60 seconds.
+          </span>
+        ) : null}
       </div>
     );
   }
@@ -116,6 +207,7 @@ function MasterShellFrame({
   const config = getMasterWorkspaceConfig(role);
   const roleLabel = config.roleLabel;
   const navItems = config.nav;
+  const routeAllowed = canAccessMasterRoute(role, pathname);
 
   const dockItems = navItems.map((item) => {
     const Icon = item.icon;
@@ -292,7 +384,21 @@ function MasterShellFrame({
             <div className="flex flex-wrap items-center gap-2">{primaryAction}</div>
           ) : null}
         </header>
-        {children}
+        {routeAllowed ? (
+          children
+        ) : (
+          <ForbiddenState
+            message="Your platform role does not have permission to view this page."
+            action={
+              <Link
+                href={getMasterHomeRoute(role)}
+                className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-[var(--cd-burgundy)] px-5 text-sm font-semibold text-white"
+              >
+                Go to dashboard
+              </Link>
+            }
+          />
+        )}
       </main>
     </div>
   );

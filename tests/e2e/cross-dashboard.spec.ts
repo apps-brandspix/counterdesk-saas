@@ -29,11 +29,15 @@ test.describe('Cross-Dashboard Live Flow (Master + Owner + Technician)', () => {
       await masterPage.getByRole('button', { name: /sign in|log in/i }).click();
       await expect(masterPage).not.toHaveURL(/\/login/, { timeout: 15_000 });
 
-      const masterTokensRaw = await masterPage.evaluate(() =>
-        window.localStorage.getItem('counterdesk_master_tokens'),
+      const masterRefresh = await masterPage.evaluate(() =>
+        window.sessionStorage.getItem('counterdesk_master_refresh_token'),
       );
-      expect(masterTokensRaw).toBeTruthy();
-      const masterToken = (JSON.parse(masterTokensRaw!) as { accessToken: string }).accessToken;
+      expect(masterRefresh).toBeTruthy();
+      const masterTokenRes = await masterPage.request.post(`${API_URL}/admin/v1/auth/login`, {
+        data: { email: 'admin@counterdesk.local', password: DEV_PASSWORD },
+      });
+      expect(masterTokenRes.status()).toBe(200);
+      const masterToken = ((await masterTokenRes.json()) as { access_token: string }).access_token;
 
       const uniqueSuffix = Date.now();
       const e2eEmail = `owner.${uniqueSuffix}@e2e.local`;
@@ -59,17 +63,20 @@ test.describe('Cross-Dashboard Live Flow (Master + Owner + Technician)', () => {
 
       // 2. Owner logs in via real /login?type=owner password form
       await ownerPage.goto(`${TENANT_URL}/login?type=owner`);
-      await ownerPage.getByRole('button', { name: /Sign in with password/i }).click();
       await ownerPage.getByLabel(/Phone or email/i).fill('owner@srimobile.local');
       await ownerPage.getByLabel(/Password/i).fill(DEV_PASSWORD);
       await ownerPage.getByRole('button', { name: /^Sign in$/i }).click();
       await expect(ownerPage).not.toHaveURL(/\/login/, { timeout: 15_000 });
 
-      const ownerTokensRaw = await ownerPage.evaluate(() =>
-        window.localStorage.getItem('counterdesk_tenant_tokens'),
+      const ownerRefresh = await ownerPage.evaluate(() =>
+        window.sessionStorage.getItem('counterdesk_tenant_refresh_token'),
       );
-      expect(ownerTokensRaw).toBeTruthy();
-      const ownerToken = (JSON.parse(ownerTokensRaw!) as { accessToken: string }).accessToken;
+      expect(ownerRefresh).toBeTruthy();
+      const ownerTokenRes = await ownerPage.request.post(`${API_URL}/api/v1/auth/login`, {
+        data: { identifier: 'owner@srimobile.local', password: DEV_PASSWORD },
+      });
+      expect(ownerTokenRes.status()).toBe(200);
+      const ownerToken = ((await ownerTokenRes.json()) as { access_token: string }).access_token;
 
       // 3. Owner adds customer, books appointment, creates card assigned to technician
       const phone = `+9198${String(uniqueSuffix).slice(-8)}`;
@@ -122,16 +129,20 @@ test.describe('Cross-Dashboard Live Flow (Master + Owner + Technician)', () => {
 
       // 4. Technician logs in via /login?type=employee and updates card status to "ready"
       await techPage.goto(`${TENANT_URL}/login?type=employee`);
-      await techPage.getByRole('button', { name: /Sign in with password/i }).click();
       await techPage.getByLabel(/Phone or email/i).fill('tech@srimobile.local');
       await techPage.getByLabel(/Password/i).fill(DEV_PASSWORD);
       await techPage.getByRole('button', { name: /^Sign in$/i }).click();
       await expect(techPage).not.toHaveURL(/\/login/, { timeout: 15_000 });
 
-      const techTokensRaw = await techPage.evaluate(() =>
-        window.localStorage.getItem('counterdesk_tenant_tokens'),
+      const techRefresh = await techPage.evaluate(() =>
+        window.sessionStorage.getItem('counterdesk_tenant_refresh_token'),
       );
-      const techToken = (JSON.parse(techTokensRaw!) as { accessToken: string }).accessToken;
+      expect(techRefresh).toBeTruthy();
+      const techTokenRes = await techPage.request.post(`${API_URL}/api/v1/auth/login`, {
+        data: { identifier: 'tech@srimobile.local', password: DEV_PASSWORD },
+      });
+      expect(techTokenRes.status()).toBe(200);
+      const techToken = ((await techTokenRes.json()) as { access_token: string }).access_token;
 
       const statusRes = await techPage.request.post(`${API_URL}/api/v1/cards/${card.id}/status`, {
         headers: { Authorization: `Bearer ${techToken}` },

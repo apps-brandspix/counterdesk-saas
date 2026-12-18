@@ -744,17 +744,24 @@ export function EmptyState({
   );
 }
 
-export function ForbiddenState({ message }: { message?: string }) {
+export function ForbiddenState({
+  message,
+  action,
+}: {
+  message?: string;
+  action?: React.ReactNode;
+}) {
   return (
     <SurfaceCard tone="warm" className="py-10 text-center">
       <div className="mx-auto max-w-md">
-        <TiltedLabelTag tone="orange">Restricted</TiltedLabelTag>
+        <TiltedLabelTag tone="orange">No access</TiltedLabelTag>
         <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-xl font-bold text-[var(--cd-text)]">
-          Access restricted
+          No access
         </h2>
         <p className="mt-1.5 text-sm text-[var(--cd-text-muted)]">
-          {message ?? 'Your current role does not have permission to view this section.'}
+          {message ?? 'Your current role does not have permission to view this page.'}
         </p>
+        {action ? <div className="mt-5 flex justify-center">{action}</div> : null}
       </div>
     </SurfaceCard>
   );

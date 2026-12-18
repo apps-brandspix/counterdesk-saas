@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Download, RotateCcw, Smartphone } from 'lucide-react';
 import { TEMPLATE_PLACEHOLDERS } from '@counterdesk/contracts/domain';
 import { canTenant } from '@counterdesk/contracts/permissions';
@@ -186,7 +187,17 @@ export default function ShopPage() {
   if (!canTenant(role, 'settings.view')) {
     return (
       <AppShell title="Shop & workspace">
-        <ForbiddenState message="Business settings are only available to Shop Owners and Managers." />
+        <ForbiddenState
+          message="Business settings are only available to the Shop Owner."
+          action={
+            <Link
+              href="/today"
+              className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-[var(--cd-accent)] px-5 text-sm font-semibold text-white"
+            >
+              Go to Today
+            </Link>
+          }
+        />
       </AppShell>
     );
   }

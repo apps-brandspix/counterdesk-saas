@@ -29,6 +29,71 @@ import { useAuth } from '../../lib/auth-context';
 import { getWorkspaceLinks } from '../../lib/role-routing';
 import { formatCount, formatMoney, formatTimeInZone } from '../../lib/format';
 
+interface RawTodayData {
+  counters: {
+    appointments_today?: number;
+    today_total?: number;
+    appointments_done?: number;
+    today_done?: number;
+    reminders_tomorrow?: number;
+    tomorrow_reminders?: number;
+    open_cards?: number;
+    ready_cards?: number;
+    balance_due_minor: number | null;
+  };
+  today_schedule?: Array<{
+    id: string;
+    customer_name: string;
+    customer_phone_e164?: string;
+    customer_phone?: string;
+    service: string;
+    starts_at: string;
+    practitioner_name?: string | null;
+    status: string;
+  }>;
+  today_appointments?: Array<{
+    id: string;
+    customer_name: string;
+    customer_phone?: string;
+    customer_phone_e164?: string;
+    service: string;
+    starts_at: string;
+    practitioner_name?: string | null;
+    status: string;
+  }>;
+  tomorrow_reminders?: Array<{
+    id: string;
+    customer_name: string;
+    customer_phone_e164?: string;
+    customer_phone?: string;
+    service: string;
+    starts_at: string;
+    reminder_opened_at: string | null;
+  }>;
+  ready_for_pickup?: Array<{
+    id: string;
+    number: string;
+    customer_name: string;
+    customer_phone_e164?: string;
+    customer_phone?: string;
+    item: string;
+    balance_minor: number;
+    notify_opened_at?: string | null;
+    message_opened_at?: string | null;
+  }>;
+  ready_cards?: Array<{
+    id: string;
+    number: string;
+    customer_name: string;
+    customer_phone?: string;
+    customer_phone_e164?: string;
+    item: string;
+    balance_minor: number;
+    message_opened_at?: string | null;
+    notify_opened_at?: string | null;
+  }>;
+}
+
 interface TodayData {
   counters: {
     appointments_today: number;
@@ -66,6 +131,48 @@ interface TodayData {
   }>;
 }
 
+function normalizeTodayData(raw: RawTodayData): TodayData {
+  const schedule = raw.today_schedule ?? raw.today_appointments ?? [];
+  const reminders = raw.tomorrow_reminders ?? [];
+  const ready = raw.ready_for_pickup ?? raw.ready_cards ?? [];
+  return {
+    counters: {
+      appointments_today: raw.counters.appointments_today ?? raw.counters.today_total ?? 0,
+      appointments_done: raw.counters.appointments_done ?? raw.counters.today_done ?? 0,
+      reminders_tomorrow: raw.counters.reminders_tomorrow ?? raw.counters.tomorrow_reminders ?? 0,
+      open_cards: raw.counters.open_cards ?? 0,
+      ready_cards: raw.counters.ready_cards ?? 0,
+      balance_due_minor: raw.counters.balance_due_minor ?? null,
+    },
+    today_schedule: schedule.map((r) => ({
+      id: r.id,
+      customer_name: r.customer_name,
+      customer_phone_e164: r.customer_phone_e164 ?? r.customer_phone ?? '',
+      service: r.service,
+      starts_at: r.starts_at,
+      practitioner_name: r.practitioner_name ?? null,
+      status: r.status,
+    })),
+    tomorrow_reminders: reminders.map((r) => ({
+      id: r.id,
+      customer_name: r.customer_name,
+      customer_phone_e164: r.customer_phone_e164 ?? r.customer_phone ?? '',
+      service: r.service,
+      starts_at: r.starts_at,
+      reminder_opened_at: r.reminder_opened_at ?? null,
+    })),
+    ready_for_pickup: ready.map((c) => ({
+      id: c.id,
+      number: c.number,
+      customer_name: c.customer_name,
+      customer_phone_e164: c.customer_phone_e164 ?? c.customer_phone ?? '',
+      item: c.item,
+      balance_minor: c.balance_minor,
+      notify_opened_at: c.notify_opened_at ?? c.message_opened_at ?? null,
+    })),
+  };
+}
+
 export default function TodayPage() {
   const router = useRouter();
   const { me, authedFetch } = useAuth();
@@ -92,8 +199,8 @@ export default function TodayPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await authedFetch<TodayData>('/api/v1/dashboard/today');
-      setData(res);
+      const res = await authedFetch<RawTodayData>('/api/v1/dashboard/today');
+      setData(normalizeTodayData(res));
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load Today summary');
     } finally {

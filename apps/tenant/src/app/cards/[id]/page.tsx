@@ -12,6 +12,7 @@ import {
   Button,
   ConfirmDialog,
   ErrorBanner,
+  ForbiddenState,
   Input,
   LoadingRows,
   ModalDialog,
@@ -21,6 +22,7 @@ import {
   SurfaceCard,
 } from '../../../components/ui/primitives';
 import { WhatsAppComposerModal } from '../../../components/ui/whatsapp-composer';
+import { ApiClientError, getFriendlyTenantErrorMessage } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth-context';
 import { getWorkspaceLinks } from '../../../lib/role-routing';
 import { formatMoney, parseMoneyToMinor } from '../../../lib/format';
@@ -71,6 +73,7 @@ export default function CardDetailPage() {
   const [card, setCard] = useState<CardDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
 
   const [payOpen, setPayOpen] = useState(false);
   const [payAmountRupees, setPayAmountRupees] = useState('');
@@ -92,11 +95,16 @@ export default function CardDetailPage() {
     }
     setLoading(true);
     setError(null);
+    setForbidden(false);
     try {
       const res = await authedFetch<CardDetail>(`/api/v1/cards/${params.id}`);
       setCard(res);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Service card not found');
+      if (err instanceof ApiClientError && err.status === 403) {
+        setForbidden(true);
+      } else {
+        setError(getFriendlyTenantErrorMessage(err));
+      }
     } finally {
       setLoading(false);
     }
@@ -243,7 +251,19 @@ export default function CardDetailPage() {
         </div>
       ) : null}
 
-      {loading || !card ? (
+      {forbidden || !canTenant(me.role, 'cards.view') ? (
+        <ForbiddenState
+          message="Your current role does not have permission to view this service card."
+          action={
+            <Link
+              href={getWorkspaceLinks(me.role).today}
+              className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-[var(--cd-accent)] px-5 text-sm font-semibold text-white"
+            >
+              Go to Today
+            </Link>
+          }
+        />
+      ) : loading || !card ? (
         <LoadingRows count={4} />
       ) : (
         <SplitSpecPanel

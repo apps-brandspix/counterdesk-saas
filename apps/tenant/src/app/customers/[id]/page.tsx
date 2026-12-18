@@ -123,7 +123,16 @@ export default function CustomerDetailPage() {
   if (!canTenant(me.role, 'customers.view')) {
     return (
       <AppShell title="Customer">
-        <ForbiddenState />
+        <ForbiddenState
+          action={
+            <Link
+              href={getWorkspaceLinks(me.role).today}
+              className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-[var(--cd-accent)] px-5 text-sm font-semibold text-white"
+            >
+              Go to Today
+            </Link>
+          }
+        />
       </AppShell>
     );
   }

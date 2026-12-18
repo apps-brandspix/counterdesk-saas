@@ -6,7 +6,7 @@ import { EmptyDeskIllustration, PillButton, TiltedLabelTag } from '@counterdesk/
 import { AppShell } from '../../components/ui/app-shell';
 import { Avatar, ErrorBanner, ListCard, StatusPill } from '../../components/ui/primitives';
 import { useAuth } from '../../lib/auth-context';
-import { getHomeRouteForRole } from '../../lib/role-routing';
+import { buildLoginRedirectUrl, getHomeRouteForRole } from '../../lib/role-routing';
 
 export default function TenantsPickerPage() {
   const router = useRouter();
@@ -16,7 +16,8 @@ export default function TenantsPickerPage() {
 
   useEffect(() => {
     if (!loading && !me) {
-      router.replace('/login');
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      router.replace(buildLoginRedirectUrl(`/tenants${search}`));
     }
   }, [loading, me, router]);
 

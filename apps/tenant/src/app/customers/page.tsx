@@ -153,7 +153,16 @@ export default function CustomersPage() {
       }
     >
       {!allowed ? (
-        <ForbiddenState />
+        <ForbiddenState
+          action={
+            <Link
+              href={getWorkspaceLinks(me.role).today}
+              className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-[var(--cd-accent)] px-5 text-sm font-semibold text-white"
+            >
+              Go to Today
+            </Link>
+          }
+        />
       ) : (
         <div className="flex flex-col gap-5">
           {/* Hero Moment: Ref 2 Forest Stage + AvatarStack + Total Dues StatTile */}

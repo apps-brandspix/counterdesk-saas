@@ -1,21 +1,31 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { TENANT_ROLES } from '@counterdesk/contracts/permissions';
 import type { ThemeMode } from '@counterdesk/ui-tokens';
-import { ApiClientError, apiRequest, getApiBaseUrl, type TenantMeResponse } from './api';
+import {
+  ApiClientError,
+  apiRequest,
+  getApiBaseUrl,
+  getFriendlyTenantErrorMessage,
+  type TenantMeResponse,
+} from './api';
 
-interface StoredTokens {
+export interface SessionTokensInput {
   accessToken: string;
   refreshToken: string;
 }
 
 interface AuthContextValue {
   loading: boolean;
+  wakingUp: boolean;
+  bootError: string | null;
+  retryBootstrap: () => void;
   accessToken: string | null;
   me: TenantMeResponse | null;
   theme: ThemeMode;
   setTheme: (mode: ThemeMode) => void;
-  setSessionTokens: (tokens: StoredTokens) => Promise<TenantMeResponse | void>;
+  setSessionTokens: (tokens: SessionTokensInput) => Promise<TenantMeResponse>;
   startImpersonation: (token: string, expires?: string | null) => Promise<void>;
   exitImpersonation: () => void;
   refreshMe: () => Promise<void>;
@@ -29,21 +39,32 @@ interface AuthContextValue {
       idempotencyKey?: string;
       ifMatch?: number;
       signal?: AbortSignal;
+      timeoutMs?: number;
+      slowThresholdMs?: number;
+      onSlowStart?: () => void;
     },
   ) => Promise<T>;
 }
 
-const STORAGE_KEY = 'counterdesk_tenant_tokens';
+const LEGACY_LOCAL_STORAGE_KEY = 'counterdesk_tenant_tokens';
+export const TENANT_REFRESH_STORAGE_KEY = 'counterdesk_tenant_refresh_token';
 const IMPERSONATION_TOKEN_KEY = 'counterdesk_impersonation_token';
 const IMPERSONATION_EXPIRES_KEY = 'counterdesk_impersonation_expires';
 const THEME_KEY = 'counterdesk_theme';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function isValidTenantRole(role: unknown): role is TenantMeResponse['role'] {
+  return typeof role === 'string' && (TENANT_ROLES as readonly string[]).includes(role);
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
-  const [tokens, setTokens] = useState<StoredTokens | null>(null);
-  const tokensRef = useRef<StoredTokens | null>(null);
+  const [wakingUp, setWakingUp] = useState(false);
+  const [bootError, setBootError] = useState<string | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const accessTokenRef = useRef<string | null>(null);
+  const refreshTokenRef = useRef<string | null>(null);
   const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
   const [me, setMe] = useState<TenantMeResponse | null>(null);
   const [theme, setThemeState] = useState<ThemeMode>('system');
@@ -61,60 +82,160 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const persistTokens = useCallback((next: StoredTokens | null) => {
-    tokensRef.current = next;
-    setTokens(next);
+  const setTokensInMemoryAndRefresh = useCallback((next: SessionTokensInput | null) => {
+    accessTokenRef.current = next?.accessToken ?? null;
+    refreshTokenRef.current = next?.refreshToken ?? null;
+    setAccessToken(next?.accessToken ?? null);
+
     if (typeof window !== 'undefined') {
-      if (next) {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      window.localStorage.removeItem(LEGACY_LOCAL_STORAGE_KEY);
+      if (next?.refreshToken) {
+        window.sessionStorage.setItem(TENANT_REFRESH_STORAGE_KEY, next.refreshToken);
       } else {
-        window.localStorage.removeItem(STORAGE_KEY);
+        window.sessionStorage.removeItem(TENANT_REFRESH_STORAGE_KEY);
       }
     }
   }, []);
 
-  const refreshAccessToken = useCallback(async (): Promise<string | null> => {
-    if (refreshPromiseRef.current) {
-      return refreshPromiseRef.current;
+  const clearSession = useCallback(() => {
+    setTokensInMemoryAndRefresh(null);
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem(IMPERSONATION_TOKEN_KEY);
+      window.sessionStorage.removeItem(IMPERSONATION_EXPIRES_KEY);
+      window.dispatchEvent(new CustomEvent('counterdesk:auth-cleared'));
     }
-    const currentRefresh = tokensRef.current?.refreshToken;
-    if (!currentRefresh) {
-      return null;
-    }
-    const promise = (async () => {
-      try {
-        const res = await apiRequest<{ access_token: string; refresh_token: string }>(
-          '/api/v1/auth/refresh',
-          { method: 'POST', body: { refresh_token: currentRefresh } },
-        );
-        const next = { accessToken: res.access_token, refreshToken: res.refresh_token };
-        persistTokens(next);
-        return next.accessToken;
-      } catch (err: unknown) {
-        if (err instanceof ApiClientError && (err.status === 401 || err.status === 403)) {
-          persistTokens(null);
-          setMe(null);
-        }
-        return null;
-      } finally {
-        refreshPromiseRef.current = null;
+    setMe(null);
+  }, [setTokensInMemoryAndRefresh]);
+
+  const refreshAccessToken = useCallback(
+    async (options?: { onSlowStart?: () => void }): Promise<string | null> => {
+      if (refreshPromiseRef.current) {
+        return refreshPromiseRef.current;
       }
-    })();
-    refreshPromiseRef.current = promise;
-    return promise;
-  }, [persistTokens]);
+      const currentRefresh = refreshTokenRef.current;
+      if (!currentRefresh) {
+        return null;
+      }
+      const promise = (async () => {
+        try {
+          const res = await apiRequest<{ access_token: string; refresh_token: string }>(
+            '/api/v1/auth/refresh',
+            {
+              method: 'POST',
+              body: { refresh_token: currentRefresh },
+              onSlowStart: options?.onSlowStart,
+            },
+          );
+          setTokensInMemoryAndRefresh({
+            accessToken: res.access_token,
+            refreshToken: res.refresh_token,
+          });
+          return res.access_token;
+        } catch (err: unknown) {
+          if (err instanceof ApiClientError && (err.status === 401 || err.status === 403)) {
+            clearSession();
+          }
+          return null;
+        } finally {
+          refreshPromiseRef.current = null;
+        }
+      })();
+      refreshPromiseRef.current = promise;
+      return promise;
+    },
+    [clearSession, setTokensInMemoryAndRefresh],
+  );
 
   const fetchMe = useCallback(
-    async (access: string): Promise<TenantMeResponse> => {
+    async (
+      access: string,
+      options?: { onSlowStart?: () => void; skipUnauthorizedRetry?: boolean },
+    ): Promise<TenantMeResponse> => {
       const profile = await apiRequest<TenantMeResponse>('/api/v1/me', {
         token: access,
-        onUnauthorized: refreshAccessToken,
+        onSlowStart: options?.onSlowStart,
+        onUnauthorized: options?.skipUnauthorizedRetry ? undefined : () => refreshAccessToken(options),
       });
+      if (!isValidTenantRole(profile.role)) {
+        clearSession();
+        throw new ApiClientError(403, {
+          code: 'wrong_app_token',
+          message: 'This account cannot be used in the shop app.',
+        });
+      }
       setMe(profile);
       return profile;
     },
-    [refreshAccessToken],
+    [clearSession, refreshAccessToken],
   );
+
+  const runBootstrap = useCallback(async () => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    setLoading(true);
+    setBootError(null);
+    setWakingUp(false);
+
+    // Ensure no tokens ever persist in localStorage
+    window.localStorage.removeItem(LEGACY_LOCAL_STORAGE_KEY);
+
+    const impToken = window.sessionStorage.getItem(IMPERSONATION_TOKEN_KEY);
+    if (impToken) {
+      accessTokenRef.current = impToken;
+      refreshTokenRef.current = null;
+      setAccessToken(impToken);
+      try {
+        await fetchMe(impToken, {
+          onSlowStart: () => setWakingUp(true),
+          skipUnauthorizedRetry: true,
+        });
+      } catch {
+        window.sessionStorage.removeItem(IMPERSONATION_TOKEN_KEY);
+        window.sessionStorage.removeItem(IMPERSONATION_EXPIRES_KEY);
+        accessTokenRef.current = null;
+        setAccessToken(null);
+        setMe(null);
+      } finally {
+        setWakingUp(false);
+        setLoading(false);
+      }
+      return;
+    }
+
+    const storedRefresh = window.sessionStorage.getItem(TENANT_REFRESH_STORAGE_KEY);
+    if (!storedRefresh) {
+      setLoading(false);
+      return;
+    }
+
+    refreshTokenRef.current = storedRefresh;
+    try {
+      const refreshedAccess = await refreshAccessToken({
+        onSlowStart: () => setWakingUp(true),
+      });
+      if (!refreshedAccess) {
+        // Refresh returned 401/403 (already cleared) OR failed transiently
+        if (refreshTokenRef.current) {
+          setBootError('Unable to reach the server to restore your session. Please try again.');
+        }
+        return;
+      }
+      await fetchMe(refreshedAccess, {
+        onSlowStart: () => setWakingUp(true),
+      });
+    } catch (err: unknown) {
+      if (err instanceof ApiClientError && (err.status === 401 || err.status === 403)) {
+        clearSession();
+      } else {
+        setBootError(getFriendlyTenantErrorMessage(err));
+      }
+    } finally {
+      setWakingUp(false);
+      setLoading(false);
+    }
+  }, [clearSession, fetchMe, refreshAccessToken]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -124,71 +245,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system') {
       applyTheme(savedTheme);
     }
-
-    const onStorage = (e: StorageEvent) => {
-      if (e.key !== STORAGE_KEY) {
-        return;
-      }
-      if (!e.newValue) {
-        tokensRef.current = null;
-        setTokens(null);
-        setMe(null);
-        return;
-      }
-      try {
-        const parsed = JSON.parse(e.newValue) as StoredTokens;
-        tokensRef.current = parsed;
-        setTokens(parsed);
-      } catch {
-        // ignore malformed storage value
-      }
-    };
-    window.addEventListener('storage', onStorage);
-
-    const impToken = window.sessionStorage.getItem(IMPERSONATION_TOKEN_KEY);
-    if (impToken) {
-      const impTokens: StoredTokens = { accessToken: impToken, refreshToken: '' };
-      tokensRef.current = impTokens;
-      setTokens(impTokens);
-      fetchMe(impToken)
-        .catch(() => {
-          window.sessionStorage.removeItem(IMPERSONATION_TOKEN_KEY);
-          window.sessionStorage.removeItem(IMPERSONATION_EXPIRES_KEY);
-          tokensRef.current = null;
-          setTokens(null);
-          setMe(null);
-        })
-        .finally(() => setLoading(false));
-      return () => window.removeEventListener('storage', onStorage);
-    }
-
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      setLoading(false);
-      return () => window.removeEventListener('storage', onStorage);
-    }
-    try {
-      const parsed = JSON.parse(raw) as StoredTokens;
-      tokensRef.current = parsed;
-      setTokens(parsed);
-      fetchMe(parsed.accessToken)
-        .catch(() => {
-          // Keep tokens on transient/network errors; refreshAccessToken clears on 401/403.
-        })
-        .finally(() => setLoading(false));
-    } catch {
-      persistTokens(null);
-      setLoading(false);
-    }
-    return () => window.removeEventListener('storage', onStorage);
+    void runBootstrap();
   }, []);
 
+  const retryBootstrap = useCallback(() => {
+    void runBootstrap();
+  }, [runBootstrap]);
+
   const setSessionTokens = useCallback(
-    async (next: StoredTokens): Promise<TenantMeResponse> => {
-      persistTokens(next);
+    async (next: SessionTokensInput): Promise<TenantMeResponse> => {
+      setTokensInMemoryAndRefresh(next);
+      setBootError(null);
       return fetchMe(next.accessToken);
     },
-    [fetchMe, persistTokens],
+    [fetchMe, setTokensInMemoryAndRefresh],
   );
 
   const startImpersonation = useCallback(
@@ -201,10 +271,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           window.sessionStorage.removeItem(IMPERSONATION_EXPIRES_KEY);
         }
       }
-      const impTokens: StoredTokens = { accessToken: token, refreshToken: '' };
-      tokensRef.current = impTokens;
-      setTokens(impTokens);
-      await fetchMe(token);
+      accessTokenRef.current = token;
+      setAccessToken(token);
+      await fetchMe(token, { skipUnauthorizedRetry: true });
     },
     [fetchMe],
   );
@@ -213,26 +282,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (typeof window !== 'undefined') {
       window.sessionStorage.removeItem(IMPERSONATION_TOKEN_KEY);
       window.sessionStorage.removeItem(IMPERSONATION_EXPIRES_KEY);
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        try {
-          const parsed = JSON.parse(raw) as StoredTokens;
-          tokensRef.current = parsed;
-          setTokens(parsed);
-          void fetchMe(parsed.accessToken).catch(() => undefined);
-          return;
-        } catch {
-          // ignore malformed stored tokens
-        }
+      const storedRefresh = window.sessionStorage.getItem(TENANT_REFRESH_STORAGE_KEY);
+      if (storedRefresh) {
+        refreshTokenRef.current = storedRefresh;
+        accessTokenRef.current = null;
+        setAccessToken(null);
+        void refreshAccessToken().then((nextAccess) => {
+          if (nextAccess) {
+            void fetchMe(nextAccess).catch(() => undefined);
+          }
+        });
+        return;
       }
     }
-    tokensRef.current = null;
-    setTokens(null);
-    setMe(null);
-  }, [fetchMe]);
+    clearSession();
+  }, [clearSession, fetchMe, refreshAccessToken]);
 
   const refreshMe = useCallback(async () => {
-    const access = tokensRef.current?.accessToken;
+    const access = accessTokenRef.current;
     if (!access) {
       return;
     }
@@ -248,15 +315,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         idempotencyKey?: string;
         ifMatch?: number;
         signal?: AbortSignal;
+        timeoutMs?: number;
+        slowThresholdMs?: number;
+        onSlowStart?: () => void;
       },
     ): Promise<T> => {
-      return apiRequest<T>(path, {
-        ...options,
-        token: tokensRef.current?.accessToken ?? null,
-        onUnauthorized: refreshAccessToken,
-      });
+      try {
+        return await apiRequest<T>(path, {
+          ...options,
+          token: accessTokenRef.current,
+          onUnauthorized: async () => {
+            const next = await refreshAccessToken({ onSlowStart: options?.onSlowStart });
+            if (!next) {
+              clearSession();
+            }
+            return next;
+          },
+        });
+      } catch (err: unknown) {
+        if (err instanceof ApiClientError && err.status === 401) {
+          clearSession();
+        }
+        throw err;
+      }
     },
-    [refreshAccessToken],
+    [clearSession, refreshAccessToken],
   );
 
   const switchTenant = useCallback(
@@ -265,6 +348,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         '/api/v1/auth/switch-tenant',
         { method: 'POST', body: { tenant_id: tenantId } },
       );
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('counterdesk:auth-cleared'));
+      }
       return setSessionTokens({
         accessToken: res.access_token,
         refreshToken: res.refresh_token,
@@ -274,21 +360,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    const access = tokensRef.current?.accessToken;
-    const refreshToken = tokensRef.current?.refreshToken;
-    if (access) {
-      await apiRequest('/api/v1/auth/logout', {
-        method: 'POST',
-        token: access,
-        body: { refresh_token: refreshToken },
-      }).catch(() => undefined);
+    const access = accessTokenRef.current;
+    const refreshToken = refreshTokenRef.current;
+    if (access || refreshToken) {
+      let bearer = access;
+      if (!bearer && refreshToken) {
+        bearer = await refreshAccessToken().catch(() => null);
+      }
+      if (bearer) {
+        await apiRequest('/api/v1/auth/logout', {
+          method: 'POST',
+          token: bearer,
+          body: { refresh_token: refreshTokenRef.current ?? refreshToken ?? undefined },
+          onUnauthorized: () => refreshAccessToken(),
+          timeoutMs: 10_000,
+        }).catch(() => undefined);
+      }
     }
-    persistTokens(null);
-    setMe(null);
-  }, [persistTokens]);
+    clearSession();
+  }, [clearSession, refreshAccessToken]);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !me || !tokens?.accessToken) {
+    if (typeof window === 'undefined' || !me || !accessToken) {
       return;
     }
     const controller = new AbortController();
@@ -298,7 +391,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const connect = async () => {
       try {
         const res = await fetch(`${getApiBaseUrl()}/api/v1/events/stream`, {
-          headers: { Authorization: `Bearer ${tokens.accessToken}` },
+          headers: { Authorization: `Bearer ${accessToken}` },
           signal: controller.signal,
         });
         if (!res.ok || !res.body) {
@@ -340,13 +433,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (timer) clearTimeout(timer);
       controller.abort();
     };
-  }, [me, tokens?.accessToken, refreshMe]);
+  }, [me, accessToken, refreshMe]);
 
   return (
     <AuthContext.Provider
       value={{
         loading,
-        accessToken: tokens?.accessToken ?? null,
+        wakingUp,
+        bootError,
+        retryBootstrap,
+        accessToken,
         me,
         theme,
         setTheme: applyTheme,

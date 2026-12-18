@@ -34,9 +34,23 @@ function parseDotEnv(filePath) {
 
 function loadEnv() {
   const atlasEnv = parseDotEnv(path.join(ROOT, 'atlas-credentials.env'));
+  const apiEnvPath = path.join(ROOT, 'apps', 'api', '.env');
+  const tenantEnvPath = path.join(ROOT, 'apps', 'tenant', '.env');
+  const masterEnvPath = path.join(ROOT, 'apps', 'master', '.env');
   const rootEnvPath = path.join(ROOT, '.env');
-  if (existsSync(rootEnvPath)) {
-    return { ...atlasEnv, ...parseDotEnv(rootEnvPath), ...process.env };
+
+  const apiEnv = parseDotEnv(apiEnvPath);
+  const tenantEnv = parseDotEnv(tenantEnvPath);
+  const masterEnv = parseDotEnv(masterEnvPath);
+
+  if (existsSync(rootEnvPath) || existsSync(apiEnvPath) || existsSync(atlasEnvPath(ROOT))) {
+    const rootEnv = parseDotEnv(rootEnvPath);
+    return {
+      merged: { ...tenantEnv, ...masterEnv, ...atlasEnv, ...rootEnv, ...apiEnv, ...process.env },
+      apiEnv,
+      tenantEnv,
+      masterEnv,
+    };
   }
 
   const localEnvPath = path.join(STATE_DIR, '.env');
@@ -68,7 +82,16 @@ function loadEnv() {
     console.log('[start] Initialized local runtime config in .counterdesk/.env');
   }
 
-  return { ...parseDotEnv(localEnvPath), ...atlasEnv, ...process.env };
+  return {
+    merged: { ...parseDotEnv(localEnvPath), ...atlasEnv, ...process.env },
+    apiEnv,
+    tenantEnv,
+    masterEnv,
+  };
+}
+
+function atlasEnvPath(rootDir) {
+  return path.join(rootDir, 'atlas-credentials.env');
 }
 
 function resolvePnpmCommand() {
@@ -147,10 +170,10 @@ function openBrowser(url) {
 }
 
 async function main() {
-  const env = loadEnv();
+  const { merged: env, apiEnv, tenantEnv, masterEnv } = loadEnv();
   if (!env.MONGODB_URI || env.MONGODB_URI.includes('replace-with-')) {
     throw new Error(
-      'MONGODB_URI is not configured. Set MONGODB_URI in .env or atlas-credentials.env.',
+      'MONGODB_URI is not configured. Set MONGODB_URI in apps/api/.env, .env, or atlas-credentials.env.',
     );
   }
 
@@ -217,30 +240,38 @@ async function main() {
 
   const specs = isDev
     ? [
-        { name: 'api', cmd: pnpm.cmd, args: [...pnpm.prefixArgs, 'dev:api'], cwd: ROOT },
-        { name: 'tenant', cmd: pnpm.cmd, args: [...pnpm.prefixArgs, 'dev:tenant'], cwd: ROOT },
-        { name: 'master', cmd: pnpm.cmd, args: [...pnpm.prefixArgs, 'dev:master'], cwd: ROOT },
+        { name: 'api', cmd: pnpm.cmd, args: [...pnpm.prefixArgs, 'dev:api'], cwd: ROOT, appEnv: apiEnv },
+        { name: 'tenant', cmd: pnpm.cmd, args: [...pnpm.prefixArgs, 'dev:tenant'], cwd: ROOT, appEnv: tenantEnv },
+        { name: 'master', cmd: pnpm.cmd, args: [...pnpm.prefixArgs, 'dev:master'], cwd: ROOT, appEnv: masterEnv },
       ]
     : [
-        { name: 'api', cmd: 'node', args: ['dist/main.js'], cwd: path.join(ROOT, 'apps', 'api') },
+        { name: 'api', cmd: 'node', args: ['dist/main.js'], cwd: path.join(ROOT, 'apps', 'api'), appEnv: apiEnv },
         {
           name: 'tenant',
           cmd: 'node',
           args: ['node_modules/next/dist/bin/next', 'start', '-p', String(tenantPort)],
           cwd: path.join(ROOT, 'apps', 'tenant'),
+          appEnv: tenantEnv,
         },
         {
           name: 'master',
           cmd: 'node',
           args: ['node_modules/next/dist/bin/next', 'start', '-p', String(masterPort)],
           cwd: path.join(ROOT, 'apps', 'master'),
+          appEnv: masterEnv,
         },
       ];
 
   for (const spec of specs) {
+    const childEnv = {
+      ...runtimeEnv,
+      ...spec.appEnv,
+      NODE_ENV: runtimeEnv.NODE_ENV,
+      ...process.env,
+    };
     const child = spawn(spec.cmd, spec.args, {
       cwd: spec.cwd,
-      env: runtimeEnv,
+      env: childEnv,
       shell: process.platform === 'win32' && (spec.cmd.endsWith('.cmd') || spec.cmd === 'pnpm'),
       stdio: ['ignore', 'pipe', 'pipe'],
     });

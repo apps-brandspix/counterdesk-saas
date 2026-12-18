@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthProvider, useAuth } from '../src/lib/auth-context';
+import { AuthProvider, TENANT_REFRESH_STORAGE_KEY, useAuth } from '../src/lib/auth-context';
 
 function Probe({ onReady }: { onReady?: (ctx: ReturnType<typeof useAuth>) => void }) {
   const ctx = useAuth();
@@ -14,13 +14,16 @@ function Probe({ onReady }: { onReady?: (ctx: ReturnType<typeof useAuth>) => voi
     <div>
       <span data-testid="loading">{String(ctx.loading)}</span>
       <span data-testid="user">{ctx.me?.user.name ?? 'none'}</span>
+      <span data-testid="bootError">{ctx.bootError ?? 'none'}</span>
+      <span data-testid="accessToken">{ctx.accessToken ?? 'none'}</span>
     </div>
   );
 }
 
-describe('AuthProvider (F-02)', () => {
+describe('AuthProvider (in-memory access token & single-flight refresh)', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     vi.restoreAllMocks();
   });
 
@@ -28,11 +31,8 @@ describe('AuthProvider (F-02)', () => {
     cleanup();
   });
 
-  it('recovers from an expired access token on startup with a single /me bootstrap and single-flight refresh for 5 parallel 401s', async () => {
-    window.localStorage.setItem(
-      'counterdesk_tenant_tokens',
-      JSON.stringify({ accessToken: 'expired-1', refreshToken: 'refresh-1' }),
-    );
+  it('keeps access token in memory only, never writes tokens to localStorage, and deduplicates 5 parallel 401 refreshes', async () => {
+    window.sessionStorage.setItem(TENANT_REFRESH_STORAGE_KEY, 'refresh-1');
 
     let meCalls = 0;
     let refreshCalls = 0;
@@ -41,14 +41,18 @@ describe('AuthProvider (F-02)', () => {
       const url = String(input);
       const auth = (init?.headers as Record<string, string> | undefined)?.['Authorization'];
 
+      if (url.endsWith('/api/v1/auth/refresh')) {
+        refreshCalls += 1;
+        const body = JSON.parse(String(init?.body ?? '{}')) as { refresh_token?: string };
+        const nextNum = body.refresh_token === 'refresh-1' ? 2 : 3;
+        return new Response(
+          JSON.stringify({ access_token: `fresh-${nextNum}`, refresh_token: `refresh-${nextNum}` }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
       if (url.endsWith('/api/v1/me')) {
         meCalls += 1;
-        if (auth === 'Bearer expired-1') {
-          return new Response(JSON.stringify({ error: { code: 'unauthorized', message: 'expired' } }), {
-            status: 401,
-            headers: { 'content-type': 'application/json' },
-          });
-        }
         return new Response(
           JSON.stringify({
             user: { id: 'u1', name: 'Rajesh', email: null, phone_e164: '+919876543210', mfa_enabled: false },
@@ -65,16 +69,6 @@ describe('AuthProvider (F-02)', () => {
         );
       }
 
-      if (url.endsWith('/api/v1/auth/refresh')) {
-        refreshCalls += 1;
-        const body = JSON.parse(String(init?.body ?? '{}')) as { refresh_token?: string };
-        const nextNum = body.refresh_token === 'refresh-1' ? 2 : 3;
-        return new Response(
-          JSON.stringify({ access_token: `fresh-${nextNum}`, refresh_token: `refresh-${nextNum}` }),
-          { status: 200, headers: { 'content-type': 'application/json' } },
-        );
-      }
-
       if (url.includes('/api/v1/parallel')) {
         if (auth !== 'Bearer fresh-3') {
           return new Response(JSON.stringify({ error: { code: 'unauthorized', message: 'expired' } }), {
@@ -82,6 +76,13 @@ describe('AuthProvider (F-02)', () => {
             headers: { 'content-type': 'application/json' },
           });
         }
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+
+      if (url.endsWith('/api/v1/auth/logout')) {
         return new Response(JSON.stringify({ ok: true }), {
           status: 200,
           headers: { 'content-type': 'application/json' },
@@ -110,11 +111,17 @@ describe('AuthProvider (F-02)', () => {
     });
 
     expect(screen.getByTestId('user').textContent).toBe('Rajesh');
-    // 1 initial 401 + 1 retry after refresh = 2 network calls for a single fetchMe
-    expect(meCalls).toBe(2);
+    expect(screen.getByTestId('accessToken').textContent).toBe('fresh-2');
+    expect(meCalls).toBe(1);
     expect(refreshCalls).toBe(1);
 
-    // Now fire 5 parallel requests that all 401 -> must trigger only 1 more refresh
+    // No tokens in localStorage
+    expect(window.localStorage.getItem('counterdesk_tenant_tokens')).toBeNull();
+    expect(window.localStorage.length).toBe(0);
+    // Refresh token rotated in sessionStorage (access token NOT in sessionStorage)
+    expect(window.sessionStorage.getItem(TENANT_REFRESH_STORAGE_KEY)).toBe('refresh-2');
+
+    // Fire 5 parallel requests that all 401 -> must trigger only 1 more refresh
     const results = await Promise.all([
       capturedCtx!.authedFetch('/api/v1/parallel?i=1'),
       capturedCtx!.authedFetch('/api/v1/parallel?i=2'),
@@ -125,13 +132,43 @@ describe('AuthProvider (F-02)', () => {
 
     expect(results).toHaveLength(5);
     expect(refreshCalls).toBe(2);
+    expect(window.sessionStorage.getItem(TENANT_REFRESH_STORAGE_KEY)).toBe('refresh-3');
+
+    await act(async () => {
+      await capturedCtx!.logout();
+    });
+    expect(window.sessionStorage.getItem(TENANT_REFRESH_STORAGE_KEY)).toBeNull();
+    expect(screen.getByTestId('user').textContent).toBe('none');
+    expect(screen.getByTestId('accessToken').textContent).toBe('none');
   });
 
-  it('keeps stored tokens on startup network error', async () => {
-    window.localStorage.setItem(
-      'counterdesk_tenant_tokens',
-      JSON.stringify({ accessToken: 'acc-1', refreshToken: 'ref-1' }),
+  it('clears session when refresh fails with 401 and sets friendly bootError on network error', async () => {
+    window.sessionStorage.setItem(TENANT_REFRESH_STORAGE_KEY, 'expired-ref');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: { code: 'invalid_refresh_token', message: 'Invalid' } }), {
+          status: 401,
+          headers: { 'content-type': 'application/json' },
+        }),
+      ),
     );
+
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('loading').textContent).toBe('false');
+    });
+
+    expect(window.sessionStorage.getItem(TENANT_REFRESH_STORAGE_KEY)).toBeNull();
+    expect(screen.getByTestId('user').textContent).toBe('none');
+
+    cleanup();
+    window.sessionStorage.setItem(TENANT_REFRESH_STORAGE_KEY, 'ref-net');
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
 
     render(
@@ -144,6 +181,7 @@ describe('AuthProvider (F-02)', () => {
       expect(screen.getByTestId('loading').textContent).toBe('false');
     });
 
-    expect(window.localStorage.getItem('counterdesk_tenant_tokens')).not.toBeNull();
+    expect(window.localStorage.length).toBe(0);
+    expect(screen.getByTestId('bootError').textContent).toContain('Unable to reach the server');
   });
 });

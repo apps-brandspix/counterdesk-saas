@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import { Building2 } from 'lucide-react';
-import type { PlatformRole } from '@counterdesk/contracts/permissions';
+import { canPlatform, type PlatformRole } from '@counterdesk/contracts/permissions';
 import { getMasterWorkspaceLinks } from '../../lib/master-routing';
 
 export interface MasterNavItem {
@@ -24,9 +24,15 @@ export function getMasterWorkspaceConfig(role: PlatformRole): MasterWorkspaceCon
     finance: 'Finance Desk',
   };
 
+  const nav: MasterNavItem[] = [
+    ...(canPlatform(role, 'tenants.view')
+      ? [{ href: links.tenants, label: 'Shops', icon: Building2 }]
+      : []),
+  ];
+
   return {
     realmLabel: 'Platform Control',
     roleLabel: roleLabels[role],
-    nav: [{ href: links.tenants, label: 'Shops', icon: Building2 }],
+    nav,
   };
 }

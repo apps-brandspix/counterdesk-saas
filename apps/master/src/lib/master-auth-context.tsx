@@ -1,40 +1,62 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { PLATFORM_ROLES } from '@counterdesk/contracts/permissions';
 import type { ThemeMode } from '@counterdesk/ui-tokens';
 import {
   MasterApiError,
+  getFriendlyMasterErrorMessage,
   getMasterApiBaseUrl,
   masterRequest,
   type MasterMeResponse,
 } from './admin-api';
 
-interface StoredMasterTokens {
+export interface MasterSessionTokensInput {
   accessToken: string;
   refreshToken: string;
 }
 
 interface MasterAuthContextValue {
   loading: boolean;
+  wakingUp: boolean;
+  bootError: string | null;
+  retryBootstrap: () => void;
+  accessToken: string | null;
   me: MasterMeResponse | null;
   theme: ThemeMode;
   setTheme: (mode: ThemeMode) => void;
-  setSessionTokens: (tokens: StoredMasterTokens) => Promise<MasterMeResponse>;
+  setSessionTokens: (tokens: MasterSessionTokensInput) => Promise<MasterMeResponse>;
   logout: () => Promise<void>;
   authedFetch: <T>(
     path: string,
-    options?: { method?: string; body?: unknown; signal?: AbortSignal },
+    options?: {
+      method?: string;
+      body?: unknown;
+      signal?: AbortSignal;
+      timeoutMs?: number;
+      slowThresholdMs?: number;
+      onSlowStart?: () => void;
+    },
   ) => Promise<T>;
 }
 
-const STORAGE_KEY = 'counterdesk_master_tokens';
+const LEGACY_LOCAL_STORAGE_KEY = 'counterdesk_master_tokens';
+export const MASTER_REFRESH_STORAGE_KEY = 'counterdesk_master_refresh_token';
 const THEME_KEY = 'counterdesk_master_theme';
 
 const MasterAuthContext = createContext<MasterAuthContextValue | null>(null);
 
+function isValidPlatformRole(role: unknown): role is MasterMeResponse['platform_user']['role'] {
+  return typeof role === 'string' && (PLATFORM_ROLES as readonly string[]).includes(role);
+}
+
 export function MasterAuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
-  const tokensRef = useRef<StoredMasterTokens | null>(null);
+  const [wakingUp, setWakingUp] = useState(false);
+  const [bootError, setBootError] = useState<string | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const accessTokenRef = useRef<string | null>(null);
+  const refreshTokenRef = useRef<string | null>(null);
   const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
   const [me, setMe] = useState<MasterMeResponse | null>(null);
   const [theme, setThemeState] = useState<ThemeMode>('system');
@@ -52,59 +74,134 @@ export function MasterAuthProvider({ children }: { children: React.ReactNode }) 
     }
   }, []);
 
-  const persistTokens = useCallback((next: StoredMasterTokens | null) => {
-    tokensRef.current = next;
+  const setTokensInMemoryAndRefresh = useCallback((next: MasterSessionTokensInput | null) => {
+    accessTokenRef.current = next?.accessToken ?? null;
+    refreshTokenRef.current = next?.refreshToken ?? null;
+    setAccessToken(next?.accessToken ?? null);
+
     if (typeof window !== 'undefined') {
-      if (next) {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      window.localStorage.removeItem(LEGACY_LOCAL_STORAGE_KEY);
+      if (next?.refreshToken) {
+        window.sessionStorage.setItem(MASTER_REFRESH_STORAGE_KEY, next.refreshToken);
       } else {
-        window.localStorage.removeItem(STORAGE_KEY);
+        window.sessionStorage.removeItem(MASTER_REFRESH_STORAGE_KEY);
       }
     }
   }, []);
 
-  const refreshAccessToken = useCallback(async (): Promise<string | null> => {
-    if (refreshPromiseRef.current) {
-      return refreshPromiseRef.current;
+  const clearSession = useCallback(() => {
+    setTokensInMemoryAndRefresh(null);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('counterdesk:auth-cleared'));
     }
-    const currentRefresh = tokensRef.current?.refreshToken;
-    if (!currentRefresh) {
-      return null;
-    }
-    const promise = (async () => {
-      try {
-        const res = await masterRequest<{ access_token: string; refresh_token: string }>(
-          '/admin/v1/auth/refresh',
-          { method: 'POST', body: { refresh_token: currentRefresh } },
-        );
-        const next = { accessToken: res.access_token, refreshToken: res.refresh_token };
-        persistTokens(next);
-        return next.accessToken;
-      } catch (err: unknown) {
-        if (err instanceof MasterApiError && (err.status === 401 || err.status === 403)) {
-          persistTokens(null);
-          setMe(null);
-        }
-        return null;
-      } finally {
-        refreshPromiseRef.current = null;
+    setMe(null);
+  }, [setTokensInMemoryAndRefresh]);
+
+  const refreshAccessToken = useCallback(
+    async (options?: { onSlowStart?: () => void }): Promise<string | null> => {
+      if (refreshPromiseRef.current) {
+        return refreshPromiseRef.current;
       }
-    })();
-    refreshPromiseRef.current = promise;
-    return promise;
-  }, [persistTokens]);
+      const currentRefresh = refreshTokenRef.current;
+      if (!currentRefresh) {
+        return null;
+      }
+      const promise = (async () => {
+        try {
+          const res = await masterRequest<{ access_token: string; refresh_token: string }>(
+            '/admin/v1/auth/refresh',
+            {
+              method: 'POST',
+              body: { refresh_token: currentRefresh },
+              onSlowStart: options?.onSlowStart,
+            },
+          );
+          setTokensInMemoryAndRefresh({
+            accessToken: res.access_token,
+            refreshToken: res.refresh_token,
+          });
+          return res.access_token;
+        } catch (err: unknown) {
+          if (err instanceof MasterApiError && (err.status === 401 || err.status === 403)) {
+            clearSession();
+          }
+          return null;
+        } finally {
+          refreshPromiseRef.current = null;
+        }
+      })();
+      refreshPromiseRef.current = promise;
+      return promise;
+    },
+    [clearSession, setTokensInMemoryAndRefresh],
+  );
 
   const fetchMe = useCallback(
-    async (access: string): Promise<MasterMeResponse> => {
+    async (
+      access: string,
+      options?: { onSlowStart?: () => void },
+    ): Promise<MasterMeResponse> => {
       const profile = await masterRequest<MasterMeResponse>('/admin/v1/me', {
         token: access,
-        onUnauthorized: refreshAccessToken,
+        onSlowStart: options?.onSlowStart,
+        onUnauthorized: () => refreshAccessToken(options),
       });
+      if (!isValidPlatformRole(profile.platform_user?.role)) {
+        clearSession();
+        throw new MasterApiError(403, {
+          code: 'wrong_app_token',
+          message: 'This console only accepts platform admin accounts.',
+        });
+      }
       setMe(profile);
       return profile;
     },
-    [refreshAccessToken],
+    [clearSession, refreshAccessToken],
   );
+
+  const runBootstrap = useCallback(async () => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    setLoading(true);
+    setBootError(null);
+    setWakingUp(false);
+
+    // Ensure no tokens ever persist in localStorage
+    window.localStorage.removeItem(LEGACY_LOCAL_STORAGE_KEY);
+
+    const storedRefresh = window.sessionStorage.getItem(MASTER_REFRESH_STORAGE_KEY);
+    if (!storedRefresh) {
+      setLoading(false);
+      return;
+    }
+
+    refreshTokenRef.current = storedRefresh;
+    try {
+      const refreshedAccess = await refreshAccessToken({
+        onSlowStart: () => setWakingUp(true),
+      });
+      if (!refreshedAccess) {
+        if (refreshTokenRef.current) {
+          setBootError('Unable to reach the server to restore your session. Please try again.');
+        }
+        return;
+      }
+      await fetchMe(refreshedAccess, {
+        onSlowStart: () => setWakingUp(true),
+      });
+    } catch (err: unknown) {
+      if (err instanceof MasterApiError && (err.status === 401 || err.status === 403)) {
+        clearSession();
+      } else {
+        setBootError(getFriendlyMasterErrorMessage(err));
+      }
+    } finally {
+      setWakingUp(false);
+      setLoading(false);
+    }
+  }, [clearSession, fetchMe, refreshAccessToken]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -114,86 +211,81 @@ export function MasterAuthProvider({ children }: { children: React.ReactNode }) 
     if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system') {
       applyTheme(savedTheme);
     }
-
-    const onStorage = (e: StorageEvent) => {
-      if (e.key !== STORAGE_KEY) {
-        return;
-      }
-      if (!e.newValue) {
-        tokensRef.current = null;
-        setMe(null);
-        return;
-      }
-      try {
-        const parsed = JSON.parse(e.newValue) as StoredMasterTokens;
-        tokensRef.current = parsed;
-      } catch {
-        // ignore malformed storage value
-      }
-    };
-    window.addEventListener('storage', onStorage);
-
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      setLoading(false);
-      return () => window.removeEventListener('storage', onStorage);
-    }
-    try {
-      const parsed = JSON.parse(raw) as StoredMasterTokens;
-      tokensRef.current = parsed;
-      fetchMe(parsed.accessToken)
-        .catch(() => {
-          // Keep tokens on transient/network errors; refreshAccessToken clears on 401/403.
-        })
-        .finally(() => setLoading(false));
-    } catch {
-      persistTokens(null);
-      setLoading(false);
-    }
-    return () => window.removeEventListener('storage', onStorage);
+    void runBootstrap();
   }, []);
 
+  const retryBootstrap = useCallback(() => {
+    void runBootstrap();
+  }, [runBootstrap]);
+
   const setSessionTokens = useCallback(
-    async (next: StoredMasterTokens): Promise<MasterMeResponse> => {
-      persistTokens(next);
+    async (next: MasterSessionTokensInput): Promise<MasterMeResponse> => {
+      setTokensInMemoryAndRefresh(next);
+      setBootError(null);
       return fetchMe(next.accessToken);
     },
-    [fetchMe, persistTokens],
+    [fetchMe, setTokensInMemoryAndRefresh],
   );
 
   const authedFetch = useCallback(
     async <T,>(
       path: string,
-      options?: { method?: string; body?: unknown; signal?: AbortSignal },
+      options?: {
+        method?: string;
+        body?: unknown;
+        signal?: AbortSignal;
+        timeoutMs?: number;
+        slowThresholdMs?: number;
+        onSlowStart?: () => void;
+      },
     ): Promise<T> => {
-      return masterRequest<T>(path, {
-        ...options,
-        token: tokensRef.current?.accessToken ?? null,
-        onUnauthorized: refreshAccessToken,
-      });
+      try {
+        return await masterRequest<T>(path, {
+          ...options,
+          token: accessTokenRef.current,
+          onUnauthorized: async () => {
+            const next = await refreshAccessToken({ onSlowStart: options?.onSlowStart });
+            if (!next) {
+              clearSession();
+            }
+            return next;
+          },
+        });
+      } catch (err: unknown) {
+        if (err instanceof MasterApiError && err.status === 401) {
+          clearSession();
+        }
+        throw err;
+      }
     },
-    [refreshAccessToken],
+    [clearSession, refreshAccessToken],
   );
 
   const logout = useCallback(async () => {
-    const access = tokensRef.current?.accessToken;
-    const refreshToken = tokensRef.current?.refreshToken;
-    if (access) {
-      await masterRequest('/admin/v1/auth/logout', {
-        method: 'POST',
-        token: access,
-        body: { refresh_token: refreshToken },
-      }).catch(() => undefined);
+    const access = accessTokenRef.current;
+    const refreshToken = refreshTokenRef.current;
+    if (access || refreshToken) {
+      let bearer = access;
+      if (!bearer && refreshToken) {
+        bearer = await refreshAccessToken().catch(() => null);
+      }
+      if (bearer) {
+        await masterRequest('/admin/v1/auth/logout', {
+          method: 'POST',
+          token: bearer,
+          body: { refresh_token: refreshTokenRef.current ?? refreshToken ?? undefined },
+          onUnauthorized: () => refreshAccessToken(),
+          timeoutMs: 10_000,
+        }).catch(() => undefined);
+      }
     }
-    persistTokens(null);
-    setMe(null);
-  }, [persistTokens]);
+    clearSession();
+  }, [clearSession, refreshAccessToken]);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !me || !tokensRef.current?.accessToken) {
+    if (typeof window === 'undefined' || !me || !accessToken) {
       return;
     }
-    const token = tokensRef.current.accessToken;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | null = null;
     let active = true;
@@ -201,7 +293,7 @@ export function MasterAuthProvider({ children }: { children: React.ReactNode }) 
     const connect = async () => {
       try {
         const res = await fetch(`${getMasterApiBaseUrl()}/admin/v1/events/stream`, {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: { Authorization: `Bearer ${accessToken}` },
           signal: controller.signal,
         });
         if (!res.ok || !res.body) {
@@ -240,12 +332,16 @@ export function MasterAuthProvider({ children }: { children: React.ReactNode }) 
       if (timer) clearTimeout(timer);
       controller.abort();
     };
-  }, [me]);
+  }, [me, accessToken]);
 
   return (
     <MasterAuthContext.Provider
       value={{
         loading,
+        wakingUp,
+        bootError,
+        retryBootstrap,
+        accessToken,
         me,
         theme,
         setTheme: applyTheme,
