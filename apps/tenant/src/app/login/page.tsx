@@ -1,75 +1,20 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Store, Wrench } from 'lucide-react';
-import { Input, PillButton, SurfaceCard } from '@counterdesk/ui';
-import { apiRequest, getFriendlyTenantErrorMessage } from '../../lib/api';
+import { ChevronRight, Store, Wrench } from 'lucide-react';
+import { SurfaceCard } from '@counterdesk/ui';
 import { useAuth } from '../../lib/auth-context';
 import { getHomeRouteForRole, isSafeNextPath } from '../../lib/role-routing';
-import { ErrorBanner } from '../../components/ui/primitives';
 import { OwnerAuthPortal, type OwnerPortalTab } from '../../components/auth/owner-auth-portal';
 import {
   EmployeeAuthPortal,
   type EmployeePortalTab,
 } from '../../components/auth/employee-auth-portal';
 
-function AccountSelectionWithLogin({ nextPath }: { nextPath: string | null }) {
+function AccountSelectionSimple({ nextPath }: { nextPath: string | null }) {
   const router = useRouter();
-  const { setSessionTokens } = useAuth();
-  const [identifier, setIdentifier] = useState('');
-  const [password, setPassword] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [wakingUp, setWakingUp] = useState(false);
-  const [canRetry, setCanRetry] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const performLogin = async () => {
-    setSubmitting(true);
-    setWakingUp(false);
-    setCanRetry(false);
-    setError(null);
-    try {
-      const res = await apiRequest<{
-        needs_onboarding?: boolean;
-        access_token: string | null;
-        refresh_token: string | null;
-      }>('/api/v1/auth/login', {
-        method: 'POST',
-        body: { identifier: identifier.trim(), password },
-        onSlowStart: () => setWakingUp(true),
-      });
-
-      if (res.needs_onboarding || !res.access_token || !res.refresh_token) {
-        setError(
-          'Your account does not have active shop access (it may be deactivated or not added to a shop yet). Contact your shop owner.',
-        );
-        return;
-      }
-
-      const profile = await setSessionTokens({
-        accessToken: res.access_token,
-        refreshToken: res.refresh_token,
-      });
-      router.replace(nextPath ?? getHomeRouteForRole(profile.role));
-    } catch (err: unknown) {
-      const msg = getFriendlyTenantErrorMessage(err);
-      setError(msg);
-      if (msg.includes('wake up') || msg.includes('Unable to connect')) {
-        setCanRetry(true);
-      }
-    } finally {
-      setWakingUp(false);
-      setSubmitting(false);
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (submitting) return;
-    await performLogin();
-  };
 
   const ownerHref = nextPath
     ? `/login?type=owner&next=${encodeURIComponent(nextPath)}`
@@ -79,118 +24,80 @@ function AccountSelectionWithLogin({ nextPath }: { nextPath: string | null }) {
     : '/login?type=employee';
 
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--cd-bg)] px-4 py-10 text-[var(--cd-text)]">
-      <SurfaceCard className="w-full max-w-md space-y-6 p-6 sm:p-8">
+    <main className="flex min-h-[100dvh] items-center justify-center bg-[var(--cd-bg)] px-4 py-10 text-[var(--cd-text)]">
+      <SurfaceCard className="w-full max-w-[560px] space-y-6 p-6 sm:p-8">
         <div>
-          <span className="font-[family-name:var(--cd-font-display)] text-2xl font-extrabold tracking-tight text-[var(--cd-text)]">
+          <h1 className="font-[family-name:var(--cd-font-display)] text-2xl font-extrabold tracking-tight text-[var(--cd-text)] sm:text-3xl">
             Counter Desk
-          </span>
+          </h1>
           <p className="mt-1.5 text-sm text-[var(--cd-text-muted)]">
             Appointments, customers, and service cards for your shop.
           </p>
         </div>
 
-        {wakingUp ? (
-          <div
-            role="status"
-            aria-live="polite"
-            className="rounded-[18px] border border-[var(--cd-status-amber-fg)]/30 bg-[var(--cd-status-amber-bg)] px-4 py-3 text-xs font-semibold text-[var(--cd-status-amber-fg)]"
+        <div className="grid gap-3.5">
+          <button
+            type="button"
+            onClick={() => router.push(ownerHref)}
+            aria-label="Continue as Shop Owner — Manage shop, team, appointments, and cards"
+            className="group flex min-h-[80px] w-full items-center justify-between gap-4 rounded-[22px] border border-[var(--cd-border)] bg-[var(--cd-surface-tinted)] p-4 text-left shadow-[var(--cd-shadow-card)] transition-all hover:-translate-y-0.5 hover:border-[var(--cd-accent)] hover:shadow-[var(--cd-shadow-float)] active:translate-y-0 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)] focus-visible:ring-offset-2 sm:p-5"
           >
-            Waking up the server, please wait... (First request can take up to 60 seconds.)
-          </div>
-        ) : null}
-
-        {error ? (
-          <ErrorBanner
-            message={error}
-            onRetry={canRetry ? () => void performLogin() : undefined}
-          />
-        ) : null}
-
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
-          <div>
-            <label
-              htmlFor="shop-login-identifier"
-              className="mb-1.5 block text-xs font-semibold text-[var(--cd-text-muted)]"
-            >
-              Email or phone
-            </label>
-            <Input
-              id="shop-login-identifier"
-              type="text"
-              autoComplete="username"
-              required
-              placeholder="owner@shop.in"
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="shop-login-password"
-              className="mb-1.5 block text-xs font-semibold text-[var(--cd-text-muted)]"
-            >
-              Password
-            </label>
-            <Input
-              id="shop-login-password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-          <PillButton
-            type="submit"
-            variant="orange"
-            withArrow
-            disabled={submitting}
-            className="w-full justify-between"
-          >
-            {submitting ? (wakingUp ? 'Waking up server...' : 'Signing in...') : 'Sign in'}
-          </PillButton>
-        </form>
-
-        <div className="grid gap-3 border-t border-[var(--cd-border)] pt-4">
-          <Link
-            href={ownerHref}
-            className="flex min-h-[56px] items-center gap-3 rounded-2xl border border-[var(--cd-border)] bg-[var(--cd-surface-tinted)] px-4 py-3 text-left transition-colors hover:border-[var(--cd-accent)]"
-          >
-            <Store className="h-5 w-5 shrink-0 text-[var(--cd-accent-text)]" aria-hidden="true" />
-            <div>
-              <div className="text-sm font-bold text-[var(--cd-text)]">Continue as Shop Owner</div>
-              <div className="text-xs text-[var(--cd-text-muted)]">
-                Manage shop, team, appointments, and cards
+            <div className="flex min-w-0 items-center gap-3.5">
+              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--cd-surface)] text-[var(--cd-accent-text)] shadow-xs">
+                <Store className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-[var(--cd-text)] sm:text-base">
+                  Continue as Shop Owner
+                </div>
+                <div className="mt-0.5 text-xs text-[var(--cd-text-muted)] sm:text-sm">
+                  Manage shop, team, appointments, and cards
+                </div>
               </div>
             </div>
-          </Link>
+            <ChevronRight
+              className="h-5 w-5 shrink-0 text-[var(--cd-accent-text)] transition-transform group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
+          </button>
 
-          <Link
-            href={employeeHref}
-            className="flex min-h-[56px] items-center gap-3 rounded-2xl border border-[var(--cd-border)] bg-[var(--cd-surface)] px-4 py-3 text-left transition-colors hover:border-[var(--cd-accent)]"
+          <button
+            type="button"
+            onClick={() => router.push(employeeHref)}
+            aria-label="Continue as Employee — Staff and technician workspace sign in"
+            className="group flex min-h-[80px] w-full items-center justify-between gap-4 rounded-[22px] border border-[var(--cd-border)] bg-[var(--cd-surface)] p-4 text-left shadow-[var(--cd-shadow-card)] transition-all hover:-translate-y-0.5 hover:border-[var(--cd-accent)] hover:shadow-[var(--cd-shadow-float)] active:translate-y-0 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)] focus-visible:ring-offset-2 sm:p-5"
           >
-            <Wrench className="h-5 w-5 shrink-0 text-[var(--cd-text-muted)]" aria-hidden="true" />
-            <div>
-              <div className="text-sm font-bold text-[var(--cd-text)]">Continue as Employee</div>
-              <div className="text-xs text-[var(--cd-text-muted)]">
-                Staff and technician workspace sign in
+            <div className="flex min-w-0 items-center gap-3.5">
+              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--cd-surface-muted)] text-[var(--cd-text-muted)]">
+                <Wrench className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-[var(--cd-text)] sm:text-base">
+                  Continue as Employee
+                </div>
+                <div className="mt-0.5 text-xs text-[var(--cd-text-muted)] sm:text-sm">
+                  Staff and technician workspace sign in
+                </div>
               </div>
             </div>
-          </Link>
+            <ChevronRight
+              className="h-5 w-5 shrink-0 text-[var(--cd-text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--cd-accent-text)]"
+              aria-hidden="true"
+            />
+          </button>
         </div>
 
-        <div className="border-t border-[var(--cd-border)] pt-4 text-center text-xs text-[var(--cd-text-muted)]">
+        <div className="border-t border-[var(--cd-border)] pt-4 text-center text-xs text-[var(--cd-text-muted)] sm:text-sm">
           New business?{' '}
           <Link
             href="/setup"
-            className="font-semibold text-[var(--cd-accent-text)] underline underline-offset-2"
+            className="inline-flex min-h-[44px] items-center font-semibold text-[var(--cd-orange-text)] underline underline-offset-2 focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
           >
             Create workspace
           </Link>
         </div>
       </SurfaceCard>
-    </div>
+    </main>
   );
 }
 
@@ -235,12 +142,12 @@ function TenantLoginRouter() {
     return <EmployeeAuthPortal initialTab={empTab} nextPath={safeNext} />;
   }
 
-  return <AccountSelectionWithLogin nextPath={safeNext} />;
+  return <AccountSelectionSimple nextPath={safeNext} />;
 }
 
 export default function TenantLoginPage() {
   return (
-    <Suspense fallback={<AccountSelectionWithLogin nextPath={null} />}>
+    <Suspense fallback={<AccountSelectionSimple nextPath={null} />}>
       <TenantLoginRouter />
     </Suspense>
   );
