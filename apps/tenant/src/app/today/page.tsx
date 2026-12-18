@@ -36,7 +36,7 @@ interface TodayData {
     reminders_tomorrow: number;
     open_cards: number;
     ready_cards: number;
-    balance_due_minor: number;
+    balance_due_minor: number | null;
   };
   today_schedule: Array<{
     id: string;
@@ -229,12 +229,15 @@ export default function TodayPage() {
                 sublabel={`${data.counters.ready_cards} ready`}
                 tone="warm"
               />
-              <StatTile
-                label="Balance due"
-                value={formatMoney(data.counters.balance_due_minor, currency)}
-                sublabel="on open cards"
-                tone="sage"
-              />
+              {canTenant(role, 'reports.money_totals') &&
+              data.counters.balance_due_minor !== null ? (
+                <StatTile
+                  label="Balance due"
+                  value={formatMoney(data.counters.balance_due_minor, currency)}
+                  sublabel="on open cards"
+                  tone="sage"
+                />
+              ) : null}
             </div>
           </section>
 

@@ -63,7 +63,7 @@ describe('Practitioner New card & CustomerCombobox (F-11)', () => {
     cleanup();
   });
 
-  it('hides New card for practitioner without customers.view and never renders Customer UUID input', async () => {
+  it('shows New card for employee with customers.view and never renders Customer UUID input', async () => {
     mockAuthedFetch.mockResolvedValue({ items: [] });
 
     render(<CardsPage />);
@@ -72,7 +72,7 @@ describe('Practitioner New card & CustomerCombobox (F-11)', () => {
       expect(screen.getByText(/no service cards found/i)).toBeTruthy();
     });
 
-    expect(screen.queryByRole('button', { name: /new card/i })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /new card/i }).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByPlaceholderText(/customer uuid/i)).toBeNull();
   });
 

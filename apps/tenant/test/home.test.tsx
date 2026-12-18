@@ -143,7 +143,7 @@ describe('Phase 5 Tenant UI formatting & RBAC AppShell', () => {
     expect(screen.queryByText('More')).toBeNull();
   });
 
-  it('hides Customers and More for Practitioner and renders impersonation/suspended banners', () => {
+  it('shows Customers and hides More for Employee (Practitioner) and renders impersonation/suspended banners', () => {
     const me = makeMe({
       role: 'practitioner',
       session: { is_read_only: true, impersonated_by: 'admin-1' },
@@ -168,7 +168,7 @@ describe('Phase 5 Tenant UI formatting & RBAC AppShell', () => {
     expect(screen.getAllByText('Today').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Appointments').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Cards').length).toBeGreaterThanOrEqual(1);
-    expect(screen.queryByText('Customers')).toBeNull();
+    expect(screen.getAllByText('Customers').length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('More')).toBeNull();
     expect(screen.getByText(/Support impersonation session active/i)).toBeTruthy();
     expect(screen.getByText(/Workspace suspended — read-only mode/i)).toBeTruthy();

@@ -344,6 +344,25 @@ export class CardsService {
     if (!current) {
       throw new NotFoundException({ code: 'not_found', message: 'Service card not found' });
     }
+    if (
+      TENANT_PERMISSIONS[auth.role]['cards.edit'] === 'own' &&
+      current.practitioner_id !== auth.userId
+    ) {
+      throw new ForbiddenException({
+        code: 'forbidden',
+        message: 'You can only update your own cards',
+      });
+    }
+    if (
+      body.amount_minor !== undefined &&
+      body.amount_minor < current.total_minor &&
+      TENANT_PERMISSIONS[auth.role]['cards.refund_discount'] === 'none'
+    ) {
+      throw new ForbiddenException({
+        code: 'forbidden',
+        message: 'Role lacks permission to apply discounts or reduce card totals',
+      });
+    }
 
     const updates: Partial<ServiceCardDoc> = {};
     if (body.item !== undefined) updates.item = body.item.trim();
@@ -461,6 +480,15 @@ export class CardsService {
       if (!current) {
         throw new NotFoundException({ code: 'not_found', message: 'Service card not found' });
       }
+      if (
+        TENANT_PERMISSIONS[auth.role]['cards.record_payment'] === 'own' &&
+        current.practitioner_id !== auth.userId
+      ) {
+        throw new ForbiddenException({
+          code: 'forbidden',
+          message: 'You can only record payments on your own cards',
+        });
+      }
 
       const nextAdvance = current.advance_minor + body.amount_minor;
       const nextBalance = Math.max(0, current.total_minor - nextAdvance);
@@ -517,6 +545,15 @@ export class CardsService {
       if (!current) {
         throw new NotFoundException({ code: 'not_found', message: 'Service card not found' });
       }
+      if (
+        TENANT_PERMISSIONS[auth.role]['cards.adjust_visits'] === 'own' &&
+        current.practitioner_id !== auth.userId
+      ) {
+        throw new ForbiddenException({
+          code: 'forbidden',
+          message: 'You can only adjust visits on your own cards',
+        });
+      }
       if (current.visits_total === null) {
         throw new BadRequestException({
           code: 'validation_failed',
@@ -572,6 +609,15 @@ export class CardsService {
     const current = await this.cardsRepo().findById(auth.tenantId, id);
     if (!current) {
       throw new NotFoundException({ code: 'not_found', message: 'Service card not found' });
+    }
+    if (
+      TENANT_PERMISSIONS[auth.role]['cards.add_note'] === 'own' &&
+      current.practitioner_id !== auth.userId
+    ) {
+      throw new ForbiddenException({
+        code: 'forbidden',
+        message: 'You can only add notes to your own cards',
+      });
     }
     const tenant = await this.db
       .collection<TenantDoc>(COLLECTIONS.TENANTS)

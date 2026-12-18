@@ -179,12 +179,14 @@ export default function CustomersPage() {
                 caption="customers in view"
               />
             </SurfaceCard>
-            <StatTile
-              label="Outstanding balance"
-              value={formatMoney(totalDueMinor, currency)}
-              sublabel={`${formatCount(items.filter((c) => c.balance_due_minor > 0).length, 'customer', 'customers')} with dues`}
-              tone="peach"
-            />
+            {me && canTenant(me.role, 'reports.money_totals') ? (
+              <StatTile
+                label="Outstanding balance"
+                value={formatMoney(totalDueMinor, currency)}
+                sublabel={`${formatCount(items.filter((c) => c.balance_due_minor > 0).length, 'customer', 'customers')} with dues`}
+                tone="peach"
+              />
+            ) : null}
           </section>
 
           <PillSearchBar

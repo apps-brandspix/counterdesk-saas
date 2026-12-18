@@ -80,7 +80,10 @@ export class DashboardService {
         (a.status === 'booked' || a.status === 'confirmed'),
     );
     const readyCards = openCards.filter((c) => c.status === 'ready');
-    const balanceDueMinor = openCards.reduce((sum, c) => sum + c.balance_minor, 0);
+    const canSeeMoneyTotals = TENANT_PERMISSIONS[auth.role]['reports.money_totals'] !== 'none';
+    const balanceDueMinor = canSeeMoneyTotals
+      ? openCards.reduce((sum, c) => sum + c.balance_minor, 0)
+      : null;
 
     return {
       date: todayKey,
