@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TENANT_PERMISSIONS } from '@counterdesk/contracts/permissions';
 import TenantLoginPage from '../src/app/login/page';
+import { BUSINESS_PRESET_OPTIONS } from '../src/components/auth/owner-auth-portal';
 import { AppShell } from '../src/components/ui/app-shell';
 import { getTenantWorkspaceConfig } from '../src/components/workspaces/workspace-nav';
 import {
@@ -322,5 +323,14 @@ describe('Tenant route guards & role-to-nav mapping', () => {
     expect(err).toBeInstanceOf(ApiClientError);
     expect((err as ApiClientError).code).toBe('request_timeout');
     expect(getFriendlyTenantErrorMessage(err)).toMatch(/wake up/i);
+  });
+
+  it('uses backend-valid business_type_key presets for workspace creation', () => {
+    expect(BUSINESS_PRESET_OPTIONS.map((o) => o.key)).toEqual([
+      'repair',
+      'clinic',
+      'parlour',
+      'other',
+    ]);
   });
 });

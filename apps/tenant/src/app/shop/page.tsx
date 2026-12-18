@@ -35,7 +35,7 @@ interface PresetOption {
 export default function ShopPage() {
   const { me, authedFetch, refreshMe } = useAuth();
   const [name, setName] = useState('');
-  const [presetKey, setPresetKey] = useState('mobile_repair');
+  const [presetKey, setPresetKey] = useState('repair');
   const [cardPrefix, setCardPrefix] = useState('RC');
   const [countryCode, setCountryCode] = useState('91');
   const [phone, setPhone] = useState('');

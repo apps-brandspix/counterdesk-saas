@@ -20,7 +20,7 @@ import { OTP_LENGTH, OtpSixDigitInput } from './otp-recovery-panel';
 export type OwnerPortalTab = 'login' | 'create';
 
 export const BUSINESS_PRESET_OPTIONS = [
-  { key: 'mobile_repair', label: 'Repair Shop', sub: 'Repair cards, technician, warranty' },
+  { key: 'repair', label: 'Repair Shop', sub: 'Repair cards, technician, warranty' },
   { key: 'clinic', label: 'Clinic / Hospital', sub: 'Patient cards, doctor, visits' },
   { key: 'parlour', label: 'Beauty Parlour', sub: 'Service cards, stylist, visits' },
   { key: 'other', label: 'Other Business', sub: 'Service cards, staff, warranty' },
@@ -42,7 +42,7 @@ export function CreateWorkspaceForm({
   );
 
   const [businessName, setBusinessName] = useState('');
-  const [businessTypeKey, setBusinessTypeKey] = useState('mobile_repair');
+  const [businessTypeKey, setBusinessTypeKey] = useState('repair');
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -91,7 +91,7 @@ export function CreateWorkspaceForm({
       if (onSuccessRedirect) {
         onSuccessRedirect();
       } else {
-        router.replace(profile ? getHomeRouteForRole(profile.role) : '/owner');
+        router.replace(profile ? getHomeRouteForRole(profile.role) : '/today');
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to create workspace');
