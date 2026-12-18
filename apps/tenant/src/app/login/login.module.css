@@ -1,0 +1,36 @@
+@keyframes cd-login-sparkle-twinkle {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.sparkle {
+  animation: cd-login-sparkle-twinkle 3.6s ease-in-out infinite;
+}
+
+.sparkleDelay1 {
+  animation-delay: 0.9s;
+}
+
+.sparkleDelay2 {
+  animation-delay: 1.8s;
+}
+
+.sparkleDelay3 {
+  animation-delay: 2.7s;
+}
+
+.sheetSafeBottom {
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sparkle {
+    animation: none;
+    opacity: 0.85;
+  }
+}
