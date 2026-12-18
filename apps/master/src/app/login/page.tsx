@@ -1,6 +1,7 @@
 'use client';
 
 import React, { Suspense, useEffect, useState } from 'react';
+import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import {
@@ -149,9 +150,16 @@ function MasterLoginContent() {
           <div className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/10 px-4 py-2 backdrop-blur-md">
             <span
               aria-hidden="true"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#F3D9D6] font-[family-name:var(--cd-font-display)] text-xs font-extrabold text-[#5C0E1D]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#f7f7f7] p-1 shadow-xs"
             >
-              CD
+              <Image
+                src="/counterdesk-mark.png"
+                alt=""
+                width={28}
+                height={28}
+                unoptimized
+                className="h-full w-full object-contain"
+              />
             </span>
             <p className="font-[family-name:var(--cd-font-display)] text-sm font-bold text-white">
               Counter Desk Master

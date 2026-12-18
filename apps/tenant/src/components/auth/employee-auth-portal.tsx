@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, KeyRound, UserCheck, Wrench } from 'lucide-react';
@@ -316,9 +317,16 @@ export function EmployeeAuthPortal({
           <div className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/10 px-4 py-2 backdrop-blur-md">
             <span
               aria-hidden="true"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#FF9A6B] font-[family-name:var(--cd-font-display)] text-xs font-extrabold text-[#1D1F1E]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#f7f7f7] p-1 shadow-xs"
             >
-              CD
+              <Image
+                src="/counterdesk-mark.png"
+                alt=""
+                width={28}
+                height={28}
+                unoptimized
+                className="h-full w-full object-contain"
+              />
             </span>
             <p className="font-[family-name:var(--cd-font-display)] text-sm font-bold text-white">
               Counter Desk Team

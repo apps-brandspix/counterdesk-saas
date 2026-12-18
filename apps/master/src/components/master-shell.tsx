@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -247,9 +248,16 @@ function MasterShellFrame({
               <div className="flex items-center gap-2.5">
                 <span
                   aria-hidden="true"
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[#F3D9D6] font-[family-name:var(--cd-font-display)] text-sm font-extrabold text-[#5C0E1D]"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[#f7f7f7] p-1.5 shadow-xs"
                 >
-                  CD
+                  <Image
+                    src="/counterdesk-mark.png"
+                    alt=""
+                    width={32}
+                    height={32}
+                    unoptimized
+                    className="h-full w-full object-contain"
+                  />
                 </span>
                 <div className={`min-w-0 ${labelClass}`}>
                   <p className="truncate font-[family-name:var(--cd-font-display)] text-sm font-bold text-white">

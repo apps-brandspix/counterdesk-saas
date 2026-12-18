@@ -40,6 +40,10 @@ const mono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: 'Counter Desk Master',
   description: 'Platform governance & operations console.',
+  icons: {
+    icon: '/icons/icon-192.png',
+    apple: '/icons/apple-touch-icon.png',
+  },
 };
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('counterdesk_master_theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;}else{delete document.documentElement.dataset.theme;}}catch(e){}})();`;

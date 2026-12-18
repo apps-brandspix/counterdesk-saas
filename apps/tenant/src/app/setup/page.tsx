@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import {
@@ -18,8 +19,18 @@ export default function SetupWorkspacePage() {
       <section className="hidden flex-col justify-between bg-[#06301D] bg-[radial-gradient(circle_at_top_left,rgba(183,232,192,0.22),transparent_55%)] p-12 text-white lg:flex">
         <div>
           <div className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/10 px-4 py-2 backdrop-blur-md">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#B7E8C0] font-[family-name:var(--cd-font-display)] text-xs font-extrabold text-[#06301D]">
-              CD
+            <span
+              aria-hidden="true"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#f7f7f7] p-1 shadow-xs"
+            >
+              <Image
+                src="/counterdesk-mark.png"
+                alt=""
+                width={28}
+                height={28}
+                unoptimized
+                className="h-full w-full object-contain"
+              />
             </span>
             <span className="font-[family-name:var(--cd-font-display)] text-sm font-bold text-white">
               Counter Desk
