@@ -29,7 +29,7 @@ export function buildCspHeader(params: {
 }
 
 export function middleware(request: NextRequest) {
-  const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
+  const nonce = btoa(crypto.randomUUID());
   const csp = buildCspHeader({
     nonce,
     isDev: process.env.NODE_ENV !== 'production',
