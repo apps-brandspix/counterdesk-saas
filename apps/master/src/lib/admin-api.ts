@@ -111,12 +111,16 @@ export interface MasterMeResponse {
   appearance?: {
     theme_key?: ThemePresetKey;
   };
+  security?: {
+    master_otp_required?: boolean;
+  };
   platform_user: {
     id: string;
     email: string;
     name: string;
     role: PlatformRole;
     mfa_enabled: boolean;
+    mfa_required?: boolean;
     last_login_at: string | null;
   };
   permissions: Record<PlatformCapability, boolean>;

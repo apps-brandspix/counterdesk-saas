@@ -64,6 +64,13 @@ export interface PlatformAppearanceDoc {
   updated_by?: string | null;
 }
 
+export interface PlatformSecurityDoc {
+  _id: 'security';
+  master_otp_required: boolean;
+  updated_at: Date;
+  updated_by?: string | null;
+}
+
 export interface TenantScopedDoc {
   _id: string;
   tenantId: string;
@@ -177,6 +184,7 @@ export interface PlatformUserDoc {
   password_hash: string;
   totp_secret: string | null;
   totp_enabled: boolean;
+  mfa_required?: boolean;
   mfa_recovery_hashes?: string[];
   failed_attempts: number;
   locked_until: Date | null;

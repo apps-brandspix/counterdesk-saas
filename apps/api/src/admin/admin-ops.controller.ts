@@ -76,6 +76,10 @@ const appearanceSchema = z.object({
   ]),
 });
 
+const securitySchema = z.object({
+  master_otp_required: z.boolean(),
+});
+
 const announcementSchema = z.object({
   title: z.string().min(2).max(120),
   body: z.string().min(2).max(1000),
@@ -93,6 +97,7 @@ const updatePlatformUserSchema = z.object({
   role: z.enum(['super_admin', 'support', 'finance']).optional(),
   is_active: z.boolean().optional(),
   reset_mfa: z.boolean().optional(),
+  mfa_required: z.boolean().optional(),
 });
 
 @Controller('admin/v1')
@@ -182,6 +187,21 @@ export class AdminOpsController {
     @Body(new ZodValidationPipe(appearanceSchema)) body: z.infer<typeof appearanceSchema>,
   ) {
     return this.ops.updateAppearance(req.masterAuth!, body.theme_key, req.ip);
+  }
+
+  @Get('security')
+  @RequireMasterPermission('platform_users.view')
+  getSecuritySettings() {
+    return this.ops.getSecuritySettings();
+  }
+
+  @Patch('security')
+  @RequireMasterPermission('platform_users.manage')
+  updateSecuritySettings(
+    @Req() req: MasterRequest,
+    @Body(new ZodValidationPipe(securitySchema)) body: z.infer<typeof securitySchema>,
+  ) {
+    return this.ops.updateSecuritySettings(req.masterAuth!, body.master_otp_required, req.ip);
   }
 
   @Get('business-types')

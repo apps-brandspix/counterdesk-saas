@@ -12,6 +12,7 @@ import { PLATFORM_PERMISSIONS } from '@counterdesk/contracts/permissions';
 import {
   COLLECTIONS,
   type PlatformAppearanceDoc,
+  type PlatformSecurityDoc,
   type PlatformUserDoc,
 } from '../db/collections.js';
 import { MONGO_DB } from '../infra/infra.tokens.js';
@@ -53,6 +54,13 @@ export class MasterAuthService {
     @Inject(TokenService) private readonly tokens: TokenService,
     @Inject(AuditService) private readonly audit: AuditService,
   ) {}
+
+  private async isOtpRequiredForUser(user: PlatformUserDoc): Promise<boolean> {
+    const security = await this.db
+      .collection<PlatformSecurityDoc>(COLLECTIONS.PLATFORM_SETTINGS)
+      .findOne({ _id: 'security' });
+    return (security?.master_otp_required ?? true) && (user.mfa_required ?? true);
+  }
 
   private async issueFullSession(user: PlatformUserDoc, ip?: string) {
     const [access_token, refresh] = await Promise.all([
@@ -141,6 +149,12 @@ export class MasterAuthService {
       { _id: user._id },
       { $set: { failed_attempts: 0, locked_until: null, updated_at: now } },
     );
+
+    const otpRequired = await this.isOtpRequiredForUser(user);
+    if (!otpRequired) {
+      const session = await this.issueFullSession(user, params.ip);
+      return { mfa_required: false, mfa_setup_required: false, ...session };
+    }
 
     if (!user.totp_enabled) {
       const pendingToken = await this.tokens.signMasterMfaPendingToken({
@@ -323,10 +337,17 @@ export class MasterAuthService {
     const user = await this.db
       .collection<PlatformUserDoc>(COLLECTIONS.PLATFORM_USERS)
       .findOne({ _id: rotated.subjectId, is_active: true });
-    if (!user || !user.totp_enabled) {
+    if (!user) {
       throw new UnauthorizedException({
         code: 'unauthorized',
-        message: 'Platform account inactive or MFA not configured',
+        message: 'Platform account inactive or not found',
+      });
+    }
+    const otpRequired = await this.isOtpRequiredForUser(user);
+    if (otpRequired && !user.totp_enabled) {
+      throw new UnauthorizedException({
+        code: 'unauthorized',
+        message: 'Platform account MFA not configured',
       });
     }
     const access_token = await this.tokens.signMasterAccessToken({
@@ -352,13 +373,16 @@ export class MasterAuthService {
   }
 
   async getMe(auth: MasterAuthContext) {
-    const [user, appearance] = await Promise.all([
+    const [user, appearance, security] = await Promise.all([
       this.db
         .collection<PlatformUserDoc>(COLLECTIONS.PLATFORM_USERS)
         .findOne({ _id: auth.userId }),
       this.db
         .collection<PlatformAppearanceDoc>(COLLECTIONS.PLATFORM_SETTINGS)
         .findOne({ _id: 'appearance' }),
+      this.db
+        .collection<PlatformSecurityDoc>(COLLECTIONS.PLATFORM_SETTINGS)
+        .findOne({ _id: 'security' }),
     ]);
     return {
       id: auth.userId,
@@ -366,8 +390,12 @@ export class MasterAuthService {
       name: user?.name ?? auth.email,
       role: auth.role,
       totp_enabled: user?.totp_enabled ?? false,
+      mfa_required: user?.mfa_required ?? true,
       appearance: {
         theme_key: appearance?.theme_key ?? 'royal_navy',
+      },
+      security: {
+        master_otp_required: security?.master_otp_required ?? true,
       },
       platform_user: {
         id: auth.userId,
@@ -375,6 +403,7 @@ export class MasterAuthService {
         name: user?.name ?? auth.email,
         role: auth.role,
         mfa_enabled: user?.totp_enabled ?? false,
+        mfa_required: user?.mfa_required ?? true,
         last_login_at: null,
       },
       permissions: PLATFORM_PERMISSIONS[auth.role],

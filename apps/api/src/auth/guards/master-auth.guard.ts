@@ -10,6 +10,7 @@ import type { Db } from 'mongodb';
 import {
   COLLECTIONS,
   type PlatformRole,
+  type PlatformSecurityDoc,
   type PlatformUserDoc,
 } from '../../db/collections.js';
 import { MONGO_DB } from '../../infra/infra.tokens.js';
@@ -45,11 +46,19 @@ export class MasterAuthGuard implements CanActivate {
     const token = authHeader.slice(7).trim();
     const claims = await this.tokens.verifyMasterAccessToken(token);
 
-    const user = await this.db
-      .collection<PlatformUserDoc>(COLLECTIONS.PLATFORM_USERS)
-      .findOne({ _id: claims.sub, is_active: true, totp_enabled: true });
+    const [user, security] = await Promise.all([
+      this.db
+        .collection<PlatformUserDoc>(COLLECTIONS.PLATFORM_USERS)
+        .findOne({ _id: claims.sub, is_active: true }),
+      this.db
+        .collection<PlatformSecurityDoc>(COLLECTIONS.PLATFORM_SETTINGS)
+        .findOne({ _id: 'security' }),
+    ]);
 
-    if (!user) {
+    const effectiveOtpRequired =
+      (security?.master_otp_required ?? true) && (user?.mfa_required ?? true);
+
+    if (!user || (effectiveOtpRequired && !user.totp_enabled)) {
       throw new UnauthorizedException({
         code: 'unauthorized',
         message: 'Platform account is inactive, MFA not enabled, or not found',

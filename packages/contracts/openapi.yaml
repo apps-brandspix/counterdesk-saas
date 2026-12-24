@@ -1741,6 +1741,35 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AppearanceSettings"
+  /admin/v1/security:
+    get:
+      tags: [AdminPlatform]
+      operationId: getAdminSecurity
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "200":
+          description: Master console OTP security policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MasterSecuritySettings"
+    patch:
+      tags: [AdminPlatform]
+      operationId: updateAdminSecurity
+      security: [{ AdminBearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MasterSecuritySettings"
+      responses:
+        "200":
+          description: Master console OTP security policy updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MasterSecuritySettings"
   /admin/v1/business-types:
     get:
       tags: [AdminPlatform]
@@ -2046,6 +2075,11 @@ components:
             whatsapp_app: { type: string, enum: [whatsapp, whatsapp_business] }
             hide_clinic_notes: { type: boolean }
             theme_key: { $ref: "#/components/schemas/ThemePresetKey" }
+    MasterSecuritySettings:
+      type: object
+      required: [master_otp_required]
+      properties:
+        master_otp_required: { type: boolean }
     ApiErrorDetail:
       type: object
       required: [code, message]

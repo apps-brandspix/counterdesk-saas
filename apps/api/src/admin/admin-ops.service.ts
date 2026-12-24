@@ -19,6 +19,7 @@ import {
   type PlanDoc,
   type PlatformAppearanceDoc,
   type PlatformRole,
+  type PlatformSecurityDoc,
   type PlatformUserDoc,
   type SubscriptionDoc,
   type ThemePresetKey,
@@ -277,6 +278,44 @@ export class AdminOpsService {
     return { theme_key: themeKey };
   }
 
+  async getSecuritySettings() {
+    const doc = await this.db
+      .collection<PlatformSecurityDoc>(COLLECTIONS.PLATFORM_SETTINGS)
+      .findOne({ _id: 'security' });
+    return { master_otp_required: doc?.master_otp_required ?? true };
+  }
+
+  async updateSecuritySettings(
+    auth: MasterAuthContext,
+    masterOtpRequired: boolean,
+    ip?: string,
+  ) {
+    const col = this.db.collection<PlatformSecurityDoc>(COLLECTIONS.PLATFORM_SETTINGS);
+    const prev = await col.findOne({ _id: 'security' });
+    await col.updateOne(
+      { _id: 'security' },
+      {
+        $set: {
+          master_otp_required: masterOtpRequired,
+          updated_at: new Date(),
+          updated_by: auth.userId,
+        },
+      },
+      { upsert: true },
+    );
+    await this.audit.record({
+      actorType: 'platform_user',
+      actorId: auth.userId,
+      action: 'admin.security.updated',
+      targetType: 'platform_settings',
+      targetId: 'security',
+      beforeState: { master_otp_required: prev?.master_otp_required ?? true },
+      afterState: { master_otp_required: masterOtpRequired },
+      ip,
+    });
+    return { master_otp_required: masterOtpRequired };
+  }
+
   async listBusinessTypes() {
     const items = await this.db.collection<BusinessTypeDoc>(COLLECTIONS.BUSINESS_TYPES).find({}).toArray();
     return { items };
@@ -390,6 +429,7 @@ export class AdminOpsService {
         name: u.name,
         role: u.role,
         totp_enabled: u.totp_enabled,
+        mfa_required: u.mfa_required ?? true,
         is_active: u.is_active,
         created_at: u.created_at.toISOString(),
       })),
@@ -418,6 +458,7 @@ export class AdminOpsService {
       password_hash: passwordHash,
       totp_secret: null,
       totp_enabled: false,
+      mfa_required: true,
       failed_attempts: 0,
       locked_until: null,
       is_active: true,
@@ -440,6 +481,7 @@ export class AdminOpsService {
       name: doc.name,
       role: doc.role,
       totp_enabled: doc.totp_enabled,
+      mfa_required: doc.mfa_required ?? true,
       is_active: doc.is_active,
     };
   }
@@ -447,7 +489,7 @@ export class AdminOpsService {
   async updatePlatformUser(
     auth: MasterAuthContext,
     userId: string,
-    body: { role?: PlatformRole; is_active?: boolean; reset_mfa?: boolean },
+    body: { role?: PlatformRole; is_active?: boolean; reset_mfa?: boolean; mfa_required?: boolean },
     ip?: string,
   ) {
     if (userId === auth.userId && body.is_active === false) {
@@ -464,6 +506,7 @@ export class AdminOpsService {
     const updates: Record<string, unknown> = { updated_at: new Date() };
     if (body.role !== undefined) updates['role'] = body.role;
     if (body.is_active !== undefined) updates['is_active'] = body.is_active;
+    if (body.mfa_required !== undefined) updates['mfa_required'] = body.mfa_required;
     if (body.reset_mfa) {
       updates['totp_enabled'] = false;
       updates['totp_secret'] = null;
@@ -476,25 +519,34 @@ export class AdminOpsService {
       { returnDocument: 'after' },
     );
 
-    if (body.is_active === false || body.reset_mfa) {
+    if (
+      body.is_active === false ||
+      body.reset_mfa ||
+      (body.mfa_required === true && !existing.totp_enabled)
+    ) {
       await this.tokens.revokeAllForSubject('master', userId);
     }
 
     await this.audit.record({
       actorType: 'platform_user',
       actorId: auth.userId,
-      action: 'admin.platform_user.updated',
+      action:
+        body.mfa_required !== undefined && body.mfa_required !== (existing.mfa_required ?? true)
+          ? 'admin.platform_user.mfa_toggled'
+          : 'admin.platform_user.updated',
       targetType: 'platform_user',
       targetId: userId,
       beforeState: {
         role: existing.role,
         is_active: existing.is_active,
         totp_enabled: existing.totp_enabled,
+        mfa_required: existing.mfa_required ?? true,
       },
       afterState: {
         role: updated?.role,
         is_active: updated?.is_active,
         totp_enabled: updated?.totp_enabled,
+        mfa_required: updated?.mfa_required ?? true,
       },
       ip,
     });
@@ -505,6 +557,7 @@ export class AdminOpsService {
       name: updated?.name ?? existing.name,
       role: updated?.role ?? existing.role,
       totp_enabled: updated?.totp_enabled ?? existing.totp_enabled,
+      mfa_required: updated?.mfa_required ?? (existing.mfa_required ?? true),
       is_active: updated?.is_active ?? existing.is_active,
     };
   }

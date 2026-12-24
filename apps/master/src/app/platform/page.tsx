@@ -56,6 +56,9 @@ export default function MasterPlatformPage() {
   const [flags, setFlags] = useState<FeatureFlagItem[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [themeKey, setThemeKey] = useState<ThemePresetKey>(accentTheme ?? DEFAULT_THEME_PRESET);
+  const [masterOtpRequired, setMasterOtpRequired] = useState<boolean>(
+    me?.security?.master_otp_required ?? true,
+  );
 
   const [newFlagKey, setNewFlagKey] = useState('');
   const [newFlagDesc, setNewFlagDesc] = useState('');
@@ -68,7 +71,7 @@ export default function MasterPlatformPage() {
     setLoading(true);
     setError(null);
     try {
-      const [bt, ff, ann, appRes] = await Promise.all([
+      const [bt, ff, ann, appRes, secRes] = await Promise.all([
         canPlatform(role, 'presets.view')
           ? authedFetch<{ items: BusinessTypeItem[] }>('/admin/v1/business-types')
           : Promise.resolve({ items: [] }),
@@ -81,10 +84,18 @@ export default function MasterPlatformPage() {
         canPlatform(role, 'presets.view')
           ? authedFetch<{ theme_key?: string }>('/admin/v1/appearance')
           : Promise.resolve({ theme_key: undefined }),
+        canPlatform(role, 'platform_users.view')
+          ? authedFetch<{ master_otp_required?: boolean }>('/admin/v1/security').catch(() => ({
+              master_otp_required: true,
+            }))
+          : Promise.resolve({ master_otp_required: true }),
       ]);
       setPresets(bt.items);
       setFlags(ff.items);
       setAnnouncements(ann.items);
+      if (typeof secRes.master_otp_required === 'boolean') {
+        setMasterOtpRequired(secRes.master_otp_required);
+      }
       if (isValidThemePreset(appRes.theme_key)) {
         setThemeKey(appRes.theme_key);
         previewAccentTheme?.(appRes.theme_key, { persist: true });
@@ -103,6 +114,30 @@ export default function MasterPlatformPage() {
   const canManagePresets = role ? canPlatform(role, 'presets.manage') : false;
   const canManageFlags = role ? canPlatform(role, 'feature_flags.manage') : false;
   const canManageAnn = role ? canPlatform(role, 'announcements.manage') : false;
+  const canViewSecurity = role ? canPlatform(role, 'platform_users.view') : false;
+  const canManageSecurity = role ? canPlatform(role, 'platform_users.manage') : false;
+
+  const toggleMasterOtp = async (nextRequired: boolean) => {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await authedFetch<{ master_otp_required: boolean }>('/admin/v1/security', {
+        method: 'PATCH',
+        body: { master_otp_required: nextRequired },
+      });
+      setMasterOtpRequired(res.master_otp_required);
+      setMessage(
+        res.master_otp_required
+          ? 'Master console OTP login turned ON globally.'
+          : 'Master console OTP login turned OFF globally.',
+      );
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to update security policy');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const saveAppearance = async () => {
     setBusy(true);
@@ -251,6 +286,36 @@ export default function MasterPlatformPage() {
               ) : null
             }
           />
+
+          {canViewSecurity ? (
+            <SurfaceCard className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="font-[family-name:var(--cd-font-display)] text-base font-bold">
+                    Master Sign-In OTP Policy
+                  </h2>
+                  <StatusPill tone={masterOtpRequired ? 'green' : 'amber'}>
+                    {masterOtpRequired ? 'OTP required (Global)' : 'OTP off (Global)'}
+                  </StatusPill>
+                </div>
+                <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
+                  Turn TOTP OTP verification ON or OFF for Master Console logins. You can also
+                  override OTP per account in Team &amp; Audit.
+                </p>
+              </div>
+              {canManageSecurity ? (
+                <Button
+                  type="button"
+                  variant={masterOtpRequired ? 'secondary' : 'primary'}
+                  disabled={busy}
+                  aria-pressed={masterOtpRequired}
+                  onClick={() => void toggleMasterOtp(!masterOtpRequired)}
+                >
+                  {masterOtpRequired ? 'Turn Master OTP OFF' : 'Turn Master OTP ON'}
+                </Button>
+              ) : null}
+            </SurfaceCard>
+          ) : null}
 
           <SurfaceCard>
             <h2 className="mb-4 font-[family-name:var(--cd-font-display)] text-lg font-bold">

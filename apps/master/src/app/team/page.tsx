@@ -22,6 +22,7 @@ interface PlatformUserItem {
   name: string;
   role: PlatformRole;
   totp_enabled: boolean;
+  mfa_required: boolean;
   is_active: boolean;
   created_at: string;
 }
@@ -46,6 +47,9 @@ export default function MasterTeamAuditPage() {
 
   const [users, setUsers] = useState<PlatformUserItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
+  const [masterOtpRequired, setMasterOtpRequired] = useState<boolean>(
+    me?.security?.master_otp_required ?? true,
+  );
   const [actionFilter, setActionFilter] = useState('');
 
   // Add staff modal
@@ -69,7 +73,7 @@ export default function MasterTeamAuditPage() {
     setLoading(true);
     setError(null);
     try {
-      const [uRes, aRes] = await Promise.all([
+      const [uRes, aRes, sRes] = await Promise.all([
         canViewUsers
           ? authedFetch<{ items: PlatformUserItem[] }>('/admin/v1/platform-users')
           : Promise.resolve({ items: [] }),
@@ -78,9 +82,13 @@ export default function MasterTeamAuditPage() {
               `/admin/v1/audit-log${actionFilter.trim() ? `?action=${encodeURIComponent(actionFilter.trim())}` : ''}`,
             )
           : Promise.resolve({ items: [] }),
+        canViewUsers
+          ? authedFetch<{ master_otp_required: boolean }>('/admin/v1/security')
+          : Promise.resolve({ master_otp_required: true }),
       ]);
       setUsers(uRes.items);
       setAuditLogs(aRes.items);
+      setMasterOtpRequired(sRes.master_otp_required);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load team and audit logs');
     } finally {
@@ -121,7 +129,7 @@ export default function MasterTeamAuditPage() {
 
   const handleUpdateUser = async (
     id: string,
-    patch: { is_active?: boolean; reset_mfa?: boolean },
+    patch: { is_active?: boolean; reset_mfa?: boolean; mfa_required?: boolean },
     successText: string,
   ) => {
     setBusy(true);
@@ -136,6 +144,29 @@ export default function MasterTeamAuditPage() {
       await loadAll();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to update platform user');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleGlobalOtp = async (nextRequired: boolean) => {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await authedFetch<{ master_otp_required: boolean }>('/admin/v1/security', {
+        method: 'PATCH',
+        body: { master_otp_required: nextRequired },
+      });
+      setMasterOtpRequired(res.master_otp_required);
+      setMessage(
+        res.master_otp_required
+          ? 'Master console OTP verification turned ON globally.'
+          : 'Master console OTP verification turned OFF globally (password-only login active).',
+      );
+      await loadAll();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to update OTP policy');
     } finally {
       setBusy(false);
     }
@@ -190,6 +221,36 @@ export default function MasterTeamAuditPage() {
         <LoadingRows count={4} />
       ) : (
         <div className="flex flex-col gap-6">
+          {canViewUsers ? (
+            <SurfaceCard className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="font-[family-name:var(--cd-font-display)] text-base font-bold">
+                    Master OTP Login Policy
+                  </h2>
+                  <StatusPill tone={masterOtpRequired ? 'green' : 'amber'}>
+                    {masterOtpRequired ? 'OTP required (Global)' : 'OTP off (Global)'}
+                  </StatusPill>
+                </div>
+                <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
+                  Turn TOTP verification ON or OFF across all Master accounts, or toggle it per
+                  staff account below.
+                </p>
+              </div>
+              {canManageUsers ? (
+                <Button
+                  type="button"
+                  variant={masterOtpRequired ? 'secondary' : 'primary'}
+                  disabled={busy}
+                  aria-pressed={masterOtpRequired}
+                  onClick={() => void handleToggleGlobalOtp(!masterOtpRequired)}
+                >
+                  {masterOtpRequired ? 'Turn Master OTP OFF' : 'Turn Master OTP ON'}
+                </Button>
+              ) : null}
+            </SurfaceCard>
+          ) : null}
+
           <div className="grid gap-5 lg:grid-cols-[1.4fr_0.9fr]">
             {canViewUsers ? (
               <SurfaceCard>
@@ -199,6 +260,7 @@ export default function MasterTeamAuditPage() {
                 <ul className="divide-y divide-[var(--cd-border)] text-xs">
                   {users.map((u) => {
                     const isSelf = u.id === me?.platform_user.id;
+                    const otpEnabledForAccount = u.mfa_required ?? true;
                     return (
                       <li
                         key={u.id}
@@ -213,12 +275,31 @@ export default function MasterTeamAuditPage() {
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <StatusPill tone={u.totp_enabled ? 'green' : 'amber'}>
-                            {u.totp_enabled ? 'MFA on' : 'MFA pending'}
+                          <StatusPill tone={otpEnabledForAccount && masterOtpRequired ? 'green' : 'amber'}>
+                            {otpEnabledForAccount ? 'OTP on' : 'OTP off'}
+                          </StatusPill>
+                          <StatusPill tone={u.totp_enabled ? 'blue' : 'grey'}>
+                            {u.totp_enabled ? 'TOTP ready' : 'TOTP pending'}
                           </StatusPill>
                           <StatusPill tone={u.is_active ? 'green' : 'grey'}>
                             {u.is_active ? 'active' : 'disabled'}
                           </StatusPill>
+                          {canManageUsers ? (
+                            <Button
+                              variant="secondary"
+                              disabled={busy}
+                              onClick={() =>
+                                void handleUpdateUser(
+                                  u.id,
+                                  { mfa_required: !otpEnabledForAccount },
+                                  `Turned OTP login ${!otpEnabledForAccount ? 'ON' : 'OFF'} for ${u.email}.`,
+                                )
+                              }
+                              className="min-h-[34px] px-3 text-xs"
+                            >
+                              {otpEnabledForAccount ? 'Turn OTP OFF' : 'Turn OTP ON'}
+                            </Button>
+                          ) : null}
                           {canManageUsers && !isSelf ? (
                             <>
                               <Button

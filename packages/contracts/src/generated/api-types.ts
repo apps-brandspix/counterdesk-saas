@@ -1204,6 +1204,22 @@ export interface paths {
         patch: operations["updateAdminAppearance"];
         trace?: never;
     };
+    "/admin/v1/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAdminSecurity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateAdminSecurity"];
+        trace?: never;
+    };
     "/admin/v1/business-types": {
         parameters: {
             query?: never;
@@ -1467,6 +1483,9 @@ export interface components {
                 hide_clinic_notes?: boolean;
                 theme_key?: components["schemas"]["ThemePresetKey"];
             };
+        };
+        MasterSecuritySettings: {
+            master_otp_required: boolean;
         };
         ApiErrorDetail: {
             /** @example validation_failed */
@@ -3940,6 +3959,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppearanceSettings"];
+                };
+            };
+        };
+    };
+    getAdminSecurity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Master console OTP security policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasterSecuritySettings"];
+                };
+            };
+        };
+    };
+    updateAdminSecurity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MasterSecuritySettings"];
+            };
+        };
+        responses: {
+            /** @description Master console OTP security policy updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasterSecuritySettings"];
                 };
             };
         };
