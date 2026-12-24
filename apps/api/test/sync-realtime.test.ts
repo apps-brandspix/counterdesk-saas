@@ -125,12 +125,13 @@ describe.skipIf(!MONGO_URI)('Delta Sync, Devices & SSE Realtime (Phase 6)', () =
     expect(deletedRow).toBeDefined();
     expect(deletedRow?.deleted_at).not.toBeNull();
 
-    // Practitioner receives no customers in /sync
+    // Practitioner receives shared customer directory in /sync per EMPLOYEE_PERMISSIONS
     const techSync = await request(app.getHttpServer())
       .get('/api/v1/sync')
       .set('Authorization', `Bearer ${techToken}`)
       .expect(200);
-    expect(techSync.body.customers).toEqual([]);
+    expect(Array.isArray(techSync.body.customers)).toBe(true);
+    expect(techSync.body.customers.length).toBeGreaterThanOrEqual(2);
   });
 
   it('registers and unregisters push devices', async () => {

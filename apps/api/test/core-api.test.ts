@@ -256,9 +256,13 @@ describe.skipIf(!MONGO_URI)('Core Tenant APIs (Phase 4)', () => {
     expect(payRes.body.advance_minor).toBe(250000);
     expect(payRes.body.balance_minor).toBe(250000);
 
-    // Practitioner cannot list customers or view reports (403)
+    // Practitioner can list customers (200) but cannot delete customers or view reports (403)
     await request(app.getHttpServer())
       .get('/api/v1/customers')
+      .set('Authorization', `Bearer ${techToken}`)
+      .expect(200);
+    await request(app.getHttpServer())
+      .delete(`/api/v1/customers/${custId}`)
       .set('Authorization', `Bearer ${techToken}`)
       .expect(403);
     await request(app.getHttpServer())
