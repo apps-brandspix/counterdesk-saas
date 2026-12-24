@@ -29,22 +29,25 @@ export function PwaRegister() {
     };
     navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
 
-    void navigator.serviceWorker.register('/sw.js').then((reg) => {
-      if (reg.waiting) {
-        setWaitingWorker(reg.waiting);
-      }
-      reg.addEventListener('updatefound', () => {
-        const next = reg.installing;
-        if (!next) {
-          return;
+    void navigator.serviceWorker
+      .register('/sw.js')
+      .then((reg) => {
+        if (reg.waiting) {
+          setWaitingWorker(reg.waiting);
         }
-        next.addEventListener('statechange', () => {
-          if (next.state === 'installed' && navigator.serviceWorker.controller) {
-            setWaitingWorker(next);
+        reg.addEventListener('updatefound', () => {
+          const next = reg.installing;
+          if (!next) {
+            return;
           }
+          next.addEventListener('statechange', () => {
+            if (next.state === 'installed' && navigator.serviceWorker.controller) {
+              setWaitingWorker(next);
+            }
+          });
         });
-      });
-    });
+      })
+      .catch(() => undefined);
 
     return () => {
       navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);

@@ -1,10 +1,10 @@
 // ServiceCard Tenant PWA Service Worker
 // Never caches /api/* or /admin/* responses.
-const CACHE_VERSION = new URL(self.location.href).searchParams.get('v') || 'v5';
+const CACHE_VERSION = new URL(self.location.href).searchParams.get('v') || 'v6';
 const CACHE_NAME = `servicecard-tenant-${CACHE_VERSION}`;
 const SHELL_ASSETS = [
+  '/login',
   '/today',
-  '/offline',
   '/manifest.webmanifest',
   '/icon.svg',
   '/icons/icon-192.png',
@@ -45,10 +45,14 @@ self.addEventListener('message', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  if (event.request.cache === 'only-if-cached' && event.request.mode !== 'same-origin') {
+    return;
+  }
   const url = new URL(event.request.url);
   if (
     event.request.method !== 'GET' ||
     url.origin !== self.location.origin ||
+    url.pathname === '/sw.js' ||
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/admin/')
   ) {
@@ -65,19 +69,21 @@ self.addEventListener('fetch', (event) => {
         if (cached) {
           return cached;
         }
-        return fetch(event.request).then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            void caches.open(CACHE_NAME).then((c) => c.put(event.request, copy));
-          }
-          return res;
-        });
+        return fetch(event.request)
+          .then((res) => {
+            if (res.ok) {
+              const copy = res.clone();
+              void caches.open(CACHE_NAME).then((c) => c.put(event.request, copy));
+            }
+            return res;
+          })
+          .catch(() => Response.error());
       }),
     );
     return;
   }
 
-  // Network-first for HTML navigations with /offline fallback
+  // Network-first for HTML navigations with cached shell fallback
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request)
@@ -89,9 +95,15 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() =>
-          caches
-            .match(event.request)
-            .then((cached) => cached || caches.match('/offline')),
+          caches.match(event.request).then(
+            (cached) =>
+              cached ||
+              caches.match('/login') ||
+              new Response(
+                '<!doctype html><html><body><h1>Offline</h1><p>Reconnect to continue using ServiceCard.</p></body></html>',
+                { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+              ),
+          ),
         ),
     );
     return;
@@ -107,7 +119,7 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request)),
+      .catch(() => caches.match(event.request).then((cached) => cached || Response.error())),
   );
 });
 

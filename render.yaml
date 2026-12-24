@@ -1,9 +1,9 @@
 services:
   - type: web
-    name: servicecard-api
+    name: counterdesk-saas
     runtime: node
     plan: starter
-    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @counterdesk/contracts build && pnpm --filter @counterdesk/api build
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm --filter @counterdesk/contracts build && pnpm --filter @counterdesk/api build
     startCommand: pnpm --filter @counterdesk/api start
     healthCheckPath: /api/v1/health
     envVars:

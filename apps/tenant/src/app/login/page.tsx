@@ -131,7 +131,7 @@ function AccountSelectionSimple({ nextPath }: { nextPath: string | null }) {
             </div>
 
             <footer className="mt-auto pt-1 text-center text-xs text-[var(--cd-text-muted)] lg:mt-0">
-              ServiceCard by BrandsPix · 2026
+              ServiceCard by BrandsPix · 2027
             </footer>
           </div>
         </section>
