@@ -19,7 +19,7 @@ export default function SetupWorkspacePage() {
       <section className="hidden flex-col justify-between bg-[#06301D] bg-[radial-gradient(circle_at_top_left,rgba(183,232,192,0.22),transparent_55%)] p-12 text-white lg:flex">
         <div>
           <div className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-4 py-2 backdrop-blur-md">
-            <ServiceCardLogo size="sm" tone="dark" />
+            <ServiceCardLogo layout="horizontal" size="sm" tone="dark" />
           </div>
           <div className="mt-10">
             <TiltedLabelTag tone="mint">14-day Growth trial</TiltedLabelTag>

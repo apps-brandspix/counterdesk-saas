@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Download, RotateCcw, Smartphone } from 'lucide-react';
 import { TEMPLATE_PLACEHOLDERS } from '@counterdesk/contracts/domain';
+import { BrandsPixAttribution } from '@counterdesk/ui';
 import { canTenant } from '@counterdesk/contracts/permissions';
 import { AppShell } from '../../components/ui/app-shell';
 import { useInstall } from '../../components/install-provider';
@@ -491,6 +492,8 @@ export default function ShopPage() {
               ) : null}
             </div>
           </SurfaceCard>
+
+          <BrandsPixAttribution variant="card" tone="auto" />
         </div>
       )}
       <ConfirmDialog

@@ -315,7 +315,7 @@ export function EmployeeAuthPortal({
       <section className="hidden flex-col justify-between bg-[#14231C] bg-[radial-gradient(circle_at_top_right,rgba(255,106,43,0.18),transparent_52%)] p-12 text-white lg:flex">
         <div>
           <div className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-4 py-2 backdrop-blur-md">
-            <ServiceCardLogo size="sm" tone="dark" realm="Team" />
+            <ServiceCardLogo layout="horizontal" size="sm" tone="dark" realm="Team" />
           </div>
 
           <div className="mt-10">

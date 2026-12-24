@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import QRCode from 'qrcode';
 import { ArrowLeft, Check, Copy, KeyRound, ShieldCheck } from 'lucide-react';
 import {
+  BrandsPixAttribution,
   CounterHeroPeekIllustration,
   Input,
   OverlapHeroCard,
@@ -87,7 +88,6 @@ function MasterLoginContent() {
         body: {
           email: email.trim(),
           password,
-          ...(totpCode.trim() ? { totp_code: totpCode.trim() } : {}),
         },
         onSlowStart: () => setWakingUp(true),
       });
@@ -214,7 +214,7 @@ function MasterLoginContent() {
       <section className="relative hidden flex-col justify-between overflow-hidden bg-[#5C0E1D] bg-[radial-gradient(circle_at_top_right,rgba(243,217,214,0.2),transparent_55%)] p-12 text-white lg:flex">
         <div>
           <div className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-4 py-2 backdrop-blur-md">
-            <ServiceCardLogo size="sm" tone="burgundy" realm="Master" />
+            <ServiceCardLogo layout="horizontal" size="sm" tone="burgundy" realm="Master" />
           </div>
 
           <div className="mt-10">
@@ -265,9 +265,10 @@ function MasterLoginContent() {
           </OverlapHeroCard>
         </div>
 
-        <p className="text-xs text-white/70">
-          Separate token realm · Zero tenant-secret overlap.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/70">
+          <span>Separate token realm · Zero tenant-secret overlap.</span>
+          <BrandsPixAttribution variant="inline" tone="dark" />
+        </div>
       </section>
 
       <section className="flex flex-col items-center justify-center p-5 sm:p-10">
@@ -304,16 +305,10 @@ function MasterLoginContent() {
           <div className="rounded-[32px] border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)] p-6 shadow-[var(--cd-shadow-float)] sm:p-8">
             <div className="mb-5 pb-2">
               <TiltedLabelTag tone="burgundy">Master Realm</TiltedLabelTag>
-              <h1 className="mt-3 font-[family-name:var(--cd-font-display)] text-3xl font-extrabold text-[var(--cd-text)]">
-                ServiceCard{' '}
-                <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[var(--cd-accent-text)]">
-                  Master
-                </span>
-                <span className="mt-1 block font-[family-name:var(--cd-font-sans)] text-xs font-medium tracking-wide text-[var(--cd-text-muted)]">
-                  by BrandsPix
-                </span>
+              <h1 className="mt-3">
+                <ServiceCardLogo layout="horizontal" tone="auto" size="md" realm="Master" />
               </h1>
-              <p className="mt-1.5 text-xs text-[var(--cd-text-muted)]">
+              <p className="mt-2 text-xs text-[var(--cd-text-muted)]">
                 Platform staff sign-in · TOTP MFA required
               </p>
             </div>
@@ -430,24 +425,6 @@ function MasterLoginContent() {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="master-totp"
-                    className="mb-1.5 block text-xs font-semibold text-[var(--cd-text-muted)]"
-                  >
-                    Authenticator code (optional on step 1)
-                  </label>
-                  <Input
-                    id="master-totp"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={totpCode}
-                    onChange={(e) => setTotpCode(e.target.value)}
-                    placeholder="123456"
-                    className="font-mono"
                   />
                 </div>
                 <PillButton

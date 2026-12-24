@@ -18,9 +18,9 @@ export default function RootRedirectPage() {
   }, [loading, me, router]);
 
   return (
-    <main className="flex min-h-[100dvh] flex-col items-center justify-center gap-3 bg-[var(--cd-bg)] p-6 text-sm text-[var(--cd-text-muted)]">
-      <ServiceCardLogo size="md" />
-      <span>Loading ServiceCard...</span>
+    <main className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-[var(--cd-bg)] p-6 text-sm text-[var(--cd-text-muted)]">
+      <ServiceCardLogo layout="stacked" tone="auto" size="lg" align="center" />
+      <span>Loading Service Card...</span>
     </main>
   );
 }

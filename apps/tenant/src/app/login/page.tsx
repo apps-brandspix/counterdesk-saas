@@ -4,7 +4,7 @@ import React, { Suspense, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronRight, Store, Wrench } from 'lucide-react';
-import { ServiceCardLogo } from '@counterdesk/ui';
+import { BrandsPixAttribution, ServiceCardLogo } from '@counterdesk/ui';
 import { useAuth } from '../../lib/auth-context';
 import { getHomeRouteForRole, isSafeNextPath } from '../../lib/role-routing';
 import { OwnerAuthPortal, type OwnerPortalTab } from '../../components/auth/owner-auth-portal';
@@ -35,7 +35,7 @@ function AccountSelectionSimple({ nextPath }: { nextPath: string | null }) {
           <LoginHeroBackdrop className="pointer-events-none absolute inset-0 h-full w-full" />
 
           <div className="relative z-10 flex w-full max-w-[270px] flex-col items-center justify-center gap-3 rounded-[24px] bg-white px-6 py-5 text-center shadow-[0_16px_36px_-12px_rgba(154,46,4,0.3)] min-[600px]:max-w-[300px] lg:max-w-[340px] lg:rounded-[28px] lg:px-8 lg:py-7">
-            <ServiceCardLogo size="lg" tone="light" align="left" />
+            <ServiceCardLogo layout="stacked" size="lg" tone="light" align="center" />
             <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-[#ECE7DF] pt-2.5 text-[11px] font-semibold text-[#5C665E]">
               <span>Repair</span>
               <span aria-hidden="true">·</span>
@@ -52,14 +52,11 @@ function AccountSelectionSimple({ nextPath }: { nextPath: string | null }) {
           className={`relative z-20 -mt-7 flex flex-1 flex-col rounded-t-[32px] bg-[var(--cd-surface)] px-5 pt-6 text-[var(--cd-text)] shadow-[0_-8px_24px_-12px_rgba(74,48,28,0.14)] min-[600px]:px-8 min-[600px]:pt-8 min-[600px]:pb-7 lg:mt-0 lg:justify-center lg:rounded-none lg:px-10 lg:py-10 lg:shadow-none ${styles.sheetSafeBottom}`}
         >
           <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col gap-3.5 min-[600px]:gap-4 lg:flex-none lg:gap-5">
-            <header className="space-y-1">
-              <h1 className="font-[family-name:var(--cd-font-display)] text-[28px] font-extrabold leading-none tracking-tight text-[var(--cd-text)] sm:text-[32px]">
-                ServiceCard
-                <span className="mt-1 block font-[family-name:var(--cd-font-sans)] text-xs font-medium tracking-wide text-[var(--cd-text-muted)]">
-                  by BrandsPix
-                </span>
+            <header className="space-y-2">
+              <h1>
+                <ServiceCardLogo layout="horizontal" tone="auto" size="md" align="left" />
               </h1>
-              <p className="pt-1 text-sm leading-relaxed text-[var(--cd-text-muted)]">
+              <p className="text-sm leading-relaxed text-[var(--cd-text-muted)]">
                 Appointments, customers, and service cards for your shop.
               </p>
             </header>
@@ -130,8 +127,11 @@ function AccountSelectionSimple({ nextPath }: { nextPath: string | null }) {
               </Link>
             </div>
 
-            <footer className="mt-auto pt-1 text-center text-xs text-[var(--cd-text-muted)] lg:mt-0">
-              ServiceCard by BrandsPix · 2027
+            <footer className="mt-auto flex items-center justify-center gap-2 pt-1 text-xs text-[var(--cd-text-muted)] lg:mt-0">
+              <span>ServiceCard</span>
+              <BrandsPixAttribution variant="inline" tone="auto" />
+              <span aria-hidden="true">·</span>
+              <span>2026</span>
             </footer>
           </div>
         </section>

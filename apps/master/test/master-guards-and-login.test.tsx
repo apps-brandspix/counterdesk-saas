@@ -251,6 +251,8 @@ describe('Master route guards, CSP, login, and friendly errors', () => {
     );
 
     render(<MasterLoginPage />);
+    expect(screen.queryByLabelText(/authenticator code/i)).toBeNull();
+    expect(screen.queryByLabelText(/6-digit totp code/i)).toBeNull();
     fireEvent.change(screen.getByLabelText(/staff email/i), {
       target: { value: 'admin@servicecard.app' },
     });

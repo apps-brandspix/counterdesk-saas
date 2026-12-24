@@ -326,16 +326,16 @@ function AppShellFrame({
                 <div className="flex items-center gap-2.5">
                   <span
                     aria-hidden="true"
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[14px] shadow-xs"
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[12px] shadow-xs"
                   >
-                    <ServiceCardMark className="h-full w-full" />
+                    <ServiceCardMark variant="app" className="h-full w-full" />
                   </span>
                   <div className={`min-w-0 ${labelVisClass}`}>
                     <p className="truncate font-[family-name:var(--cd-font-display)] text-sm font-bold text-white">
                       {tenant?.name ?? 'ServiceCard'}
                     </p>
                     <p className="truncate text-[10px] text-[var(--cd-rail-muted)]">
-                      ServiceCard by BrandsPix · {workspaceConfig.badge}
+                      Service Card by BrandsPix · {workspaceConfig.badge}
                     </p>
                   </div>
                 </div>

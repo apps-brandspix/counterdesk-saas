@@ -13,7 +13,16 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { Avatar, DockNav, ForbiddenState, IconButton, PillButton, ServiceCardMark, SurfaceCard } from '@counterdesk/ui';
+import {
+  Avatar,
+  BrandsPixAttribution,
+  DockNav,
+  ForbiddenState,
+  IconButton,
+  PillButton,
+  ServiceCardMark,
+  SurfaceCard,
+} from '@counterdesk/ui';
 import { useMasterAuth } from '../lib/master-auth-context';
 import {
   buildMasterLoginRedirectUrl,
@@ -247,13 +256,13 @@ function MasterShellFrame({
               <div className="flex items-center gap-2.5">
                 <span
                   aria-hidden="true"
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[14px] shadow-xs"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[12px] shadow-xs"
                 >
-                  <ServiceCardMark variant="burgundy" className="h-full w-full" />
+                  <ServiceCardMark variant="app" className="h-full w-full" />
                 </span>
                 <div className={`min-w-0 ${labelClass}`}>
                   <p className="truncate font-[family-name:var(--cd-font-display)] text-sm font-bold text-white">
-                    ServiceCard
+                    Service Card
                   </p>
                   <p className="truncate text-[10px] text-[var(--cd-rail-muted)]">
                     by BrandsPix · {roleLabel}
@@ -314,6 +323,9 @@ function MasterShellFrame({
               <LogOut className="h-4 w-4 shrink-0" />
               <span className={labelClass}>Sign out</span>
             </button>
+            <div className={`px-2 pt-2 ${labelClass}`}>
+              <BrandsPixAttribution variant="inline" tone="dark" />
+            </div>
           </div>
         }
       />
