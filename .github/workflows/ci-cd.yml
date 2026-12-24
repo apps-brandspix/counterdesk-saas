@@ -196,38 +196,29 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Start ephemeral MongoDB 7 replica set (if TEST_MONGODB_URI not set)
-        if: ${{ secrets.TEST_MONGODB_URI == '' }}
+      - name: Configure MongoDB for CI tests
         shell: bash
+        env:
+          TEST_MONGODB_URI: ${{ secrets.TEST_MONGODB_URI }}
         run: |
-          docker run -d --name mongo-ci -p 27017:27017 mongo:7 --replSet rs0 --bind_ip_all
-          node -e '
-            const { MongoClient } = require("mongodb");
-            (async () => {
-              const deadline = Date.now() + 60000;
-              while (Date.now() < deadline) {
-                const client = new MongoClient("mongodb://127.0.0.1:27017/?directConnection=true", { serverSelectionTimeoutMS: 2000 });
-                try {
-                  await client.connect();
-                  await client.db("admin").command({ replSetInitiate: { _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] } });
-                  console.log("MongoDB 7 replica set initialized.");
-                  await client.close();
-                  process.exit(0);
-                } catch (e) {
-                  await client.close().catch(() => {});
-                  await new Promise((r) => setTimeout(r, 1500));
-                }
-              }
-              console.error("Timed out waiting for MongoDB CI container");
-              process.exit(1);
-            })();
-          '
-          echo "MONGODB_URI=mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true" >> "$GITHUB_ENV"
-
-      - name: Use configured TEST_MONGODB_URI
-        if: ${{ secrets.TEST_MONGODB_URI != '' }}
-        shell: bash
-        run: echo "MONGODB_URI=${{ secrets.TEST_MONGODB_URI }}" >> "$GITHUB_ENV"
+          if [ -n "$TEST_MONGODB_URI" ]; then
+            echo "Using configured TEST_MONGODB_URI"
+            echo "MONGODB_URI=$TEST_MONGODB_URI" >> "$GITHUB_ENV"
+          else
+            docker run -d --name mongo-ci -p 27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+            for i in $(seq 1 30); do
+              if docker exec mongo-ci mongosh --quiet --eval "try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: '127.0.0.1:27017' }] }).ok }" >/dev/null 2>&1; then
+                echo "MongoDB 7 replica set initialized."
+                break
+              fi
+              if [ "$i" = "30" ]; then
+                echo "Timed out waiting for MongoDB CI container"
+                exit 1
+              fi
+              sleep 2
+            done
+            echo "MONGODB_URI=mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true" >> "$GITHUB_ENV"
+          fi
 
       - name: Run tests
         run: pnpm test
@@ -531,9 +522,21 @@ jobs:
               body,
             });
 
+      - name: Check optional Gmail secret
+        id: mail_check
+        shell: bash
+        env:
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+        run: |
+          if [ -n "$GMAIL_APP_PASSWORD" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Send optional HTML email report to apps.brandspix@gmail.com
         if: |
-          secrets.GMAIL_APP_PASSWORD != '' &&
+          steps.mail_check.outputs.enabled == 'true' &&
           (github.event_name == 'push' || inputs.send_email == true)
         uses: dawidd6/action-send-mail@v3
         with:
