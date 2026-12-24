@@ -495,7 +495,7 @@ export class TenantAuthService {
       role: inv.role,
       email: inv.email,
       phone: inv.phone,
-      business_name: tenant?.business_name ?? 'Counter Desk Workspace',
+      business_name: tenant?.business_name ?? 'ServiceCard Workspace',
     };
   }
 

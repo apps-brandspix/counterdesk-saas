@@ -1,4 +1,4 @@
-# Counter Desk SaaS
+# ServiceCard by BrandsPix
 
 Multi-tenant SaaS for appointment-based businesses (mobile repair shops, clinics, beauty parlours, and other service shops).
 

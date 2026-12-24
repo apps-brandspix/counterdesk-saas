@@ -229,7 +229,7 @@ async function main() {
   const shutdown = async () => {
     if (shuttingDown) return;
     shuttingDown = true;
-    console.log('\n[start] Shutting down Counter Desk SaaS...');
+    console.log('\n[start] Shutting down ServiceCard by BrandsPix...');
     for (const c of children) {
       killTree(c.pid);
     }
@@ -297,7 +297,7 @@ async function main() {
   }
 
   console.log('\n============================================================');
-  console.log(' Counter Desk SaaS — Separate Origins');
+  console.log(' ServiceCard by BrandsPix — Separate Origins');
   console.log('------------------------------------------------------------');
   console.log(` REST API:         ${apiOrigin}`);
   console.log(` Tenant App:       ${tenantOrigin}`);

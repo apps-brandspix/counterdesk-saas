@@ -111,6 +111,10 @@ export default function MasterTenantDetailPage() {
     if (!detail) {
       return;
     }
+    if (!TENANT_APP_URL) {
+      setError('NEXT_PUBLIC_TENANT_ORIGIN is not configured for impersonation links.');
+      return;
+    }
     setError(null);
     try {
       const res = await authedFetch<{ access_token: string; expires_at: string }>(
@@ -118,7 +122,7 @@ export default function MasterTenantDetailPage() {
         { method: 'POST', body: { reason: impReason } },
       );
       setImpLink(
-        `${TENANT_APP_URL}/app/impersonate#token=${encodeURIComponent(res.access_token)}&expires=${encodeURIComponent(res.expires_at)}`,
+        `${TENANT_APP_URL}/impersonate#token=${encodeURIComponent(res.access_token)}&expires=${encodeURIComponent(res.expires_at)}`,
       );
       setImpReason('');
       await load();

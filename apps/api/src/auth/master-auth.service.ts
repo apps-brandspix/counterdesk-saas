@@ -96,7 +96,7 @@ export class MasterAuthService {
       .updateOne({ _id: auth.userId }, { $set: { totp_secret: secret, updated_at: new Date() } });
     return {
       secret,
-      otpauth_uri: buildTotpUri(auth.email, 'CounterDesk Master', secret),
+      otpauth_uri: buildTotpUri(auth.email, 'ServiceCard Master', secret),
     };
   }
 

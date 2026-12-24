@@ -1,10 +1,10 @@
 'use client';
 
 import React, { Suspense, useEffect } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronRight, Store, Wrench } from 'lucide-react';
+import { ServiceCardLogo } from '@counterdesk/ui';
 import { useAuth } from '../../lib/auth-context';
 import { getHomeRouteForRole, isSafeNextPath } from '../../lib/role-routing';
 import { OwnerAuthPortal, type OwnerPortalTab } from '../../components/auth/owner-auth-portal';
@@ -29,21 +29,22 @@ function AccountSelectionSimple({ nextPath }: { nextPath: string | null }) {
     <main className="flex min-h-[100dvh] flex-col bg-[var(--cd-bg)] text-[var(--cd-text)] min-[600px]:items-center min-[600px]:justify-center min-[600px]:px-6 min-[600px]:py-8">
       <div className="flex w-full flex-1 flex-col min-[600px]:max-w-[560px] min-[600px]:flex-none min-[600px]:overflow-hidden min-[600px]:rounded-[32px] min-[600px]:border min-[600px]:border-[var(--cd-border)] min-[600px]:bg-[var(--cd-surface)] min-[600px]:shadow-[0_20px_48px_-18px_rgba(74,48,28,0.16),0_4px_12px_-4px_rgba(74,48,28,0.08)] lg:grid lg:h-[600px] lg:max-w-[960px] lg:grid-cols-2">
         <section
-          aria-label="Counter Desk overview"
+          aria-label="ServiceCard by BrandsPix overview"
           className="relative flex h-[43dvh] min-h-[260px] items-center justify-center overflow-hidden bg-[var(--cd-orange)] px-6 pt-6 pb-12 min-[600px]:h-[290px] min-[600px]:px-8 min-[600px]:pt-7 lg:h-full lg:min-h-0 lg:p-10"
         >
           <LoginHeroBackdrop className="pointer-events-none absolute inset-0 h-full w-full" />
 
-          <div className="relative z-10 flex w-full max-w-[230px] items-center justify-center rounded-[24px] bg-white px-5 py-4 shadow-[0_16px_36px_-12px_rgba(154,46,4,0.3)] min-[600px]:max-w-[260px] lg:max-w-[320px] lg:rounded-[28px] lg:px-7 lg:py-6">
-            <Image
-              src="/counterdesk-logo.png"
-              alt="Counter Desk — Business Management Platform for Repair, Clinics, Parlours, and More"
-              width={1062}
-              height={740}
-              priority
-              unoptimized
-              className="h-auto w-full select-none object-contain"
-            />
+          <div className="relative z-10 flex w-full max-w-[270px] flex-col items-center justify-center gap-3 rounded-[24px] bg-white px-6 py-5 text-center shadow-[0_16px_36px_-12px_rgba(154,46,4,0.3)] min-[600px]:max-w-[300px] lg:max-w-[340px] lg:rounded-[28px] lg:px-8 lg:py-7">
+            <ServiceCardLogo size="lg" tone="light" align="left" />
+            <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-[#ECE7DF] pt-2.5 text-[11px] font-semibold text-[#5C665E]">
+              <span>Repair</span>
+              <span aria-hidden="true">·</span>
+              <span>Clinics</span>
+              <span aria-hidden="true">·</span>
+              <span>Parlours</span>
+              <span aria-hidden="true">·</span>
+              <span>More</span>
+            </div>
           </div>
         </section>
 
@@ -52,10 +53,13 @@ function AccountSelectionSimple({ nextPath }: { nextPath: string | null }) {
         >
           <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col gap-3.5 min-[600px]:gap-4 lg:flex-none lg:gap-5">
             <header className="space-y-1">
-              <h1 className="font-[family-name:var(--cd-font-display)] text-[26px] font-extrabold leading-tight tracking-tight text-[var(--cd-text)] sm:text-[30px]">
-                Counter Desk
+              <h1 className="font-[family-name:var(--cd-font-display)] text-[28px] font-extrabold leading-none tracking-tight text-[var(--cd-text)] sm:text-[32px]">
+                ServiceCard
+                <span className="mt-1 block font-[family-name:var(--cd-font-sans)] text-xs font-medium tracking-wide text-[var(--cd-text-muted)]">
+                  by BrandsPix
+                </span>
               </h1>
-              <p className="text-sm leading-relaxed text-[var(--cd-text-muted)]">
+              <p className="pt-1 text-sm leading-relaxed text-[var(--cd-text-muted)]">
                 Appointments, customers, and service cards for your shop.
               </p>
             </header>
@@ -127,7 +131,7 @@ function AccountSelectionSimple({ nextPath }: { nextPath: string | null }) {
             </div>
 
             <footer className="mt-auto pt-1 text-center text-xs text-[var(--cd-text-muted)] lg:mt-0">
-              Counter Desk · BrandsPix · 2026
+              ServiceCard by BrandsPix · 2026
             </footer>
           </div>
         </section>

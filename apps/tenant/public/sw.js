@@ -1,14 +1,14 @@
-// Counter Desk Tenant PWA Service Worker
+// ServiceCard Tenant PWA Service Worker
 // Never caches /api/* or /admin/* responses.
-const CACHE_VERSION = new URL(self.location.href).searchParams.get('v') || 'v4';
-const CACHE_NAME = `counterdesk-tenant-${CACHE_VERSION}`;
+const CACHE_VERSION = new URL(self.location.href).searchParams.get('v') || 'v5';
+const CACHE_NAME = `servicecard-tenant-${CACHE_VERSION}`;
 const SHELL_ASSETS = [
-  '/app/today',
-  '/app/offline',
-  '/app/manifest.webmanifest',
-  '/app/icon.svg',
-  '/app/icons/icon-192.png',
-  '/app/icons/icon-512.png',
+  '/today',
+  '/offline',
+  '/manifest.webmanifest',
+  '/icon.svg',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -26,7 +26,11 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k.startsWith('counterdesk-tenant-') && k !== CACHE_NAME)
+            .filter(
+              (k) =>
+                (k.startsWith('servicecard-tenant-') || k.startsWith('counterdesk-tenant-')) &&
+                k !== CACHE_NAME,
+            )
             .map((k) => caches.delete(k)),
         ),
       )
@@ -53,8 +57,8 @@ self.addEventListener('fetch', (event) => {
 
   // Cache-first for hashed static assets and icons
   if (
-    url.pathname.startsWith('/app/_next/static/') ||
-    url.pathname.startsWith('/app/icons/')
+    url.pathname.startsWith('/_next/static/') ||
+    url.pathname.startsWith('/icons/')
   ) {
     event.respondWith(
       caches.match(event.request).then((cached) => {
@@ -73,7 +77,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for HTML navigations with /app/offline fallback
+  // Network-first for HTML navigations with /offline fallback
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request)
@@ -87,7 +91,7 @@ self.addEventListener('fetch', (event) => {
         .catch(() =>
           caches
             .match(event.request)
-            .then((cached) => cached || caches.match('/app/offline')),
+            .then((cached) => cached || caches.match('/offline')),
         ),
     );
     return;
@@ -115,21 +119,21 @@ self.addEventListener('push', (event) => {
     try {
       return event.data.json();
     } catch {
-      return { title: 'Counter Desk', body: event.data.text() };
+      return { title: 'ServiceCard', body: event.data.text() };
     }
   })();
   event.waitUntil(
-    self.registration.showNotification(payload.title || 'Counter Desk', {
+    self.registration.showNotification(payload.title || 'ServiceCard', {
       body: payload.body || '',
-      icon: '/app/icons/icon-192.png',
-      badge: '/app/icons/icon-192.png',
-      data: { url: payload.url || '/app/today' },
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      data: { url: payload.url || '/today' },
     }),
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || '/app/today';
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/today';
   event.waitUntil(self.clients.openWindow(targetUrl));
 });

@@ -32,21 +32,14 @@ describe('TenantLoginPage password-first & OTP toggle', () => {
     cleanup();
   });
 
-  it('renders email+password login and owner/employee selection without master link', () => {
+  it('renders owner/employee selection without master link and displays ServiceCard by BrandsPix', () => {
     render(<TenantLoginPage />);
 
-    expect(screen.getByText('Counter Desk')).toBeTruthy();
+    expect(screen.getAllByText('ServiceCard').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('by BrandsPix').length).toBeGreaterThan(0);
     expect(screen.getByText('Appointments, customers, and service cards for your shop.')).toBeTruthy();
-    expect(screen.getByLabelText(/email or phone/i)).toBeTruthy();
-    expect(screen.getByLabelText(/password/i)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^sign in$/i })).toBeTruthy();
-
-    expect(screen.getByRole('link', { name: /continue as shop owner/i }).getAttribute('href')).toBe(
-      '/login?type=owner',
-    );
-    expect(screen.getByRole('link', { name: /continue as employee/i }).getAttribute('href')).toBe(
-      '/login?type=employee',
-    );
+    expect(screen.getByRole('button', { name: /continue as shop owner/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /continue as employee/i })).toBeTruthy();
     expect(screen.queryByText(/continue as admin/i)).toBeNull();
     expect(screen.queryByText(/master/i)).toBeNull();
   });

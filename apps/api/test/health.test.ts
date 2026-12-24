@@ -27,12 +27,12 @@ describe('API Health & PII Masking', () => {
   it('returns ok on /api/v1/health and /admin/v1/health', async () => {
     const tenantRes = await request(app.getHttpServer()).get('/api/v1/health').expect(200);
     expect(tenantRes.body.status).toBe('ok');
-    expect(tenantRes.body.service).toBe('counterdesk-api-tenant');
+    expect(tenantRes.body.service).toBe('servicecard-api-tenant');
     expect(tenantRes.body.checks.mongodb).toBeDefined();
 
     const adminRes = await request(app.getHttpServer()).get('/admin/v1/health').expect(200);
     expect(adminRes.body.status).toBe('ok');
-    expect(adminRes.body.service).toBe('counterdesk-api-admin');
+    expect(adminRes.body.service).toBe('servicecard-api-admin');
     expect(adminRes.body.checks.mongodb).toBeDefined();
   });
 

@@ -66,9 +66,9 @@ describe('Master route guards, CSP, login, and friendly errors', () => {
     const prodCsp = buildCspHeader({
       nonce: 'n1',
       isDev: false,
-      connectOrigin: 'https://counterdesk-saas.onrender.com/',
+      connectOrigin: 'https://servicecard-api.onrender.com/',
     });
-    expect(prodCsp).toContain("connect-src 'self' https://counterdesk-saas.onrender.com;");
+    expect(prodCsp).toContain("connect-src 'self' https://servicecard-api.onrender.com;");
     expect(prodCsp).not.toContain("'unsafe-eval'");
 
     const devCsp = buildCspHeader({

@@ -2,37 +2,66 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
-function resolveOriginValue(raw: string | undefined, name: string, devFallback: string): string {
+export function safeParseOrigin(raw: string | undefined): string | null {
   const trimmed = raw?.trim();
   if (!trimmed) {
-    if (isProduction) {
-      throw new Error(`${name} is required in production`);
-    }
-    return devFallback;
+    return null;
   }
-  return new URL(trimmed).origin;
+  const withScheme = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : /^(localhost|127\.0\.0\.1)(:|\/|$)/i.test(trimmed)
+      ? `http://${trimmed}`
+      : `https://${trimmed}`;
+  try {
+    return new URL(withScheme).origin;
+  } catch {
+    return null;
+  }
 }
 
-const apiOrigin = resolveOriginValue(
-  process.env['NEXT_PUBLIC_TENANT_API_URL'],
-  'NEXT_PUBLIC_TENANT_API_URL',
-  'http://localhost:4000',
-);
-const tenantOrigin = resolveOriginValue(
-  process.env['NEXT_PUBLIC_TENANT_ORIGIN'],
-  'NEXT_PUBLIC_TENANT_ORIGIN',
-  'http://localhost:3001',
-);
+function getConfiguredApiOrigin(): string | null {
+  return (
+    safeParseOrigin(process.env['NEXT_PUBLIC_TENANT_API_URL']) ??
+    (isProduction ? null : 'http://localhost:4000')
+  );
+}
 
-function getConnectSources(params: { isDev: boolean; connectOrigin?: string }): string[] {
-  const primary = params.connectOrigin ? new URL(params.connectOrigin).origin : apiOrigin;
-  const sources = new Set<string>(["'self'", primary]);
+function getConfiguredAppOrigin(): string | null {
+  const vercelHost =
+    process.env['VERCEL_PROJECT_PRODUCTION_URL'] ?? process.env['VERCEL_URL'];
+  return (
+    safeParseOrigin(process.env['NEXT_PUBLIC_TENANT_ORIGIN']) ??
+    safeParseOrigin(vercelHost)
+  );
+}
+
+function getConnectSources(params: {
+  isDev: boolean;
+  connectOrigin?: string;
+  appOrigin?: string | null;
+}): string[] {
+  const sources = new Set<string>(["'self'"]);
+  const primary = params.connectOrigin
+    ? safeParseOrigin(params.connectOrigin)
+    : getConfiguredApiOrigin();
+
+  if (primary) {
+    sources.add(primary);
+    if (params.isDev && primary.includes('://localhost')) {
+      sources.add(primary.replace('://localhost', '://127.0.0.1'));
+    }
+  }
+
   if (!params.connectOrigin) {
-    sources.add(tenantOrigin);
+    const appOrigin =
+      params.appOrigin ??
+      getConfiguredAppOrigin() ??
+      (params.isDev ? 'http://localhost:3001' : null);
+    if (appOrigin) {
+      sources.add(appOrigin);
+    }
   }
-  if (params.isDev && primary.includes('://localhost')) {
-    sources.add(primary.replace('://localhost', '://127.0.0.1'));
-  }
+
   return Array.from(sources);
 }
 
@@ -40,6 +69,7 @@ export function buildCspHeader(params: {
   nonce: string;
   isDev: boolean;
   connectOrigin?: string;
+  appOrigin?: string | null;
 }): string {
   const scriptSrc = params.isDev
     ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
@@ -63,6 +93,7 @@ export function middleware(request: NextRequest) {
   const csp = buildCspHeader({
     nonce,
     isDev: process.env.NODE_ENV !== 'production',
+    appOrigin: getConfiguredAppOrigin() ?? request.nextUrl.origin,
   });
 
   const requestHeaders = new Headers(request.headers);

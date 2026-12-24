@@ -1,7 +1,6 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -14,7 +13,7 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { Avatar, DockNav, ForbiddenState, IconButton, PillButton, SurfaceCard } from '@counterdesk/ui';
+import { Avatar, DockNav, ForbiddenState, IconButton, PillButton, ServiceCardMark, SurfaceCard } from '@counterdesk/ui';
 import { useMasterAuth } from '../lib/master-auth-context';
 import {
   buildMasterLoginRedirectUrl,
@@ -248,23 +247,16 @@ function MasterShellFrame({
               <div className="flex items-center gap-2.5">
                 <span
                   aria-hidden="true"
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[#f7f7f7] p-1.5 shadow-xs"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[14px] shadow-xs"
                 >
-                  <Image
-                    src="/counterdesk-mark.png"
-                    alt=""
-                    width={32}
-                    height={32}
-                    unoptimized
-                    className="h-full w-full object-contain"
-                  />
+                  <ServiceCardMark variant="burgundy" className="h-full w-full" />
                 </span>
                 <div className={`min-w-0 ${labelClass}`}>
                   <p className="truncate font-[family-name:var(--cd-font-display)] text-sm font-bold text-white">
-                    Counter Desk
+                    ServiceCard
                   </p>
-                  <p className="truncate text-[11px] text-[var(--cd-rail-muted)]">
-                    {config.realmLabel} · {roleLabel}
+                  <p className="truncate text-[10px] text-[var(--cd-rail-muted)]">
+                    by BrandsPix · {roleLabel}
                   </p>
                 </div>
               </div>

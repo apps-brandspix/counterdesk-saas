@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: servicecard-api
+    runtime: node
+    plan: starter
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @counterdesk/contracts build && pnpm --filter @counterdesk/api build
+    startCommand: pnpm --filter @counterdesk/api start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_DB_NAME
+        value: counterdesk
+      - key: GST_TAX_RATE_BPS
+        value: "1800"
+      - key: MONGODB_URI
+        sync: false
+      - key: TENANT_ORIGIN
+        sync: false
+      - key: MASTER_ORIGIN
+        sync: false
+      - key: JWT_TENANT_SECRET
+        sync: false
+      - key: JWT_MASTER_SECRET
+        sync: false
+      - key: OTP_HMAC_SECRET
+        sync: false
+      - key: CLINIC_ENCRYPTION_KEY
+        sync: false

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 const baseEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().optional(),
   API_PORT: z.coerce.number().int().positive().default(4000),
   MONGODB_URI: z.string().min(1),
   MONGODB_DB_NAME: z.string().min(1).default('counterdesk'),
@@ -57,7 +58,7 @@ export function validateEnv(config: Record<string, unknown>): AppEnv {
   }
   return {
     ...parsed.data,
-    TENANT_ORIGIN: parsed.data.TENANT_ORIGIN ?? 'http://localhost:3001',
-    MASTER_ORIGIN: parsed.data.MASTER_ORIGIN ?? 'http://localhost:3002',
+    TENANT_ORIGIN: (parsed.data.TENANT_ORIGIN ?? 'http://localhost:3001').replace(/\/+$/, ''),
+    MASTER_ORIGIN: (parsed.data.MASTER_ORIGIN ?? 'http://localhost:3002').replace(/\/+$/, ''),
   };
 }

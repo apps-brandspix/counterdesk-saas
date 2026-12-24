@@ -216,7 +216,7 @@ export default function MasterTenantsPage() {
             <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#F3D9D6]">
               business
             </span>{' '}
-            on Counter Desk
+            on ServiceCard
           </h2>
         </div>
         <AvatarStack

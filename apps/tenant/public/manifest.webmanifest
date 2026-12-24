@@ -1,36 +1,36 @@
 {
-  "id": "/app/",
-  "name": "Counter Desk",
-  "short_name": "Counter Desk",
-  "description": "Appointments, customers, and service cards for service businesses.",
+  "id": "/",
+  "name": "ServiceCard",
+  "short_name": "ServiceCard",
+  "description": "ServiceCard by BrandsPix — appointments, customers, and service cards for service businesses.",
   "lang": "en",
-  "start_url": "/app/today?source=pwa",
-  "scope": "/app/",
+  "start_url": "/today?source=pwa",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#f2f5f3",
   "theme_color": "#0e7a58",
   "categories": ["business", "productivity"],
   "icons": [
     {
-      "src": "/app/icons/icon-192.png",
+      "src": "/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/app/icons/icon-512.png",
+      "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/app/icons/icon-maskable-512.png",
+      "src": "/icons/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/app/icon.svg",
+      "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
@@ -40,14 +40,14 @@
     {
       "name": "New appointment",
       "short_name": "Appointment",
-      "url": "/app/bookings?new=1",
-      "icons": [{ "src": "/app/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "url": "/bookings?new=1",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "New service card",
       "short_name": "Card",
-      "url": "/app/cards?new=1",
-      "icons": [{ "src": "/app/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "url": "/cards?new=1",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

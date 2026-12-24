@@ -27,7 +27,7 @@ export { MONGO_CLIENT, MONGO_DB };
         const uri = config.get('MONGODB_URI', { infer: true });
         return new MongoClient(uri, {
           maxPoolSize: 10,
-          serverSelectionTimeoutMS: 5000,
+          serverSelectionTimeoutMS: 10000,
         });
       },
     },

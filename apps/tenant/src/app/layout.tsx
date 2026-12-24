@@ -40,11 +40,14 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Counter Desk',
-  description: 'Appointments, customers, and service cards.',
+  title: 'ServiceCard — by BrandsPix',
+  description: 'ServiceCard by BrandsPix — appointments, customers, and service cards.',
   manifest: '/manifest.webmanifest',
   icons: {
-    icon: '/icons/icon-192.png',
+    icon: [
+      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
     apple: '/icons/apple-touch-icon.png',
   },
 };

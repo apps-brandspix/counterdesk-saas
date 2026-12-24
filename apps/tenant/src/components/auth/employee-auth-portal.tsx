@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, KeyRound, UserCheck, Wrench } from 'lucide-react';
@@ -10,6 +9,7 @@ import {
   GlassChip,
   OverlapHeroCard,
   PillButton,
+  ServiceCardLogo,
   StatusPill,
   TiltedLabelTag,
 } from '@counterdesk/ui';
@@ -314,23 +314,8 @@ export function EmployeeAuthPortal({
       {/* Left Deep Charcoal / Orange-Tinted Employee Stage */}
       <section className="hidden flex-col justify-between bg-[#14231C] bg-[radial-gradient(circle_at_top_right,rgba(255,106,43,0.18),transparent_52%)] p-12 text-white lg:flex">
         <div>
-          <div className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/10 px-4 py-2 backdrop-blur-md">
-            <span
-              aria-hidden="true"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#f7f7f7] p-1 shadow-xs"
-            >
-              <Image
-                src="/counterdesk-mark.png"
-                alt=""
-                width={28}
-                height={28}
-                unoptimized
-                className="h-full w-full object-contain"
-              />
-            </span>
-            <p className="font-[family-name:var(--cd-font-display)] text-sm font-bold text-white">
-              Counter Desk Team
-            </p>
+          <div className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-4 py-2 backdrop-blur-md">
+            <ServiceCardLogo size="sm" tone="dark" realm="Team" />
           </div>
 
           <div className="mt-10">

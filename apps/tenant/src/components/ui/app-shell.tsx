@@ -1,7 +1,6 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -16,7 +15,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { canTenant } from '@counterdesk/contracts/permissions';
-import { Avatar, DockNav, ForbiddenState, IconButton, ModalDialog, PillButton, SurfaceCard } from '@counterdesk/ui';
+import { Avatar, DockNav, ForbiddenState, IconButton, ModalDialog, PillButton, ServiceCardMark, SurfaceCard } from '@counterdesk/ui';
 import { useAuth } from '../../lib/auth-context';
 import { formatCount } from '../../lib/format';
 import {
@@ -49,7 +48,7 @@ export function TenantShellProvider({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const router = useRouter();
   const { loading, wakingUp, bootError, retryBootstrap, me } = useAuth();
-  const [meta, setMeta] = useState<ShellMeta>({ active: false, title: 'Counter Desk' });
+  const [meta, setMeta] = useState<ShellMeta>({ active: false, title: 'ServiceCard' });
   const isExcluded =
     pathname === '/' ||
     SHELL_EXCLUDED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -327,23 +326,16 @@ function AppShellFrame({
                 <div className="flex items-center gap-2.5">
                   <span
                     aria-hidden="true"
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[#f7f7f7] p-1.5 shadow-xs"
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[14px] shadow-xs"
                   >
-                    <Image
-                      src="/counterdesk-mark.png"
-                      alt=""
-                      width={32}
-                      height={32}
-                      unoptimized
-                      className="h-full w-full object-contain"
-                    />
+                    <ServiceCardMark className="h-full w-full" />
                   </span>
                   <div className={`min-w-0 ${labelVisClass}`}>
                     <p className="truncate font-[family-name:var(--cd-font-display)] text-sm font-bold text-white">
-                      {tenant?.name ?? 'Counter Desk'}
+                      {tenant?.name ?? 'ServiceCard'}
                     </p>
-                    <p className="truncate text-[11px] text-[var(--cd-rail-muted)]">
-                      {workspaceConfig.badge}
+                    <p className="truncate text-[10px] text-[var(--cd-rail-muted)]">
+                      ServiceCard by BrandsPix · {workspaceConfig.badge}
                     </p>
                   </div>
                 </div>
@@ -507,7 +499,7 @@ function AppShellFrame({
                 <div className="mb-1.5 flex items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--cd-surface)] px-3 py-1 text-[11px] font-bold text-[var(--cd-accent-text)] shadow-[var(--cd-shadow-card)]">
                     <Sparkles className="h-3 w-3 text-[var(--cd-orange)]" aria-hidden="true" />
-                    {tenant?.name ?? 'Counter Desk'}
+                    {tenant?.name ?? 'ServiceCard'}
                   </span>
                   <span className="hidden items-center gap-1 rounded-full bg-[var(--cd-surface-peach)] px-2.5 py-1 font-mono text-[11px] font-bold text-[var(--cd-orange-text)] sm:inline-flex">
                     {workspaceConfig.subtitle}

@@ -115,7 +115,7 @@ export function InstallProvider({ children }: { children: React.ReactNode }) {
           className="fixed bottom-20 left-4 right-4 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-[var(--cd-radius-md)] border border-[var(--cd-border)] bg-[var(--cd-surface)] p-3.5 text-xs shadow-lg min-[900px]:bottom-4 min-[900px]:left-auto min-[900px]:right-4"
         >
           <div>
-            <p className="font-semibold text-[var(--cd-text)]">Install Counter Desk</p>
+            <p className="font-semibold text-[var(--cd-text)]">Install ServiceCard</p>
             <p className="text-[var(--cd-text-muted)]">
               {isIosSafari
                 ? 'Tap Share, then Add to Home Screen, then Add.'

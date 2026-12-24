@@ -24,7 +24,7 @@ import { MONGO_DB } from '../infra/infra.tokens.js';
 
 function buildMinimalInvoicePdf(invoice: InvoiceDoc, tenantName: string): Buffer {
   const lines = [
-    `Counter Desk Tax Invoice`,
+    `ServiceCard Tax Invoice`,
     `Invoice: ${invoice.invoice_number}`,
     `Customer: ${tenantName}`,
     `Subtotal (paise): ${invoice.amount_minor}`,
@@ -184,7 +184,7 @@ export class BillingService {
     const tenant = await this.db
       .collection<TenantDoc>(COLLECTIONS.TENANTS)
       .findOne({ _id: tenantId, deleted_at: null });
-    return buildMinimalInvoicePdf(invoice, tenant?.business_name ?? 'Counter Desk Tenant');
+    return buildMinimalInvoicePdf(invoice, tenant?.business_name ?? 'ServiceCard Tenant');
   }
 
   async processWebhook(params: {

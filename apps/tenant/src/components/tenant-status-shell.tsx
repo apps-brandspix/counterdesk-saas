@@ -7,8 +7,8 @@ export function TenantStatusShell() {
     <main className="mx-auto flex min-h-[100dvh] max-w-[1200px] flex-col gap-6 px-4 py-8">
       <header className="flex items-center justify-between border-b border-border pb-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-text">Counter Desk</h1>
-          <p className="text-sm text-muted">Tenant workspace application scaffold</p>
+          <h1 className="text-xl font-semibold tracking-tight text-text">ServiceCard</h1>
+          <p className="text-xs text-muted">by BrandsPix · Tenant workspace</p>
         </div>
         <span className="rounded-md border border-border bg-surface px-3 py-1 text-xs font-medium text-text">
           Phase 1 Ready

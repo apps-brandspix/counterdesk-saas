@@ -7,11 +7,11 @@ export class HealthController {
 
   @Get(['api', 'api/health', 'api/v1/health'])
   getTenantHealth() {
-    return this.health.check('counterdesk-api-tenant');
+    return this.health.check('servicecard-api-tenant');
   }
 
   @Get(['admin/v1/health', 'api/admin/v1/health'])
   getAdminHealth() {
-    return this.health.check('counterdesk-api-admin');
+    return this.health.check('servicecard-api-admin');
   }
 }

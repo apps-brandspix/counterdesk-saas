@@ -11,8 +11,8 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, { rawBody: true });
   const config = app.get<ConfigService<AppEnv, true>>(ConfigService);
 
-  const tenantOrigin = config.get('TENANT_ORIGIN', { infer: true });
-  const masterOrigin = config.get('MASTER_ORIGIN', { infer: true });
+  const tenantOrigin = config.get('TENANT_ORIGIN', { infer: true }).replace(/\/+$/, '');
+  const masterOrigin = config.get('MASTER_ORIGIN', { infer: true }).replace(/\/+$/, '');
   const allowedOrigins = Array.from(
     new Set(
       [tenantOrigin, masterOrigin].flatMap((origin) => {
@@ -36,9 +36,10 @@ async function bootstrap() {
   app.useGlobalFilters(new ApiExceptionFilter());
   app.enableShutdownHooks();
 
-  const port = config.get('API_PORT', { infer: true });
-  await app.listen(port);
-  Logger.log(`Counter Desk API listening on port ${port}`, 'Bootstrap');
+  const port =
+    config.get('PORT', { infer: true }) ?? config.get('API_PORT', { infer: true }) ?? 4000;
+  await app.listen(port, '0.0.0.0');
+  Logger.log(`ServiceCard API listening on port ${port}`, 'Bootstrap');
 }
 
 void bootstrap();

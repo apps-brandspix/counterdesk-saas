@@ -209,8 +209,9 @@ describe('Tenant route guards & role-to-nav mapping', () => {
       ),
     );
 
+    mockSearch = 'type=owner';
     render(<TenantLoginPage />);
-    fireEvent.change(screen.getByLabelText(/email or phone/i), {
+    fireEvent.change(screen.getByLabelText(/phone or email/i), {
       target: { value: 'staff@shop.local' },
     });
     fireEvent.change(screen.getByLabelText(/password/i), {
@@ -273,8 +274,9 @@ describe('Tenant route guards & role-to-nav mapping', () => {
       ),
     );
 
+    mockSearch = 'type=owner';
     render(<TenantLoginPage />);
-    fireEvent.change(screen.getByLabelText(/email or phone/i), {
+    fireEvent.change(screen.getByLabelText(/phone or email/i), {
       target: { value: 'deactivated@shop.local' },
     });
     fireEvent.change(screen.getByLabelText(/password/i), {

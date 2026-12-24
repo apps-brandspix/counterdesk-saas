@@ -4,7 +4,7 @@ import React from 'react';
 import styles from './login.module.css';
 
 /**
- * Decorative flat clouds and gentle twinkling sparkles framing the Counter Desk
+ * Decorative flat clouds and gentle twinkling sparkles framing the ServiceCard
  * logo inside the /login hero panel.
  */
 export function LoginHeroBackdrop({ className = '' }: { className?: string }) {

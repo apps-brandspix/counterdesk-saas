@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
-  title: Counter Desk SaaS API
+  title: ServiceCard by BrandsPix SaaS API
   version: 0.4.0
   description: >
-    Single OpenAPI 3 contract for Counter Desk SaaS (/api/v1 for tenants, /admin/v1 for platform staff).
+    Single OpenAPI 3 contract for ServiceCard by BrandsPix (/api/v1 for tenants, /admin/v1 for platform staff).
 servers:
   - url: http://localhost:4000
     description: Local API server

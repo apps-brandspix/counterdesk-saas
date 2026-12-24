@@ -1,31 +1,29 @@
 import type { PlatformCapability, PlatformRole } from '@counterdesk/contracts/permissions';
 
-function normalizeOrigin(raw: string | undefined, name: string, devFallback: string): string {
+function normalizeOrigin(raw: string | undefined, devFallback: string): string {
   const trimmed = raw?.trim();
   if (!trimmed) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error(`${name} is required in production`);
-    }
-    return devFallback;
+    return process.env.NODE_ENV === 'production' ? '' : devFallback;
   }
-  return trimmed.replace(/\/+$/, '');
+  const withScheme = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : /^(localhost|127\.0\.0\.1)(:|\/|$)/i.test(trimmed)
+      ? `http://${trimmed}`
+      : `https://${trimmed}`;
+  return withScheme.replace(/\/+$/, '');
 }
 
 export const MASTER_API_BASE_URL = normalizeOrigin(
   process.env['NEXT_PUBLIC_MASTER_API_URL'],
-  'NEXT_PUBLIC_MASTER_API_URL',
   'http://localhost:4000',
 );
 
-export const MASTER_APP_URL = normalizeOrigin(
-  process.env['NEXT_PUBLIC_MASTER_ORIGIN'],
-  'NEXT_PUBLIC_MASTER_ORIGIN',
-  'http://localhost:3002',
-);
+export const MASTER_APP_URL =
+  normalizeOrigin(process.env['NEXT_PUBLIC_MASTER_ORIGIN'], 'http://localhost:3002') ||
+  (typeof window !== 'undefined' ? window.location.origin : '');
 
 export const TENANT_APP_URL = normalizeOrigin(
   process.env['NEXT_PUBLIC_TENANT_ORIGIN'],
-  'NEXT_PUBLIC_TENANT_ORIGIN',
   'http://localhost:3001',
 );
 
@@ -33,6 +31,12 @@ export const DEFAULT_REQUEST_TIMEOUT_MS = 65_000;
 export const DEFAULT_SLOW_THRESHOLD_MS = 3_500;
 
 export function getMasterApiBaseUrl(): string {
+  if (!MASTER_API_BASE_URL) {
+    throw new MasterApiError(500, {
+      code: 'misconfigured_api_url',
+      message: 'NEXT_PUBLIC_MASTER_API_URL is not configured for this deployment.',
+    });
+  }
   return MASTER_API_BASE_URL;
 }
 

@@ -1,7 +1,6 @@
 'use client';
 
 import React, { Suspense, useEffect, useState } from 'react';
-import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import {
@@ -9,6 +8,7 @@ import {
   Input,
   OverlapHeroCard,
   PillButton,
+  ServiceCardLogo,
   SparkleDivider,
   TiltedLabelTag,
 } from '@counterdesk/ui';
@@ -147,23 +147,8 @@ function MasterLoginContent() {
       {/* Ref 3 Burgundy + Blush Editorial Stage */}
       <section className="relative hidden flex-col justify-between overflow-hidden bg-[#5C0E1D] bg-[radial-gradient(circle_at_top_right,rgba(243,217,214,0.2),transparent_55%)] p-12 text-white lg:flex">
         <div>
-          <div className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/10 px-4 py-2 backdrop-blur-md">
-            <span
-              aria-hidden="true"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#f7f7f7] p-1 shadow-xs"
-            >
-              <Image
-                src="/counterdesk-mark.png"
-                alt=""
-                width={28}
-                height={28}
-                unoptimized
-                className="h-full w-full object-contain"
-              />
-            </span>
-            <p className="font-[family-name:var(--cd-font-display)] text-sm font-bold text-white">
-              Counter Desk Master
-            </p>
+          <div className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-4 py-2 backdrop-blur-md">
+            <ServiceCardLogo size="sm" tone="burgundy" realm="Master" />
           </div>
 
           <div className="mt-10">
@@ -247,12 +232,15 @@ function MasterLoginContent() {
             <div className="mb-5 pb-2">
               <TiltedLabelTag tone="burgundy">Master Realm</TiltedLabelTag>
               <h1 className="mt-3 font-[family-name:var(--cd-font-display)] text-3xl font-extrabold text-[var(--cd-text)]">
-                Counter Desk{' '}
+                ServiceCard{' '}
                 <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[var(--cd-accent-text)]">
                   Master
                 </span>
+                <span className="mt-1 block font-[family-name:var(--cd-font-sans)] text-xs font-medium tracking-wide text-[var(--cd-text-muted)]">
+                  by BrandsPix
+                </span>
               </h1>
-              <p className="mt-1 text-xs text-[var(--cd-text-muted)]">
+              <p className="mt-1.5 text-xs text-[var(--cd-text-muted)]">
                 Platform staff sign-in · TOTP MFA required
               </p>
             </div>

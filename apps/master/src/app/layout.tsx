@@ -38,10 +38,13 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Counter Desk Master',
-  description: 'Platform governance & operations console.',
+  title: 'ServiceCard Master — by BrandsPix',
+  description: 'ServiceCard by BrandsPix platform governance & operations console.',
   icons: {
-    icon: '/icons/icon-192.png',
+    icon: [
+      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
     apple: '/icons/apple-touch-icon.png',
   },
 };
