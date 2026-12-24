@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toCsv } from '@counterdesk/contracts/domain';
+import { canPlatform } from '@counterdesk/contracts/permissions';
 import {
   createColumnHelper,
   getCoreRowModel,
@@ -12,7 +13,9 @@ import {
   Avatar,
   AvatarStack,
   Button,
+  Input,
   ListCard,
+  ModalDialog,
   PillButton,
   PillSearchBar,
   Select,
@@ -56,14 +59,25 @@ export default function MasterTenantsPage() {
   const [status, setStatus] = useState('all');
   const [plan, setPlan] = useState('all');
   const [businessType, setBusinessType] = useState('all');
-  const [planOptions, setPlanOptions] = useState<Array<{ code: string; name: string }>>([]);
-  const [typeOptions, setTypeOptions] = useState<Array<{ key: string; label: string }>>([]);
+  const [planOptions, setPlanOptions] = useState<Array<{ key: string; name: string }>>([]);
+  const [typeOptions, setTypeOptions] = useState<Array<{ key: string; name: string }>>([]);
   const [rows, setRows] = useState<TenantRow[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  // Create shop modal
+  const [createOpen, setCreateOpen] = useState(false);
+  const [bizName, setBizName] = useState('');
+  const [bizType, setBizType] = useState('repair');
+  const [ownerName, setOwnerName] = useState('');
+  const [ownerEmail, setOwnerEmail] = useState('');
+  const [ownerPhone, setOwnerPhone] = useState('');
+  const [ownerPassword, setOwnerPassword] = useState('');
+  const [planKey, setPlanKey] = useState('growth');
+  const [creating, setCreating] = useState(false);
 
   const tenantsBasePath = me
     ? getMasterWorkspaceLinks(me.platform_user.role).tenants
@@ -108,10 +122,10 @@ export default function MasterTenantsPage() {
     if (!me) {
       return;
     }
-    void authedFetch<{ items: Array<{ code: string; name: string }> }>('/admin/v1/plans')
+    void authedFetch<{ items: Array<{ key: string; name: string }> }>('/admin/v1/plans')
       .then((res) => setPlanOptions(res.items))
       .catch(() => undefined);
-    void authedFetch<{ items: Array<{ key: string; label: string }> }>('/admin/v1/business-types')
+    void authedFetch<{ items: Array<{ key: string; name: string }> }>('/admin/v1/business-types')
       .then((res) => setTypeOptions(res.items))
       .catch(() => undefined);
   }, [me, authedFetch]);
@@ -138,7 +152,7 @@ export default function MasterTenantsPage() {
         if (debouncedQ) params.set('q', debouncedQ);
         if (status !== 'all') params.set('status', status);
         if (plan !== 'all') params.set('plan', plan);
-        if (businessType !== 'all') params.set('business_type', businessType);
+        if (businessType !== 'all') params.set('type', businessType);
         if (cursor) params.set('cursor', cursor);
 
         const res = await authedFetch<{ items: TenantRow[]; next_cursor: string | null }>(
@@ -198,13 +212,53 @@ export default function MasterTenantsPage() {
     URL.revokeObjectURL(url);
   };
 
+  const canCreateTenant = me ? canPlatform(me.platform_user.role, 'tenants.edit') : false;
+
+  const handleCreateTenant = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreating(true);
+    setError(null);
+    try {
+      await authedFetch('/admin/v1/tenants', {
+        method: 'POST',
+        body: {
+          business_name: bizName.trim(),
+          business_type_key: bizType,
+          owner_name: ownerName.trim(),
+          owner_email: ownerEmail.trim() || undefined,
+          owner_phone: ownerPhone.trim() || undefined,
+          owner_password: ownerPassword || undefined,
+          plan_key: planKey,
+        },
+      });
+      setCreateOpen(false);
+      setBizName('');
+      setOwnerName('');
+      setOwnerEmail('');
+      setOwnerPhone('');
+      setOwnerPassword('');
+      await loadTenants();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to create shop');
+    } finally {
+      setCreating(false);
+    }
+  };
+
   return (
     <MasterShell
-      title="Tenants"
+      title="Shops"
       primaryAction={
-        <PillButton variant="burgundy" withArrow onClick={exportCsv}>
-          Export CSV
-        </PillButton>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" onClick={exportCsv}>
+            Export CSV
+          </Button>
+          {canCreateTenant ? (
+            <PillButton variant="burgundy" withArrow onClick={() => setCreateOpen(true)}>
+              New Shop
+            </PillButton>
+          ) : null}
+        </div>
       }
     >
       {/* Ref 3 Burgundy + Blush Directory Hero */}
@@ -255,7 +309,7 @@ export default function MasterTenantsPage() {
         >
           <option value="all">Plan: All</option>
           {planOptions.map((p) => (
-            <option key={p.code} value={p.code}>
+            <option key={p.key} value={p.key}>
               {p.name}
             </option>
           ))}
@@ -269,7 +323,7 @@ export default function MasterTenantsPage() {
           <option value="all">Type: All</option>
           {typeOptions.map((t) => (
             <option key={t.key} value={t.key}>
-              {t.label}
+              {t.name}
             </option>
           ))}
         </Select>
@@ -332,6 +386,77 @@ export default function MasterTenantsPage() {
           </Button>
         </div>
       ) : null}
+
+      <ModalDialog open={createOpen} title="Create Shop Workspace" onClose={() => setCreateOpen(false)}>
+        <form onSubmit={handleCreateTenant} className="flex flex-col gap-3">
+          <Input
+            required
+            value={bizName}
+            onChange={(e) => setBizName(e.target.value)}
+            placeholder="Business name (e.g. Sri Mobile Care)"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <Select value={bizType} onChange={(e) => setBizType(e.target.value)}>
+              {typeOptions.length ? (
+                typeOptions.map((t) => (
+                  <option key={t.key} value={t.key}>
+                    {t.name}
+                  </option>
+                ))
+              ) : (
+                <>
+                  <option value="repair">Repair Shop</option>
+                  <option value="clinic">Clinic</option>
+                  <option value="parlour">Parlour</option>
+                  <option value="other">Other</option>
+                </>
+              )}
+            </Select>
+            <Select value={planKey} onChange={(e) => setPlanKey(e.target.value)}>
+              {planOptions.length ? (
+                planOptions.map((p) => (
+                  <option key={p.key} value={p.key}>
+                    {p.name}
+                  </option>
+                ))
+              ) : (
+                <>
+                  <option value="starter">Starter</option>
+                  <option value="growth">Growth</option>
+                  <option value="pro">Pro</option>
+                </>
+              )}
+            </Select>
+          </div>
+          <Input
+            required
+            value={ownerName}
+            onChange={(e) => setOwnerName(e.target.value)}
+            placeholder="Owner full name"
+          />
+          <Input
+            type="email"
+            value={ownerEmail}
+            onChange={(e) => setOwnerEmail(e.target.value)}
+            placeholder="Owner email (optional if phone set)"
+          />
+          <Input
+            value={ownerPhone}
+            onChange={(e) => setOwnerPhone(e.target.value)}
+            placeholder="Owner phone (optional if email set)"
+          />
+          <Input
+            type="password"
+            minLength={8}
+            value={ownerPassword}
+            onChange={(e) => setOwnerPassword(e.target.value)}
+            placeholder="Initial password (min 8 chars, optional)"
+          />
+          <PillButton type="submit" variant="burgundy" disabled={creating}>
+            {creating ? 'Creating shop...' : 'Create shop'}
+          </PillButton>
+        </form>
+      </ModalDialog>
     </MasterShell>
   );
 }

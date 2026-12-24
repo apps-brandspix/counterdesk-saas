@@ -86,9 +86,16 @@ describe('Master route guards, CSP, login, and friendly errors', () => {
     expect(buildMasterLoginRedirectUrl('/tenants/123')).toBe('/login?next=%2Ftenants%2F123');
 
     for (const role of ['super_admin', 'support', 'finance'] as const) {
-      expect(getMasterHomeRoute(role)).toBe('/tenants');
+      expect(getMasterHomeRoute(role)).toBe('/overview');
+      expect(canAccessMasterRoute(role, '/overview')).toBe(true);
       expect(canAccessMasterRoute(role, '/tenants')).toBe(true);
-      expect(getMasterWorkspaceConfig(role).nav.map((i) => i.href)).toEqual(['/tenants']);
+      expect(getMasterWorkspaceConfig(role).nav.map((i) => i.href)).toEqual([
+        '/overview',
+        '/tenants',
+        '/billing',
+        '/platform',
+        '/team',
+      ]);
     }
   });
 
@@ -115,7 +122,7 @@ describe('Master route guards, CSP, login, and friendly errors', () => {
     expect(screen.queryByText('Secret tenant detail')).toBeNull();
   });
 
-  it('redirects logged-in master admin visiting /login to /tenants', () => {
+  it('redirects logged-in master admin visiting /login to /overview', () => {
     mockUseMasterAuth.mockReturnValue({
       loading: false,
       wakingUp: false,
@@ -125,7 +132,7 @@ describe('Master route guards, CSP, login, and friendly errors', () => {
     });
 
     render(<MasterLoginPage />);
-    expect(mockReplace).toHaveBeenCalledWith('/tenants');
+    expect(mockReplace).toHaveBeenCalledWith('/overview');
   });
 
   it('logs in via /admin/v1/auth/login and shows friendly errors on invalid credentials or network failure', async () => {
@@ -193,7 +200,89 @@ describe('Master route guards, CSP, login, and friendly errors', () => {
         accessToken: 'm-acc',
         refreshToken: 'm-ref',
       });
-      expect(mockReplace).toHaveBeenCalledWith('/tenants');
+      expect(mockReplace).toHaveBeenCalledWith('/overview');
+    });
+  });
+
+  it('guides first-time admin through mandatory TOTP QR setup and 8 recovery codes', async () => {
+    const setSessionTokens = vi.fn().mockResolvedValue(makeMasterMe('super_admin'));
+    mockUseMasterAuth.mockReturnValue({
+      loading: false,
+      wakingUp: false,
+      me: null,
+      setSessionTokens,
+      logout: vi.fn(),
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              mfa_required: true,
+              mfa_setup_required: true,
+              access_token: 'mfa-pending-1',
+              refresh_token: null,
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              secret: 'JBSWY3DPEHPK3PXP',
+              otpauth_uri: 'otpauth://totp/ServiceCard%20Master:admin@servicecard.app?secret=JBSWY3DPEHPK3PXP',
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              access_token: 'full-master-acc',
+              refresh_token: 'full-master-ref',
+              recovery_codes: ['AAAA-1111', 'BBBB-2222', 'CCCC-3333', 'DDDD-4444', 'EEEE-5555', 'FFFF-6666', 'GGGG-7777', 'HHHH-8888'],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          ),
+        ),
+    );
+
+    render(<MasterLoginPage />);
+    fireEvent.change(screen.getByLabelText(/staff email/i), {
+      target: { value: 'admin@servicecard.app' },
+    });
+    fireEvent.change(screen.getByLabelText(/password/i), {
+      target: { value: 'StrongBootstrapPass123!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeTruthy();
+      expect(screen.getByAltText('TOTP authenticator QR code')).toBeTruthy();
+    });
+
+    fireEvent.change(screen.getByLabelText(/6-digit totp code/i), {
+      target: { value: '654321' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /verify mfa/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/save your 8 one-time recovery codes/i)).toBeTruthy();
+      expect(screen.getByText('AAAA-1111')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: /continue to master console/i }));
+
+    await waitFor(() => {
+      expect(setSessionTokens).toHaveBeenCalledWith({
+        accessToken: 'full-master-acc',
+        refreshToken: 'full-master-ref',
+      });
+      expect(mockReplace).toHaveBeenCalledWith('/overview');
     });
   });
 

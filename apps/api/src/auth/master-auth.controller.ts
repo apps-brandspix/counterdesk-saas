@@ -12,16 +12,31 @@ import { z } from 'zod';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import { RateLimit, RateLimitGuard } from '../common/guards/rate-limit.guard.js';
 import { MasterAuthGuard, type MasterRequest } from './guards/master-auth.guard.js';
+import { MasterMfaPendingGuard } from './guards/master-mfa-pending.guard.js';
 import { MasterAuthService } from './master-auth.service.js';
 
 const masterLoginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(6),
   totp_code: z.string().optional(),
+  recovery_code: z.string().optional(),
 });
 
-const mfaVerifySchema = z.object({
-  code: z.string().regex(/^\d{6}$/, 'TOTP code must be 6 digits'),
+const mfaVerifySchema = z
+  .object({
+    code: z
+      .string()
+      .regex(/^\d{6}$/, 'TOTP code must be 6 digits')
+      .optional(),
+    recovery_code: z.string().min(8).max(32).optional(),
+  })
+  .refine((v) => Boolean(v.code || v.recovery_code), {
+    message: 'TOTP code or recovery code is required',
+  });
+
+const changePasswordSchema = z.object({
+  current_password: z.string().min(6),
+  new_password: z.string().min(12, 'New password must be at least 12 characters'),
 });
 
 const refreshSchema = z.object({
@@ -49,19 +64,31 @@ export class MasterAuthController {
 
   @Post('auth/mfa/setup')
   @HttpCode(200)
-  @UseGuards(MasterAuthGuard)
+  @UseGuards(MasterMfaPendingGuard, RateLimitGuard)
+  @RateLimit({ max: 10, windowSec: 60, keyBy: 'ip' })
   setupMfa(@Req() req: MasterRequest) {
     return this.masterAuth.setupMfa(req.masterAuth!);
   }
 
   @Post('auth/mfa/verify')
   @HttpCode(200)
-  @UseGuards(MasterAuthGuard)
+  @UseGuards(MasterMfaPendingGuard, RateLimitGuard)
+  @RateLimit({ max: 10, windowSec: 60, keyBy: 'ip' })
   verifyMfa(
     @Req() req: MasterRequest,
     @Body(new ZodValidationPipe(mfaVerifySchema)) body: z.infer<typeof mfaVerifySchema>,
   ) {
-    return this.masterAuth.verifyMfa(req.masterAuth!, body.code);
+    return this.masterAuth.verifyMfa(req.masterAuth!, body, req.ip);
+  }
+
+  @Post('auth/change-password')
+  @HttpCode(200)
+  @UseGuards(MasterAuthGuard)
+  changePassword(
+    @Req() req: MasterRequest,
+    @Body(new ZodValidationPipe(changePasswordSchema)) body: z.infer<typeof changePasswordSchema>,
+  ) {
+    return this.masterAuth.changePassword(req.masterAuth!, body, req.ip);
   }
 
   @Post('auth/refresh')

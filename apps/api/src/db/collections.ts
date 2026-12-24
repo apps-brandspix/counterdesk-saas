@@ -161,6 +161,7 @@ export interface PlatformUserDoc {
   password_hash: string;
   totp_secret: string | null;
   totp_enabled: boolean;
+  mfa_recovery_hashes?: string[];
   failed_attempts: number;
   locked_until: Date | null;
   is_active: boolean;

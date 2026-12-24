@@ -2,12 +2,13 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { canPlatform } from '@counterdesk/contracts/permissions';
 import {
   Avatar,
   Button,
   Input,
+  Select,
   SplitSpecPanel,
   StatusPill,
   SurfaceCard,
@@ -22,53 +23,71 @@ import { getMasterWorkspaceLinks } from '../../../lib/master-routing';
 interface TenantDetailResponse {
   tenant: {
     id: string;
-    name: string;
+    business_name: string;
+    business_type_key: string;
     status: string;
-    business_type_label: string;
-    country_code: string;
+    timezone: string;
     currency: string;
+    phone: string | null;
     trial_ends_at: string | null;
-    owner_name: string;
-    owner_phone: string | null;
-    owner_email: string | null;
-    subscription_id: string | null;
-    plan_id: string | null;
-    plan_name: string | null;
-    billing_period: string | null;
-    current_period_end: string | null;
-    plan_limits: {
-      max_users?: number | null;
-      max_appointments_per_month?: number | null;
-      max_open_cards?: number | null;
-    } | null;
+    created_at: string;
   };
+  plan: { _id: string; key: string; name: string } | null;
+  subscription: {
+    current_period_end: string | null;
+    status: string;
+    gateway: string;
+  } | null;
+  limits: {
+    max_users: number | null;
+    max_appointments_per_month: number | null;
+    max_open_cards: number | null;
+  } | null;
   usage: { users: number; appointments_this_month: number; open_cards: number };
   users: Array<{
     user_id: string;
     name: string;
     role: string;
     status: string;
-    phone_e164: string | null;
+    phone: string | null;
     email: string | null;
   }>;
-  invoices: Array<{ id: string; number: string; total_minor: number; currency: string; status: string }>;
-  notes: Array<{ id: string; body: string; author_name: string; created_at: string }>;
-  audit_trail: Array<{ id: string; action: string; actor_type: string; created_at: string }>;
+  invoices: Array<{
+    _id: string;
+    invoice_number: string;
+    total_minor: number;
+    currency: string;
+    status: string;
+  }>;
+  audit_trail: Array<{
+    _id: string;
+    action: string;
+    actor_type: string;
+    metadata?: Record<string, unknown>;
+    created_at: string;
+  }>;
 }
 
 export default function MasterTenantDetailPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const { me, authedFetch } = useMasterAuth();
   const [detail, setDetail] = useState<TenantDetailResponse | null>(null);
+  const [plans, setPlans] = useState<Array<{ key: string; name: string }>>([]);
+  const [selectedPlanKey, setSelectedPlanKey] = useState('');
+  const [selectedStatus, setSelectedStatus] = useState('');
+
   const [noteBody, setNoteBody] = useState('');
   const [impReason, setImpReason] = useState('');
   const [impLink, setImpLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+
   const [extendOpen, setExtendOpen] = useState(false);
   const [extendDays, setExtendDays] = useState('7');
   const [suspendOpen, setSuspendOpen] = useState(false);
   const [suspendReason, setSuspendReason] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -76,10 +95,18 @@ export default function MasterTenantDetailPage() {
       return;
     }
     try {
-      const res = await authedFetch<TenantDetailResponse>(`/admin/v1/tenants/${params.id}`);
+      const [res, plansRes] = await Promise.all([
+        authedFetch<TenantDetailResponse>(`/admin/v1/tenants/${params.id}`),
+        authedFetch<{ items: Array<{ key: string; name: string }> }>('/admin/v1/plans').catch(
+          () => ({ items: [] }),
+        ),
+      ]);
       setDetail(res);
+      setPlans(plansRes.items);
+      setSelectedPlanKey(res.plan?.key ?? '');
+      setSelectedStatus(res.tenant.status);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load tenant');
+      setError(err instanceof Error ? err.message : 'Failed to load shop');
     }
   }, [me, params.id, authedFetch]);
 
@@ -87,12 +114,17 @@ export default function MasterTenantDetailPage() {
     void load();
   }, [load]);
 
-  const handleAction = async (path: string, body?: unknown, successMsg?: string) => {
+  const handleAction = async (
+    path: string,
+    body?: unknown,
+    successMsg?: string,
+    method: 'POST' | 'PATCH' | 'DELETE' = 'POST',
+  ) => {
     setError(null);
     setMessage(null);
     setActionBusy(true);
     try {
-      await authedFetch(path, { method: 'POST', body });
+      await authedFetch(path, { method, body });
       if (successMsg) {
         setMessage(successMsg);
       }
@@ -132,16 +164,18 @@ export default function MasterTenantDetailPage() {
   };
 
   const role = me?.platform_user.role;
+  const ownerUser = detail?.users.find((u) => u.role === 'owner') ?? detail?.users[0];
+  const notes = (detail?.audit_trail ?? []).filter((a) => a.action === 'admin.tenant.note_added');
 
   return (
     <MasterShell
-      title={detail?.tenant.name ?? 'Tenant detail'}
+      title={detail?.tenant.business_name ?? 'Shop detail'}
       primaryAction={
         <Link
           href={role ? getMasterWorkspaceLinks(role).tenants : '/tenants'}
           className="text-sm text-[var(--cd-text-muted)]"
         >
-          Back to tenants
+          Back to shops
         </Link>
       }
     >
@@ -174,20 +208,20 @@ export default function MasterTenantDetailPage() {
       ) : null}
 
       {!detail || !role ? (
-        <p className="text-sm text-[var(--cd-text-muted)]">Loading tenant...</p>
+        <p className="text-sm text-[var(--cd-text-muted)]">Loading shop...</p>
       ) : (
         <SplitSpecPanel
           spec={
             <SurfaceCard tone="dark" className="flex flex-col gap-5 p-6">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-3">
-                  <Avatar name={detail.tenant.name} />
+                  <Avatar name={detail.tenant.business_name} />
                   <div className="min-w-0">
                     <h2 className="truncate font-[family-name:var(--cd-font-display)] text-lg font-bold text-white">
-                      {detail.tenant.name}
+                      {detail.tenant.business_name}
                     </h2>
                     <p className="text-xs text-[#6ee7b7]">
-                      {detail.tenant.plan_name ?? 'Trial'} · {detail.tenant.status}
+                      {detail.plan?.name ?? 'Trial'} · {detail.tenant.status}
                     </p>
                   </div>
                 </div>
@@ -198,15 +232,19 @@ export default function MasterTenantDetailPage() {
 
               <div className="rounded-[18px] border border-white/10 bg-white/5 p-3.5 text-xs">
                 <p className="text-[11px] uppercase tracking-wider text-white/60">Owner</p>
-                <p className="mt-1 text-sm font-semibold text-white">{detail.tenant.owner_name}</p>
+                <p className="mt-1 text-sm font-semibold text-white">
+                  {ownerUser?.name ?? 'Owner'}
+                </p>
                 <p className="font-mono text-white/75">
-                  {detail.tenant.owner_phone ?? detail.tenant.owner_email}
+                  {ownerUser?.phone ?? ownerUser?.email ?? detail.tenant.phone ?? '—'}
                 </p>
                 <p className="mt-2 text-white/60">
                   Period ends{' '}
-                  {detail.tenant.current_period_end
-                    ? String(detail.tenant.current_period_end).slice(0, 10)
-                    : '—'}
+                  {detail.subscription?.current_period_end
+                    ? String(detail.subscription.current_period_end).slice(0, 10)
+                    : detail.tenant.trial_ends_at
+                      ? String(detail.tenant.trial_ends_at).slice(0, 10)
+                      : '—'}
                 </p>
               </div>
 
@@ -215,19 +253,69 @@ export default function MasterTenantDetailPage() {
                 <UsageBar
                   label="Users"
                   used={detail.usage.users}
-                  limit={detail.tenant.plan_limits?.max_users ?? null}
+                  limit={detail.limits?.max_users ?? null}
                 />
                 <UsageBar
                   label="Appointments (mo)"
                   used={detail.usage.appointments_this_month}
-                  limit={detail.tenant.plan_limits?.max_appointments_per_month ?? null}
+                  limit={detail.limits?.max_appointments_per_month ?? null}
                 />
                 <UsageBar
                   label="Open cards"
                   used={detail.usage.open_cards}
-                  limit={detail.tenant.plan_limits?.max_open_cards ?? null}
+                  limit={detail.limits?.max_open_cards ?? null}
                 />
               </div>
+
+              {canPlatform(role, 'tenants.edit') ? (
+                <div className="flex flex-col gap-2 rounded-[18px] border border-white/10 bg-white/5 p-3.5 text-xs">
+                  <p className="text-[11px] uppercase tracking-wider text-white/60">
+                    Plan &amp; Status
+                  </p>
+                  <Select
+                    aria-label="Shop plan"
+                    value={selectedPlanKey}
+                    onChange={(e) => setSelectedPlanKey(e.target.value)}
+                    className="bg-white text-black"
+                  >
+                    {plans.map((p) => (
+                      <option key={p.key} value={p.key}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </Select>
+                  <Select
+                    aria-label="Shop status"
+                    value={selectedStatus}
+                    onChange={(e) => setSelectedStatus(e.target.value)}
+                    className="bg-white text-black"
+                  >
+                    <option value="trial">trial</option>
+                    <option value="active">active</option>
+                    <option value="past_due">past_due</option>
+                    <option value="suspended">suspended</option>
+                    <option value="cancelled">cancelled</option>
+                  </Select>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={actionBusy}
+                    onClick={() =>
+                      void handleAction(
+                        `/admin/v1/tenants/${detail.tenant.id}`,
+                        {
+                          ...(selectedPlanKey ? { plan_key: selectedPlanKey } : {}),
+                          ...(selectedStatus ? { status: selectedStatus } : {}),
+                        },
+                        'Shop plan/status updated.',
+                        'PATCH',
+                      )
+                    }
+                  >
+                    Save plan &amp; status
+                  </Button>
+                </div>
+              ) : null}
 
               <div className="flex flex-col gap-2 border-t border-white/10 pt-4">
                 {canPlatform(role, 'tenants.extend_trial') ? (
@@ -260,11 +348,24 @@ export default function MasterTenantDetailPage() {
                   <button
                     type="button"
                     onClick={() =>
-                      void handleAction(`/admin/v1/tenants/${detail.tenant.id}/reactivate`)
+                      void handleAction(
+                        `/admin/v1/tenants/${detail.tenant.id}/reactivate`,
+                        undefined,
+                        'Shop reactivated.',
+                      )
                     }
                     className="min-h-[44px] w-full rounded-full border border-[#6ee7b7]/40 px-4 text-sm font-medium text-[#6ee7b7] hover:bg-white/10"
                   >
                     Reactivate
+                  </button>
+                ) : null}
+                {canPlatform(role, 'tenants.delete') ? (
+                  <button
+                    type="button"
+                    onClick={() => setDeleteOpen(true)}
+                    className="min-h-[44px] w-full rounded-full border border-red-500/50 px-4 text-xs font-semibold text-red-200 hover:bg-red-600/20"
+                  >
+                    Soft delete shop
                   </button>
                 ) : null}
               </div>
@@ -273,10 +374,7 @@ export default function MasterTenantDetailPage() {
         >
           {canPlatform(role, 'tenants.impersonate_readonly') ? (
             <SurfaceCard tone="warm">
-              <form
-                onSubmit={handleImpersonate}
-                className="flex flex-wrap items-center gap-2.5"
-              >
+              <form onSubmit={handleImpersonate} className="flex flex-wrap items-center gap-2.5">
                 <Input
                   required
                   minLength={3}
@@ -306,7 +404,7 @@ export default function MasterTenantDetailPage() {
                     <div>
                       <p className="font-semibold text-[var(--cd-text)]">{u.name}</p>
                       <p className="text-[var(--cd-text-muted)]">
-                        {u.role} · {u.status} · {u.phone_e164 ?? u.email}
+                        {u.role} · {u.status} · {u.phone ?? u.email}
                       </p>
                     </div>
                     {canPlatform(role, 'tenants.reset_user_access') ? (
@@ -316,6 +414,8 @@ export default function MasterTenantDetailPage() {
                         onClick={() =>
                           void handleAction(
                             `/admin/v1/tenants/${detail.tenant.id}/users/${u.user_id}/reset-access`,
+                            undefined,
+                            `Reset access for ${u.name}.`,
                           )
                         }
                         className="min-h-[38px] px-3 text-xs"
@@ -336,9 +436,11 @@ export default function MasterTenantDetailPage() {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    void handleAction(`/admin/v1/tenants/${detail.tenant.id}/notes`, {
-                      body: noteBody,
-                    }).then(() => setNoteBody(''));
+                    void handleAction(
+                      `/admin/v1/tenants/${detail.tenant.id}/notes`,
+                      { note: noteBody },
+                      'Note saved.',
+                    ).then(() => setNoteBody(''));
                   }}
                   className="mb-3 flex gap-2"
                 >
@@ -355,14 +457,19 @@ export default function MasterTenantDetailPage() {
                 </form>
               ) : null}
               <ul className="flex flex-col gap-2">
-                {detail.notes.map((n) => (
-                  <li key={n.id} className="rounded-[16px] bg-[var(--cd-surface-muted)] p-3 text-xs">
-                    <p className="text-sm text-[var(--cd-text)]">{n.body}</p>
+                {notes.map((n) => (
+                  <li key={n._id} className="rounded-[16px] bg-[var(--cd-surface-muted)] p-3 text-xs">
+                    <p className="text-sm text-[var(--cd-text)]">
+                      {typeof n.metadata?.['note'] === 'string' ? n.metadata['note'] : 'Note added'}
+                    </p>
                     <p className="mt-1 text-[var(--cd-text-muted)]">
-                      {n.author_name} · {String(n.created_at).slice(0, 10)}
+                      {n.actor_type} · {String(n.created_at).slice(0, 10)}
                     </p>
                   </li>
                 ))}
+                {notes.length === 0 ? (
+                  <li className="text-xs text-[var(--cd-text-muted)]">No support notes yet.</li>
+                ) : null}
               </ul>
             </SurfaceCard>
           </div>
@@ -375,15 +482,18 @@ export default function MasterTenantDetailPage() {
               <ul className="flex flex-col gap-2">
                 {detail.invoices.map((inv) => (
                   <li
-                    key={inv.id}
+                    key={inv._id}
                     className="flex justify-between rounded-[16px] bg-[var(--cd-surface-muted)] px-3.5 py-2.5 text-xs"
                   >
-                    <span className="font-mono font-semibold">{inv.number}</span>
+                    <span className="font-mono font-semibold">{inv.invoice_number}</span>
                     <span>
                       {formatMasterMoney(inv.total_minor, inv.currency)} ({inv.status})
                     </span>
                   </li>
                 ))}
+                {detail.invoices.length === 0 ? (
+                  <li className="text-xs text-[var(--cd-text-muted)]">No invoices yet.</li>
+                ) : null}
               </ul>
             </SurfaceCard>
 
@@ -393,7 +503,7 @@ export default function MasterTenantDetailPage() {
               </h2>
               <ul className="divide-y divide-[var(--cd-border)]">
                 {detail.audit_trail.map((ev) => (
-                  <li key={ev.id} className="py-2 text-xs">
+                  <li key={ev._id} className="py-2 text-xs">
                     <span className="font-mono font-medium">{ev.action}</span> · {ev.actor_type} ·{' '}
                     {String(ev.created_at).slice(0, 19).replace('T', ' ')}
                   </li>
@@ -407,7 +517,7 @@ export default function MasterTenantDetailPage() {
         <>
           <ConfirmDialog
             open={extendOpen}
-            title={`Extend trial for ${detail.tenant.name}?`}
+            title={`Extend trial for ${detail.tenant.business_name}?`}
             description="Specify how many days to add to the tenant's trial period."
             confirmLabel="Extend trial"
             variant="primary"
@@ -440,7 +550,7 @@ export default function MasterTenantDetailPage() {
                 id="extend-trial-days"
                 type="number"
                 min={1}
-                max={365}
+                max={90}
                 value={extendDays}
                 onChange={(e) => setExtendDays(e.target.value)}
                 className="min-h-[40px] w-full rounded-md border border-[var(--cd-border)] bg-[var(--cd-surface)] px-3 font-mono text-sm"
@@ -450,9 +560,9 @@ export default function MasterTenantDetailPage() {
 
           <ConfirmDialog
             open={suspendOpen}
-            title={`Suspend ${detail.tenant.name}?`}
-            description="The tenant will immediately become read-only until reactivated."
-            confirmLabel="Suspend tenant"
+            title={`Suspend ${detail.tenant.business_name}?`}
+            description="The shop will immediately become read-only until reactivated."
+            confirmLabel="Suspend shop"
             variant="danger"
             loading={actionBusy}
             disabled={!suspendReason.trim()}
@@ -464,7 +574,7 @@ export default function MasterTenantDetailPage() {
               const ok = await handleAction(
                 `/admin/v1/tenants/${detail.tenant.id}/suspend`,
                 { reason },
-                'Tenant suspended.',
+                'Shop suspended.',
               );
               if (ok) {
                 setSuspendOpen(false);
@@ -490,6 +600,28 @@ export default function MasterTenantDetailPage() {
               />
             </div>
           </ConfirmDialog>
+
+          <ConfirmDialog
+            open={deleteOpen}
+            title={`Soft delete ${detail.tenant.business_name}?`}
+            description="This marks the shop as cancelled and deleted."
+            confirmLabel="Delete shop"
+            variant="danger"
+            loading={actionBusy}
+            onConfirm={async () => {
+              const ok = await handleAction(
+                `/admin/v1/tenants/${detail.tenant.id}`,
+                undefined,
+                'Shop deleted.',
+                'DELETE',
+              );
+              if (ok) {
+                setDeleteOpen(false);
+                router.replace('/tenants');
+              }
+            }}
+            onClose={() => setDeleteOpen(false)}
+          />
         </>
       ) : null}
     </MasterShell>

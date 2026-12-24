@@ -192,14 +192,48 @@ describe.skipIf(!MONGO_URI)('Auth, OTP, Refresh Rotation, Cross-Token & Audit Lo
       .expect(200);
   });
 
-  it('logs in master admin, writes audit log, sets up TOTP MFA, and isolates tenant routes', async () => {
+  it('enforces mandatory 2-step TOTP MFA, issues recovery codes once, writes audit log, and isolates tenant routes', async () => {
     const loginRes = await request(app.getHttpServer())
       .post('/admin/v1/auth/login')
       .send({ email: 'admin@counterdesk.local', password: DEV_DEFAULT_PASSWORD })
       .expect(200);
 
-    const masterAccess = loginRes.body.access_token as string;
+    expect(loginRes.body.mfa_required).toBe(true);
+    expect(loginRes.body.mfa_setup_required).toBe(true);
+    expect(loginRes.body.refresh_token).toBeNull();
+    const pendingToken = loginRes.body.access_token as string;
+    expect(pendingToken).toBeTruthy();
+
+    // Pending MFA token MUST NOT access /admin/v1/me or /api/v1/me
+    await request(app.getHttpServer())
+      .get('/admin/v1/me')
+      .set('Authorization', `Bearer ${pendingToken}`)
+      .expect(401);
+    await request(app.getHttpServer())
+      .get('/api/v1/me')
+      .set('Authorization', `Bearer ${pendingToken}`)
+      .expect(401);
+
+    // Setup & verify TOTP MFA using mfa_pending token
+    const mfaSetup = await request(app.getHttpServer())
+      .post('/admin/v1/auth/mfa/setup')
+      .set('Authorization', `Bearer ${pendingToken}`)
+      .expect(200);
+    expect(mfaSetup.body.otpauth_uri).toContain('ServiceCard');
+
+    const totpCode = computeTotpCode(mfaSetup.body.secret as string, Math.floor(Date.now() / 1000 / 30));
+    const mfaVerify = await request(app.getHttpServer())
+      .post('/admin/v1/auth/mfa/verify')
+      .set('Authorization', `Bearer ${pendingToken}`)
+      .send({ code: totpCode })
+      .expect(200);
+
+    const masterAccess = mfaVerify.body.access_token as string;
+    const recoveryCodes = mfaVerify.body.recovery_codes as string[];
     expect(masterAccess).toBeTruthy();
+    expect(mfaVerify.body.refresh_token).toBeTruthy();
+    expect(Array.isArray(recoveryCodes)).toBe(true);
+    expect(recoveryCodes).toHaveLength(8);
 
     // Master token MUST NOT access tenant routes
     await request(app.getHttpServer())
@@ -213,25 +247,41 @@ describe.skipIf(!MONGO_URI)('Auth, OTP, Refresh Rotation, Cross-Token & Audit Lo
       .set('Authorization', `Bearer ${masterAccess}`)
       .expect(200);
     expect(meRes.body.role).toBe('super_admin');
+    expect(meRes.body.totp_enabled).toBe(true);
 
-    // Audit log recorded master.login
+    // Subsequent login requires MFA step (not setup) and accepts one-time recovery code once
+    const step2Login = await request(app.getHttpServer())
+      .post('/admin/v1/auth/login')
+      .send({ email: 'admin@counterdesk.local', password: DEV_DEFAULT_PASSWORD })
+      .expect(200);
+    expect(step2Login.body.mfa_required).toBe(true);
+    expect(step2Login.body.mfa_setup_required).toBe(false);
+
+    // Re-running /mfa/setup after enrollment is forbidden
+    await request(app.getHttpServer())
+      .post('/admin/v1/auth/mfa/setup')
+      .set('Authorization', `Bearer ${step2Login.body.access_token as string}`)
+      .expect(403);
+
+    // Recovery code works once
+    await request(app.getHttpServer())
+      .post('/admin/v1/auth/mfa/verify')
+      .set('Authorization', `Bearer ${step2Login.body.access_token as string}`)
+      .send({ recovery_code: recoveryCodes[0] })
+      .expect(200);
+
+    // Reusing the same recovery code fails
+    await request(app.getHttpServer())
+      .post('/admin/v1/auth/mfa/verify')
+      .set('Authorization', `Bearer ${step2Login.body.access_token as string}`)
+      .send({ recovery_code: recoveryCodes[0] })
+      .expect(401);
+
+    // Audit log recorded master.login and master.mfa_enabled
     const auditEntry = await db
       .collection(COLLECTIONS.AUDIT_LOG)
       .findOne({ action: 'master.login' });
     expect(auditEntry).not.toBeNull();
-
-    // Setup & verify TOTP MFA
-    const mfaSetup = await request(app.getHttpServer())
-      .post('/admin/v1/auth/mfa/setup')
-      .set('Authorization', `Bearer ${masterAccess}`)
-      .expect(200);
-    const totpCode = computeTotpCode(mfaSetup.body.secret as string, Math.floor(Date.now() / 1000 / 30));
-    const mfaVerify = await request(app.getHttpServer())
-      .post('/admin/v1/auth/mfa/verify')
-      .set('Authorization', `Bearer ${masterAccess}`)
-      .send({ code: totpCode })
-      .expect(200);
-    expect(mfaVerify.body.access_token).toBeTruthy();
   });
 
   it('locks account after 5 failed password attempts and rate-limits excessive login requests', async () => {

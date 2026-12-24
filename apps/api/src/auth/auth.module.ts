@@ -9,6 +9,7 @@ import { MasterAuthController } from './master-auth.controller.js';
 import { TenantAuthGuard } from './guards/tenant-auth.guard.js';
 import { TenantPermissionGuard } from './guards/tenant-permission.guard.js';
 import { MasterAuthGuard } from './guards/master-auth.guard.js';
+import { MasterMfaPendingGuard } from './guards/master-mfa-pending.guard.js';
 import { MasterPermissionGuard } from './guards/master-permission.guard.js';
 
 @Global()
@@ -23,6 +24,7 @@ import { MasterPermissionGuard } from './guards/master-permission.guard.js';
     TenantAuthGuard,
     TenantPermissionGuard,
     MasterAuthGuard,
+    MasterMfaPendingGuard,
     MasterPermissionGuard,
   ],
   exports: [
@@ -32,6 +34,7 @@ import { MasterPermissionGuard } from './guards/master-permission.guard.js';
     TenantAuthGuard,
     TenantPermissionGuard,
     MasterAuthGuard,
+    MasterMfaPendingGuard,
     MasterPermissionGuard,
   ],
 })

@@ -10,7 +10,30 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { ApiExceptionFilter } from '../src/common/filters/api-exception.filter.js';
 import { DEV_DEFAULT_PASSWORD, seedDevDatabase } from '../src/db/seed.js';
+import { computeTotpCode } from '../src/common/crypto/crypto.utils.js';
 import { MONGO_CLIENT, MONGO_DB } from '../src/infra/infra.tokens.js';
+
+async function loginMasterWithMfa(app: INestApplication, email: string, password: string) {
+  const loginRes = await request(app.getHttpServer())
+    .post('/admin/v1/auth/login')
+    .send({ email, password })
+    .expect(200);
+  if (!loginRes.body.mfa_required && loginRes.body.refresh_token) {
+    return loginRes.body.access_token as string;
+  }
+  const pendingToken = loginRes.body.access_token as string;
+  const setupRes = await request(app.getHttpServer())
+    .post('/admin/v1/auth/mfa/setup')
+    .set('Authorization', `Bearer ${pendingToken}`)
+    .expect(200);
+  const code = computeTotpCode(setupRes.body.secret as string, Math.floor(Date.now() / 1000 / 30));
+  const verifyRes = await request(app.getHttpServer())
+    .post('/admin/v1/auth/mfa/verify')
+    .set('Authorization', `Bearer ${pendingToken}`)
+    .send({ code })
+    .expect(200);
+  return verifyRes.body.access_token as string;
+}
 
 function loadMongoUri(): string | undefined {
   if (process.env['TEST_MONGODB_URI']) return process.env['TEST_MONGODB_URI'];
@@ -65,11 +88,7 @@ describe.skipIf(!MONGO_URI)('Master Admin & Billing APIs (Phase 5)', () => {
     app.useGlobalFilters(new ApiExceptionFilter());
     await app.init();
 
-    const masterLogin = await request(app.getHttpServer())
-      .post('/admin/v1/auth/login')
-      .send({ email: 'admin@counterdesk.local', password: DEV_DEFAULT_PASSWORD })
-      .expect(200);
-    masterToken = masterLogin.body.access_token as string;
+    masterToken = await loginMasterWithMfa(app, 'admin@counterdesk.local', DEV_DEFAULT_PASSWORD);
   });
 
   afterAll(async () => {
@@ -264,11 +283,11 @@ describe.skipIf(!MONGO_URI)('Master Admin & Billing APIs (Phase 5)', () => {
       })
       .expect(201);
 
-    const supportLogin = await request(app.getHttpServer())
-      .post('/admin/v1/auth/login')
-      .send({ email: 'support@counterdesk.local', password: DEV_DEFAULT_PASSWORD })
-      .expect(200);
-    const supportToken = supportLogin.body.access_token as string;
+    const supportToken = await loginMasterWithMfa(
+      app,
+      'support@counterdesk.local',
+      DEV_DEFAULT_PASSWORD,
+    );
 
     // Support can view overview, cannot manage plans
     await request(app.getHttpServer())

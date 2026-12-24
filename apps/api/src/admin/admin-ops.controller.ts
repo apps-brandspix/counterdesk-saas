@@ -76,7 +76,13 @@ const createPlatformUserSchema = z.object({
   email: z.string().email(),
   name: z.string().min(2).max(120),
   role: z.enum(['super_admin', 'support', 'finance']),
-  password: z.string().min(8),
+  password: z.string().min(12),
+});
+
+const updatePlatformUserSchema = z.object({
+  role: z.enum(['super_admin', 'support', 'finance']).optional(),
+  is_active: z.boolean().optional(),
+  reset_mfa: z.boolean().optional(),
 });
 
 @Controller('admin/v1')
@@ -213,6 +219,17 @@ export class AdminOpsController {
     body: z.infer<typeof createPlatformUserSchema>,
   ) {
     return this.ops.createPlatformUser(req.masterAuth!, body, req.ip);
+  }
+
+  @Patch('platform-users/:id')
+  @RequireMasterPermission('platform_users.manage')
+  updatePlatformUser(
+    @Req() req: MasterRequest,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updatePlatformUserSchema))
+    body: z.infer<typeof updatePlatformUserSchema>,
+  ) {
+    return this.ops.updatePlatformUser(req.masterAuth!, id, body, req.ip);
   }
 
   @Get('audit-log')

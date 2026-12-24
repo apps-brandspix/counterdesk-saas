@@ -27,6 +27,13 @@ export interface MasterAccessClaims {
   typ: 'access';
 }
 
+export interface MasterMfaPendingClaims {
+  sub: string;
+  role: PlatformRole;
+  email: string;
+  typ: 'mfa_pending';
+}
+
 export interface SignupTokenClaims {
   sub: string;
   channel: 'sms' | 'email' | 'whatsapp';
@@ -35,6 +42,7 @@ export interface SignupTokenClaims {
 }
 
 const ACCESS_TTL = '15m';
+const MFA_PENDING_TTL = '5m';
 const REFRESH_TTL_DAYS = 30;
 const IMPERSONATION_TTL = '30m';
 
@@ -129,6 +137,39 @@ export class TokenService {
       .setIssuedAt()
       .setExpirationTime(ACCESS_TTL)
       .sign(this.masterSecret);
+  }
+
+  async signMasterMfaPendingToken(claims: Omit<MasterMfaPendingClaims, 'typ'>): Promise<string> {
+    return new SignJWT({ ...claims, typ: 'mfa_pending' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuer('counterdesk-api')
+      .setAudience('master-mfa')
+      .setIssuedAt()
+      .setExpirationTime(MFA_PENDING_TTL)
+      .sign(this.masterSecret);
+  }
+
+  async verifyMasterMfaPendingToken(token: string): Promise<MasterMfaPendingClaims> {
+    try {
+      const { payload } = await jwtVerify(token, this.masterSecret, {
+        issuer: 'counterdesk-api',
+        audience: 'master-mfa',
+      });
+      if (
+        payload['typ'] !== 'mfa_pending' ||
+        typeof payload.sub !== 'string' ||
+        typeof payload['role'] !== 'string' ||
+        typeof payload['email'] !== 'string'
+      ) {
+        throw new Error('Invalid master MFA pending token');
+      }
+      return payload as unknown as MasterMfaPendingClaims;
+    } catch {
+      throw new UnauthorizedException({
+        code: 'unauthorized',
+        message: 'MFA verification session is invalid or expired. Please sign in again.',
+      });
+    }
   }
 
   async verifyMasterAccessToken(token: string): Promise<MasterAccessClaims> {

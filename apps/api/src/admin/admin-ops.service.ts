@@ -8,6 +8,7 @@ import {
 import argon2 from 'argon2';
 import type { Db } from 'mongodb';
 import type { MasterAuthContext } from '../auth/guards/master-auth.guard.js';
+import { TokenService } from '../auth/token.service.js';
 import { AuditService } from '../common/audit/audit.service.js';
 import { uuidv7 } from '../common/utils/uuid-v7.js';
 import {
@@ -28,6 +29,7 @@ export class AdminOpsService {
   constructor(
     @Inject(MONGO_DB) private readonly db: Db,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(TokenService) private readonly tokens: TokenService,
   ) {}
 
   async listPlans() {
@@ -402,6 +404,71 @@ export class AdminOpsService {
       role: doc.role,
       totp_enabled: doc.totp_enabled,
       is_active: doc.is_active,
+    };
+  }
+
+  async updatePlatformUser(
+    auth: MasterAuthContext,
+    userId: string,
+    body: { role?: PlatformRole; is_active?: boolean; reset_mfa?: boolean },
+    ip?: string,
+  ) {
+    if (userId === auth.userId && body.is_active === false) {
+      throw new BadRequestException({
+        code: 'validation_failed',
+        message: 'You cannot deactivate your own active account',
+      });
+    }
+    const col = this.db.collection<PlatformUserDoc>(COLLECTIONS.PLATFORM_USERS);
+    const existing = await col.findOne({ _id: userId });
+    if (!existing) {
+      throw new NotFoundException({ code: 'not_found', message: 'Platform user not found' });
+    }
+    const updates: Record<string, unknown> = { updated_at: new Date() };
+    if (body.role !== undefined) updates['role'] = body.role;
+    if (body.is_active !== undefined) updates['is_active'] = body.is_active;
+    if (body.reset_mfa) {
+      updates['totp_enabled'] = false;
+      updates['totp_secret'] = null;
+      updates['mfa_recovery_hashes'] = [];
+    }
+
+    const updated = await col.findOneAndUpdate(
+      { _id: userId },
+      { $set: updates },
+      { returnDocument: 'after' },
+    );
+
+    if (body.is_active === false || body.reset_mfa) {
+      await this.tokens.revokeAllForSubject('master', userId);
+    }
+
+    await this.audit.record({
+      actorType: 'platform_user',
+      actorId: auth.userId,
+      action: 'admin.platform_user.updated',
+      targetType: 'platform_user',
+      targetId: userId,
+      beforeState: {
+        role: existing.role,
+        is_active: existing.is_active,
+        totp_enabled: existing.totp_enabled,
+      },
+      afterState: {
+        role: updated?.role,
+        is_active: updated?.is_active,
+        totp_enabled: updated?.totp_enabled,
+      },
+      ip,
+    });
+
+    return {
+      id: updated?._id ?? userId,
+      email: updated?.email ?? existing.email,
+      name: updated?.name ?? existing.name,
+      role: updated?.role ?? existing.role,
+      totp_enabled: updated?.totp_enabled ?? existing.totp_enabled,
+      is_active: updated?.is_active ?? existing.is_active,
     };
   }
 

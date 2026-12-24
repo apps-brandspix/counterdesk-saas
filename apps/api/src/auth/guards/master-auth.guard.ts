@@ -47,12 +47,12 @@ export class MasterAuthGuard implements CanActivate {
 
     const user = await this.db
       .collection<PlatformUserDoc>(COLLECTIONS.PLATFORM_USERS)
-      .findOne({ _id: claims.sub, is_active: true });
+      .findOne({ _id: claims.sub, is_active: true, totp_enabled: true });
 
     if (!user) {
       throw new UnauthorizedException({
         code: 'unauthorized',
-        message: 'Platform account is inactive or not found',
+        message: 'Platform account is inactive, MFA not enabled, or not found',
       });
     }
 

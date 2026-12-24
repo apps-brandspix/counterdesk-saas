@@ -884,6 +884,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/auth/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["changeMasterPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -1252,6 +1268,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/platform-users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateAdminPlatformUser"];
+        trace?: never;
+    };
     "/admin/v1/audit-log": {
         parameters: {
             query?: never;
@@ -1319,6 +1351,17 @@ export interface components {
             refresh_token?: string | null;
             /** Format: uuid */
             active_tenant_id?: string | null;
+        };
+        MasterAuthLoginResponse: {
+            mfa_required: boolean;
+            mfa_setup_required: boolean;
+            access_token: string;
+            refresh_token?: string | null;
+        };
+        MasterMfaVerifyResponse: {
+            access_token: string;
+            refresh_token: string;
+            recovery_codes?: string[];
         };
         Customer: {
             /** Format: uuid */
@@ -3178,19 +3221,18 @@ export interface operations {
                     email: string;
                     password: string;
                     totp_code?: string;
+                    recovery_code?: string;
                 };
             };
         };
         responses: {
-            /** @description Platform login response */
+            /** @description Platform login or MFA challenge response */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["MasterAuthLoginResponse"];
                 };
             };
         };
@@ -3228,7 +3270,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    code: string;
+                    code?: string;
+                    recovery_code?: string;
                 };
             };
         };
@@ -3239,7 +3282,36 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TokenPair"];
+                    "application/json": components["schemas"]["MasterMfaVerifyResponse"];
+                };
+            };
+        };
+    };
+    changeMasterPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    current_password: string;
+                    new_password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Password changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                    };
                 };
             };
         };
@@ -3952,6 +4024,39 @@ export interface operations {
         responses: {
             /** @description Platform user created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    updateAdminPlatformUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    role?: "super_admin" | "support" | "finance";
+                    is_active?: boolean;
+                    reset_mfa?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Platform user updated */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

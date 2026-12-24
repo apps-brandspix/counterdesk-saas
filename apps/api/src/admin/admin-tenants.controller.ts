@@ -156,4 +156,14 @@ export class AdminTenantsController {
   ) {
     return this.adminTenants.addNote(req.masterAuth!, id, body.note, req.ip);
   }
+
+  @Post('tenants/:id/users/:userId/reset-access')
+  @RequireMasterPermission('tenants.reset_user_access')
+  resetUserAccess(
+    @Req() req: MasterRequest,
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+  ) {
+    return this.adminTenants.resetUserAccess(req.masterAuth!, id, userId, req.ip);
+  }
 }

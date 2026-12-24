@@ -1290,14 +1290,14 @@ paths:
                 email: { type: string }
                 password: { type: string }
                 totp_code: { type: string }
+                recovery_code: { type: string }
       responses:
         "200":
-          description: Platform login response
+          description: Platform login or MFA challenge response
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties: true
+                $ref: "#/components/schemas/MasterAuthLoginResponse"
   /admin/v1/auth/mfa/setup:
     post:
       tags: [MasterAuth]
@@ -1325,16 +1325,41 @@ paths:
           application/json:
             schema:
               type: object
-              required: [code]
               properties:
                 code: { type: string }
+                recovery_code: { type: string }
       responses:
         "200":
           description: MFA verified
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TokenPair"
+                $ref: "#/components/schemas/MasterMfaVerifyResponse"
+  /admin/v1/auth/change-password:
+    post:
+      tags: [MasterAuth]
+      operationId: changeMasterPassword
+      security: [{ AdminBearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string }
+                new_password: { type: string }
+      responses:
+        "200":
+          description: Password changed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
   /admin/v1/auth/refresh:
     post:
       tags: [MasterAuth]
@@ -1791,6 +1816,31 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+  /admin/v1/platform-users/{id}:
+    patch:
+      tags: [AdminPlatform]
+      operationId: updateAdminPlatformUser
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role: { type: string, enum: [super_admin, support, finance] }
+                is_active: { type: boolean }
+                reset_mfa: { type: boolean }
+      responses:
+        "200":
+          description: Platform user updated
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
   /admin/v1/audit-log:
     get:
       tags: [AdminPlatform]
@@ -1868,6 +1918,23 @@ components:
         access_token: { type: string, nullable: true }
         refresh_token: { type: string, nullable: true }
         active_tenant_id: { type: string, format: uuid, nullable: true }
+    MasterAuthLoginResponse:
+      type: object
+      required: [mfa_required, mfa_setup_required, access_token]
+      properties:
+        mfa_required: { type: boolean }
+        mfa_setup_required: { type: boolean }
+        access_token: { type: string }
+        refresh_token: { type: string, nullable: true }
+    MasterMfaVerifyResponse:
+      type: object
+      required: [access_token, refresh_token]
+      properties:
+        access_token: { type: string }
+        refresh_token: { type: string }
+        recovery_codes:
+          type: array
+          items: { type: string }
     Customer:
       type: object
       required: [id, tenant_id, name, phone_e164, version]

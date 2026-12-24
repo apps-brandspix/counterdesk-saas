@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+const optionalNonEmpty = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), schema.optional());
+
 const baseEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().optional(),
@@ -12,6 +15,13 @@ const baseEnvSchema = z.object({
   JWT_MASTER_SECRET: z.string().min(16),
   OTP_HMAC_SECRET: z.string().min(16).optional(),
   CLINIC_ENCRYPTION_KEY: z.string().min(16).optional(),
+  ADMIN_BOOTSTRAP_EMAIL: optionalNonEmpty(z.string().email()),
+  ADMIN_BOOTSTRAP_PASSWORD: optionalNonEmpty(z.string().min(12)),
+  ADMIN_BOOTSTRAP_NAME: optionalNonEmpty(z.string().min(2).max(120)),
+  ADMIN_BOOTSTRAP_RESET_MFA: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),

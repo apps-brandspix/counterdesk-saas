@@ -1,20 +1,28 @@
 import { canPlatform, type PlatformRole } from '@counterdesk/contracts/permissions';
 
-export type MasterWorkspaceHome = '/tenants';
+export type MasterWorkspaceHome = '/overview';
 
 export function getMasterHomeRoute(_role: PlatformRole): MasterWorkspaceHome {
-  return '/tenants';
+  return '/overview';
 }
 
 export interface MasterWorkspaceLinks {
   home: string;
+  overview: string;
   tenants: string;
+  billing: string;
+  platform: string;
+  team: string;
 }
 
 export function getMasterWorkspaceLinks(_role: PlatformRole): MasterWorkspaceLinks {
   return {
-    home: '/tenants',
+    home: '/overview',
+    overview: '/overview',
     tenants: '/tenants',
+    billing: '/billing',
+    platform: '/platform',
+    team: '/team',
   };
 }
 
@@ -41,8 +49,24 @@ export function buildMasterLoginRedirectUrl(currentPathWithSearch?: string | nul
 }
 
 export function canAccessMasterRoute(role: PlatformRole, pathname: string): boolean {
+  if (pathname === '/overview' || pathname.startsWith('/overview/')) {
+    return canPlatform(role, 'overview.view');
+  }
   if (pathname === '/tenants' || pathname.startsWith('/tenants/')) {
     return canPlatform(role, 'tenants.view');
+  }
+  if (pathname === '/billing' || pathname.startsWith('/billing/')) {
+    return canPlatform(role, 'billing.view') || canPlatform(role, 'plans.view');
+  }
+  if (pathname === '/platform' || pathname.startsWith('/platform/')) {
+    return (
+      canPlatform(role, 'presets.view') ||
+      canPlatform(role, 'feature_flags.view') ||
+      canPlatform(role, 'announcements.view')
+    );
+  }
+  if (pathname === '/team' || pathname.startsWith('/team/')) {
+    return canPlatform(role, 'audit_log.view') || canPlatform(role, 'platform_users.view');
   }
   return true;
 }

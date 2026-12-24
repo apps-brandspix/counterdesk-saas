@@ -685,6 +685,37 @@ export class AdminTenantsService {
     return { ok: true };
   }
 
+  async resetUserAccess(
+    auth: MasterAuthContext,
+    tenantId: string,
+    userId: string,
+    ip?: string,
+  ) {
+    const membership = await this.db
+      .collection<MembershipDoc>(COLLECTIONS.MEMBERSHIPS)
+      .findOne({ tenantId, user_id: userId, deleted_at: null });
+    if (!membership) {
+      throw new NotFoundException({ code: 'not_found', message: 'Tenant user not found' });
+    }
+    await this.db
+      .collection<UserDoc>(COLLECTIONS.USERS)
+      .updateOne(
+        { _id: userId },
+        { $set: { failed_attempts: 0, locked_until: null, updated_at: new Date() } },
+      );
+    await this.tokens.revokeAllForSubject('tenant', userId);
+    await this.audit.record({
+      actorType: 'platform_user',
+      actorId: auth.userId,
+      tenantId,
+      action: 'admin.tenant.user_access_reset',
+      targetType: 'user',
+      targetId: userId,
+      ip,
+    });
+    return { ok: true };
+  }
+
   async softDeleteTenant(auth: MasterAuthContext, tenantId: string, ip?: string) {
     const col = this.db.collection<TenantDoc>(COLLECTIONS.TENANTS);
     const current = await col.findOne({ _id: tenantId, deleted_at: null });
