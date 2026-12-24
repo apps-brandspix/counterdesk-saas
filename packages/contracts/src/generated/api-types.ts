@@ -1302,6 +1302,7 @@ export interface components {
             /** @enum {string} */
             status: "ok" | "degraded";
             service: string;
+            commit?: string | null;
             /** Format: date-time */
             timestamp: string;
             checks: {

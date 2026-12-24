@@ -1,0 +1,548 @@
+name: ServiceCard CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Which targets to deploy (or verify-only)
+        required: true
+        default: auto
+        type: choice
+        options:
+          - auto
+          - all
+          - api
+          - tenant
+          - master
+          - verify-only
+      send_email:
+        description: Also send HTML email if GMAIL_APP_PASSWORD secret is configured
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      run_ci: ${{ steps.plan.outputs.run_ci }}
+      deploy_api: ${{ steps.plan.outputs.deploy_api }}
+      deploy_tenant: ${{ steps.plan.outputs.deploy_tenant }}
+      deploy_master: ${{ steps.plan.outputs.deploy_master }}
+      verify_only: ${{ steps.plan.outputs.verify_only }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect changed paths
+        id: filter
+        if: github.event_name != 'workflow_dispatch'
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            api:
+              - 'apps/api/**'
+              - 'packages/contracts/**'
+              - 'render.yaml'
+              - 'pnpm-lock.yaml'
+              - 'package.json'
+              - '.github/workflows/**'
+            tenant:
+              - 'apps/tenant/**'
+              - 'packages/contracts/**'
+              - 'packages/ui/**'
+              - 'packages/ui-tokens/**'
+              - 'pnpm-lock.yaml'
+              - 'package.json'
+              - '.github/workflows/**'
+            master:
+              - 'apps/master/**'
+              - 'packages/contracts/**'
+              - 'packages/ui/**'
+              - 'packages/ui-tokens/**'
+              - 'pnpm-lock.yaml'
+              - 'package.json'
+              - '.github/workflows/**'
+            code:
+              - 'apps/**'
+              - 'packages/**'
+              - 'tests/**'
+              - 'scripts/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'tsconfig.base.json'
+              - 'eslint.config.mjs'
+              - '.github/**'
+
+      - name: Compute pipeline plan
+        id: plan
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TARGET="${{ inputs.target }}"
+            case "$TARGET" in
+              verify-only)
+                echo "run_ci=false" >> "$GITHUB_OUTPUT"
+                echo "deploy_api=false" >> "$GITHUB_OUTPUT"
+                echo "deploy_tenant=false" >> "$GITHUB_OUTPUT"
+                echo "deploy_master=false" >> "$GITHUB_OUTPUT"
+                echo "verify_only=true" >> "$GITHUB_OUTPUT"
+                ;;
+              all)
+                echo "run_ci=true" >> "$GITHUB_OUTPUT"
+                echo "deploy_api=true" >> "$GITHUB_OUTPUT"
+                echo "deploy_tenant=true" >> "$GITHUB_OUTPUT"
+                echo "deploy_master=true" >> "$GITHUB_OUTPUT"
+                echo "verify_only=false" >> "$GITHUB_OUTPUT"
+                ;;
+              api)
+                echo "run_ci=true" >> "$GITHUB_OUTPUT"
+                echo "deploy_api=true" >> "$GITHUB_OUTPUT"
+                echo "deploy_tenant=false" >> "$GITHUB_OUTPUT"
+                echo "deploy_master=false" >> "$GITHUB_OUTPUT"
+                echo "verify_only=false" >> "$GITHUB_OUTPUT"
+                ;;
+              tenant)
+                echo "run_ci=true" >> "$GITHUB_OUTPUT"
+                echo "deploy_api=false" >> "$GITHUB_OUTPUT"
+                echo "deploy_tenant=true" >> "$GITHUB_OUTPUT"
+                echo "deploy_master=false" >> "$GITHUB_OUTPUT"
+                echo "verify_only=false" >> "$GITHUB_OUTPUT"
+                ;;
+              master)
+                echo "run_ci=true" >> "$GITHUB_OUTPUT"
+                echo "deploy_api=false" >> "$GITHUB_OUTPUT"
+                echo "deploy_tenant=false" >> "$GITHUB_OUTPUT"
+                echo "deploy_master=true" >> "$GITHUB_OUTPUT"
+                echo "verify_only=false" >> "$GITHUB_OUTPUT"
+                ;;
+              *)
+                echo "run_ci=true" >> "$GITHUB_OUTPUT"
+                echo "deploy_api=true" >> "$GITHUB_OUTPUT"
+                echo "deploy_tenant=true" >> "$GITHUB_OUTPUT"
+                echo "deploy_master=true" >> "$GITHUB_OUTPUT"
+                echo "verify_only=false" >> "$GITHUB_OUTPUT"
+                ;;
+            esac
+          else
+            echo "verify_only=false" >> "$GITHUB_OUTPUT"
+            if [ "${{ github.event_name }}" = "pull_request" ] || [ "${{ steps.filter.outputs.code }}" = "true" ]; then
+              echo "run_ci=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "run_ci=false" >> "$GITHUB_OUTPUT"
+            fi
+            echo "deploy_api=${{ steps.filter.outputs.api }}" >> "$GITHUB_OUTPUT"
+            echo "deploy_tenant=${{ steps.filter.outputs.tenant }}" >> "$GITHUB_OUTPUT"
+            echo "deploy_master=${{ steps.filter.outputs.master }}" >> "$GITHUB_OUTPUT"
+          fi
+
+  ci:
+    needs: changes
+    if: needs.changes.outputs.run_ci == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ci-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+
+    env:
+      NODE_ENV: test
+      MONGODB_DB_NAME: counterdesk_test
+      JWT_TENANT_SECRET: ci-tenant-secret-key-at-least-32-chars
+      JWT_MASTER_SECRET: ci-master-secret-key-at-least-32-chars
+      OTP_HMAC_SECRET: ci-otp-hmac-secret-at-least-32-chars
+      CLINIC_ENCRYPTION_KEY: ci-clinic-encryption-key-32-bytes-ok
+      TENANT_ORIGIN: http://localhost:3001
+      MASTER_ORIGIN: http://localhost:3002
+      NEXT_PUBLIC_TENANT_API_URL: https://counterdesk-saas.onrender.com
+      NEXT_PUBLIC_MASTER_API_URL: https://counterdesk-saas.onrender.com
+      NEXT_PUBLIC_TENANT_ORIGIN: https://servicecard-app.vercel.app
+      NEXT_PUBLIC_MASTER_ORIGIN: https://servicecard-master.vercel.app
+      SKIP_HEALTH_DEPS: 'false'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify OpenAPI contract types
+        run: pnpm openapi:check
+
+      - name: Build packages and apps
+        run: pnpm build
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Start ephemeral MongoDB 7 replica set (if TEST_MONGODB_URI not set)
+        if: ${{ secrets.TEST_MONGODB_URI == '' }}
+        shell: bash
+        run: |
+          docker run -d --name mongo-ci -p 27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          node -e '
+            const { MongoClient } = require("mongodb");
+            (async () => {
+              const deadline = Date.now() + 60000;
+              while (Date.now() < deadline) {
+                const client = new MongoClient("mongodb://127.0.0.1:27017/?directConnection=true", { serverSelectionTimeoutMS: 2000 });
+                try {
+                  await client.connect();
+                  await client.db("admin").command({ replSetInitiate: { _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] } });
+                  console.log("MongoDB 7 replica set initialized.");
+                  await client.close();
+                  process.exit(0);
+                } catch (e) {
+                  await client.close().catch(() => {});
+                  await new Promise((r) => setTimeout(r, 1500));
+                }
+              }
+              console.error("Timed out waiting for MongoDB CI container");
+              process.exit(1);
+            })();
+          '
+          echo "MONGODB_URI=mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true" >> "$GITHUB_ENV"
+
+      - name: Use configured TEST_MONGODB_URI
+        if: ${{ secrets.TEST_MONGODB_URI != '' }}
+        shell: bash
+        run: echo "MONGODB_URI=${{ secrets.TEST_MONGODB_URI }}" >> "$GITHUB_ENV"
+
+      - name: Run tests
+        run: pnpm test
+
+  deploy-api:
+    needs: [changes, ci]
+    if: |
+      always() &&
+      ((github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch') &&
+      needs.changes.outputs.deploy_api == 'true' &&
+      (needs.ci.result == 'success' || needs.changes.outputs.run_ci == 'false')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-api-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - name: Create GitHub deployment
+        id: gh_deploy
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const res = await github.rest.repos.createDeployment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: context.sha,
+              environment: 'production-api',
+              auto_merge: false,
+              required_contexts: [],
+              description: 'Render API deployment',
+            });
+            return res.data.id;
+
+      - name: Trigger and poll Render deployment
+        id: render
+        shell: bash
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          set -euo pipefail
+          if [ -n "$RENDER_API_KEY" ] && [ -n "$RENDER_SERVICE_ID" ]; then
+            RESP=$(curl -fsS -X POST "https://api.render.com/v1/services/${RENDER_SERVICE_ID}/deploys" \
+              -H "Authorization: Bearer ${RENDER_API_KEY}" \
+              -H "Content-Type: application/json" \
+              -d '{"clearCache":"do_not_clear"}')
+            DEPLOY_ID=$(node -e 'const d = JSON.parse(process.argv[1]); console.log(d.id || d.deploy?.id || "");' "$RESP")
+            if [ -z "$DEPLOY_ID" ]; then
+              echo "Failed to parse Render deploy ID: $RESP"
+              exit 1
+            fi
+            echo "Triggered Render deploy: $DEPLOY_ID"
+            for i in $(seq 1 60); do
+              STATUS_JSON=$(curl -fsS "https://api.render.com/v1/services/${RENDER_SERVICE_ID}/deploys/${DEPLOY_ID}" \
+                -H "Authorization: Bearer ${RENDER_API_KEY}")
+              STATUS=$(node -e 'const d = JSON.parse(process.argv[1]); console.log(d.status || "");' "$STATUS_JSON")
+              echo "Render deploy status ($i/60): $STATUS"
+              if [ "$STATUS" = "live" ]; then
+                exit 0
+              fi
+              if [ "$STATUS" = "build_failed" ] || [ "$STATUS" = "update_failed" ] || [ "$STATUS" = "pre_deploy_failed" ] || [ "$STATUS" = "canceled" ] || [ "$STATUS" = "deactivated" ]; then
+                echo "Render deployment failed with status: $STATUS"
+                exit 1
+              fi
+              sleep 10
+            done
+            echo "Timed out waiting for Render deploy $DEPLOY_ID"
+            exit 1
+          elif [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+            curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+            echo "Triggered Render deploy hook (status polling skipped without RENDER_API_KEY)."
+          else
+            echo "Missing secrets: configure RENDER_API_KEY + RENDER_SERVICE_ID (recommended) or RENDER_DEPLOY_HOOK_URL."
+            exit 1
+          fi
+
+      - name: Update GitHub deployment status
+        if: always() && steps.gh_deploy.outputs.result != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const state = '${{ job.status }}' === 'success' ? 'success' : 'failure';
+            await github.rest.repos.createDeploymentStatus({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              deployment_id: Number('${{ steps.gh_deploy.outputs.result }}'),
+              state,
+              environment_url: 'https://counterdesk-saas.onrender.com/api/v1/health',
+              log_url: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+            });
+
+  deploy-tenant:
+    needs: [changes, ci]
+    if: |
+      always() &&
+      ((github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch') &&
+      needs.changes.outputs.deploy_tenant == 'true' &&
+      (needs.ci.result == 'success' || needs.changes.outputs.run_ci == 'false')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-tenant-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create GitHub deployment
+        id: gh_deploy
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const res = await github.rest.repos.createDeployment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: context.sha,
+              environment: 'production-tenant',
+              auto_merge: false,
+              required_contexts: [],
+              description: 'Vercel Tenant App deployment',
+            });
+            return res.data.id;
+
+      - name: Deploy Tenant App to Vercel
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_TENANT_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "Missing secrets: configure VERCEL_TOKEN, VERCEL_ORG_ID, and VERCEL_TENANT_PROJECT_ID."
+            exit 1
+          fi
+          npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest deploy --prod --yes --token="$VERCEL_TOKEN"
+
+      - name: Update GitHub deployment status
+        if: always() && steps.gh_deploy.outputs.result != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const state = '${{ job.status }}' === 'success' ? 'success' : 'failure';
+            await github.rest.repos.createDeploymentStatus({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              deployment_id: Number('${{ steps.gh_deploy.outputs.result }}'),
+              state,
+              environment_url: 'https://servicecard-app.vercel.app/login',
+              log_url: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+            });
+
+  deploy-master:
+    needs: [changes, ci]
+    if: |
+      always() &&
+      ((github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch') &&
+      needs.changes.outputs.deploy_master == 'true' &&
+      (needs.ci.result == 'success' || needs.changes.outputs.run_ci == 'false')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-master-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create GitHub deployment
+        id: gh_deploy
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const res = await github.rest.repos.createDeployment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: context.sha,
+              environment: 'production-master',
+              auto_merge: false,
+              required_contexts: [],
+              description: 'Vercel Master Console deployment',
+            });
+            return res.data.id;
+
+      - name: Deploy Master Console to Vercel
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_MASTER_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "Missing secrets: configure VERCEL_TOKEN, VERCEL_ORG_ID, and VERCEL_MASTER_PROJECT_ID."
+            exit 1
+          fi
+          npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest deploy --prod --yes --token="$VERCEL_TOKEN"
+
+      - name: Update GitHub deployment status
+        if: always() && steps.gh_deploy.outputs.result != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const state = '${{ job.status }}' === 'success' ? 'success' : 'failure';
+            await github.rest.repos.createDeploymentStatus({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              deployment_id: Number('${{ steps.gh_deploy.outputs.result }}'),
+              state,
+              environment_url: 'https://servicecard-master.vercel.app/login',
+              log_url: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+            });
+
+  verify:
+    needs: [changes, ci, deploy-api, deploy-tenant, deploy-master]
+    if: |
+      always() &&
+      ((github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch') &&
+      (
+        needs.changes.outputs.verify_only == 'true' ||
+        (
+          needs.ci.result == 'success' &&
+          (needs.changes.outputs.deploy_api == 'true' || needs.changes.outputs.deploy_tenant == 'true' || needs.changes.outputs.deploy_master == 'true')
+        )
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify live endpoints, commit SHA, and CORS
+        env:
+          VERIFY_EXPECT_API_COMMIT: ${{ needs.deploy-api.result == 'success' }}
+        run: node .github/scripts/verify-and-report.mjs --verify
+
+      - name: Upload verification results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-results
+          path: verify-results.json
+          if-no-files-found: ignore
+
+  report:
+    needs: [changes, ci, deploy-api, deploy-tenant, deploy-master, verify]
+    if: |
+      always() &&
+      ((github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download verification results
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: verify-results
+
+      - name: Generate Step Summary and report artifacts
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          CI_RESULT: ${{ needs.ci.result }}
+          DEPLOY_API_RESULT: ${{ needs.deploy-api.result }}
+          DEPLOY_TENANT_RESULT: ${{ needs.deploy-tenant.result }}
+          DEPLOY_MASTER_RESULT: ${{ needs.deploy-master.result }}
+          VERIFY_RESULT: ${{ needs.verify.result }}
+        run: node .github/scripts/verify-and-report.mjs --report
+
+      - name: Post native GitHub Commit Comment report
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('node:fs');
+            const body = fs.readFileSync('report.md', 'utf8');
+            await github.rest.repos.createCommitComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              commit_sha: context.sha,
+              body,
+            });
+
+      - name: Send optional HTML email report to apps.brandspix@gmail.com
+        if: |
+          secrets.GMAIL_APP_PASSWORD != '' &&
+          (github.event_name == 'push' || inputs.send_email == true)
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          secure: true
+          username: apps.brandspix@gmail.com
+          password: ${{ secrets.GMAIL_APP_PASSWORD }}
+          subject: file://report-subject.txt
+          to: apps.brandspix@gmail.com
+          from: ServiceCard CI/CD <apps.brandspix@gmail.com>
+          html_body: file://report.html

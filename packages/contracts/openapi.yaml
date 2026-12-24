@@ -1848,6 +1848,7 @@ components:
       properties:
         status: { type: string, enum: [ok, degraded] }
         service: { type: string }
+        commit: { type: string, nullable: true }
         timestamp: { type: string, format: date-time }
         checks:
           type: object

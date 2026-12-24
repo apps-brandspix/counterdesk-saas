@@ -29,6 +29,7 @@ describe('API Health & PII Masking', () => {
     expect(tenantRes.body.status).toBe('ok');
     expect(tenantRes.body.service).toBe('servicecard-api-tenant');
     expect(tenantRes.body.checks.mongodb).toBeDefined();
+    expect('commit' in tenantRes.body).toBe(true);
 
     const adminRes = await request(app.getHttpServer()).get('/admin/v1/health').expect(200);
     expect(adminRes.body.status).toBe('ok');

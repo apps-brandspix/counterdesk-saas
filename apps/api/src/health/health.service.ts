@@ -24,10 +24,13 @@ export class HealthService {
       mongodb = await this.checkMongo();
     }
 
+    const rawCommit =
+      process.env['RENDER_GIT_COMMIT']?.trim() || process.env['GITHUB_SHA']?.trim();
     const healthy = mongodb !== 'down';
     const payload: HealthResponse = {
       status: healthy ? 'ok' : 'degraded',
       service: serviceName,
+      commit: rawCommit ? rawCommit.slice(0, 7) : null,
       timestamp: new Date().toISOString(),
       checks: { mongodb },
     };

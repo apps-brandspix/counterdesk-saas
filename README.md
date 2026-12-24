@@ -34,3 +34,13 @@ Multi-tenant SaaS for appointment-based businesses (mobile repair shops, clinics
 4. Call the API using the shared client (`authedFetch` from `auth-context.tsx` / `master-auth-context.tsx`) and reuse `@counterdesk/ui` primitives.
 5. Wrap the page in `<AppShell title="...">` (or `<MasterShell title="...">`) so navigation and live SSE invalidation work automatically.
 6. Run `pnpm typecheck && pnpm lint && pnpm test`.
+
+## CI/CD & Production Deployments (`.github/workflows/ci-cd.yml`)
+Pull requests run full monorepo CI (including an ephemeral MongoDB 7 replica set for API tests). Pushes to `main` (or manual `workflow_dispatch`) run CI first, deploy changed targets to Render & Vercel, verify live health + commit SHA + CORS preflight, and publish a report to GitHub Step Summary, GitHub Deployments, and a Commit Comment (triggering native GitHub notifications).
+
+Required GitHub Actions Secrets for deployments:
+- `RENDER_API_KEY` and `RENDER_SERVICE_ID` (or `RENDER_DEPLOY_HOOK_URL`)
+- `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_TENANT_PROJECT_ID`, and `VERCEL_MASTER_PROJECT_ID`
+- Optional: `GMAIL_APP_PASSWORD` (to also send HTML email reports to `apps.brandspix@gmail.com` via Gmail SMTP) and `TEST_MONGODB_URI`
+
+Note: Disable **Auto-Deploy** on Render (`counterdesk-saas`) so GitHub Actions gates deploys behind CI; both Vercel projects disable auto-builds via `apps/*/vercel.json` (`git.deploymentEnabled: false`).
