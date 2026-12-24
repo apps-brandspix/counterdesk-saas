@@ -332,7 +332,7 @@ export default function MasterBillingPage() {
               onClick={() => setTab(t.key)}
               className={`min-h-[44px] rounded-full px-4 text-xs font-bold transition-colors ${
                 tab === t.key
-                  ? 'bg-[var(--cd-burgundy)] text-white shadow-xs'
+                  ? 'bg-[var(--cd-accent)] text-white shadow-xs'
                   : 'border border-[var(--cd-border)] bg-[var(--cd-surface)] text-[var(--cd-text-muted)] hover:text-[var(--cd-text)]'
               }`}
             >

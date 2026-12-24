@@ -16,7 +16,7 @@ import { CreateWorkspaceForm } from '../../components/auth/owner-auth-portal';
 export default function SetupWorkspacePage() {
   return (
     <main className="grid min-h-[100dvh] grid-cols-1 bg-[var(--cd-bg)] lg:grid-cols-[0.88fr_1.12fr]">
-      <section className="hidden flex-col justify-between bg-[#06301D] bg-[radial-gradient(circle_at_top_left,rgba(183,232,192,0.22),transparent_55%)] p-12 text-white lg:flex">
+      <section className="hidden flex-col justify-between bg-[image:var(--cd-brand-gradient)] p-12 text-white lg:flex">
         <div>
           <div className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-4 py-2 backdrop-blur-md">
             <ServiceCardLogo layout="horizontal" size="sm" tone="dark" />
@@ -25,7 +25,7 @@ export default function SetupWorkspacePage() {
             <TiltedLabelTag tone="mint">14-day Growth trial</TiltedLabelTag>
             <h2 className="mt-4 max-w-md font-[family-name:var(--cd-font-display)] text-5xl font-extrabold leading-[1.02] text-white">
               Tailored for your{' '}
-              <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#B7E8C0]">
+              <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[var(--cd-accent-soft)]">
                 counter
               </span>{' '}
               from day one.

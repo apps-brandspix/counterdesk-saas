@@ -1013,8 +1013,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              additionalProperties: true
+              $ref: "#/components/schemas/UpdateTenantSettingsRequest"
       responses:
         "200":
           description: Shop settings updated
@@ -1713,6 +1712,35 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+  /admin/v1/appearance:
+    get:
+      tags: [AdminPlatform]
+      operationId: getAdminAppearance
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        "200":
+          description: Master dashboard theme configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppearanceSettings"
+    patch:
+      tags: [AdminPlatform]
+      operationId: updateAdminAppearance
+      security: [{ AdminBearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppearanceSettings"
+      responses:
+        "200":
+          description: Master dashboard theme updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppearanceSettings"
   /admin/v1/business-types:
     get:
       tags: [AdminPlatform]
@@ -1987,6 +2015,37 @@ components:
         warranty_days: { type: integer, nullable: true }
         notes: { type: string, nullable: true }
         version: { type: integer }
+    ThemePresetKey:
+      type: string
+      enum: [royal_navy, forest_emerald, sunset_coral, amethyst_plum, slate_graphite]
+    AppearanceSettings:
+      type: object
+      required: [theme_key]
+      properties:
+        theme_key: { $ref: "#/components/schemas/ThemePresetKey" }
+    UpdateTenantSettingsRequest:
+      type: object
+      properties:
+        name: { type: string }
+        business_name: { type: string }
+        business_type_key: { type: string, enum: [repair, clinic, parlour, other] }
+        card_prefix: { type: string }
+        country_code: { type: string }
+        timezone: { type: string }
+        currency: { type: string }
+        phone: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        whatsapp_app: { type: string, enum: [whatsapp, whatsapp_business] }
+        hide_clinic_notes: { type: boolean }
+        theme_key: { $ref: "#/components/schemas/ThemePresetKey" }
+        settings:
+          type: object
+          properties:
+            phone: { type: string, nullable: true }
+            address: { type: string, nullable: true }
+            whatsapp_app: { type: string, enum: [whatsapp, whatsapp_business] }
+            hide_clinic_notes: { type: boolean }
+            theme_key: { $ref: "#/components/schemas/ThemePresetKey" }
     ApiErrorDetail:
       type: object
       required: [code, message]

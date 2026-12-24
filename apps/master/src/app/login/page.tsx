@@ -210,18 +210,18 @@ function MasterLoginContent() {
 
   return (
     <main className="grid min-h-[100dvh] bg-[var(--cd-bg)] lg:grid-cols-2">
-      {/* Ref 3 Burgundy + Blush Editorial Stage */}
-      <section className="relative hidden flex-col justify-between overflow-hidden bg-[#5C0E1D] bg-[radial-gradient(circle_at_top_right,rgba(243,217,214,0.2),transparent_55%)] p-12 text-white lg:flex">
+      {/* Brand Gradient Editorial Stage */}
+      <section className="relative hidden flex-col justify-between overflow-hidden bg-[image:var(--cd-brand-gradient)] p-12 text-white lg:flex">
         <div>
           <div className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-4 py-2 backdrop-blur-md">
-            <ServiceCardLogo layout="horizontal" size="sm" tone="burgundy" realm="Master" />
+            <ServiceCardLogo layout="horizontal" size="sm" tone="dark" realm="Master" />
           </div>
 
           <div className="mt-10">
             <TiltedLabelTag tone="blush">Platform Governance</TiltedLabelTag>
             <h2 className="mt-4 max-w-md font-[family-name:var(--cd-font-display)] text-5xl font-extrabold leading-[1.02] text-white">
               Platform{' '}
-              <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#F3D9D6]">
+              <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[var(--cd-accent-soft)]">
                 operations
               </span>
               , billing &amp; health.
@@ -236,9 +236,9 @@ function MasterLoginContent() {
         <div className="my-6">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -left-4 top-2 w-44 -rotate-6 rounded-[24px] bg-[#8B1A2E] p-3.5 text-white shadow-2xl"
+            className="pointer-events-none absolute -left-4 top-2 w-44 -rotate-6 rounded-[24px] bg-[var(--cd-accent)] p-3.5 text-white shadow-2xl"
           >
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#F3D9D6]">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--cd-accent-soft)]">
               ✦ Audit Stream
             </span>
             <p className="mt-1 font-mono text-xs font-bold">100% signed</p>
@@ -247,19 +247,19 @@ function MasterLoginContent() {
             tone="blush"
             className="relative z-10 mx-auto max-w-md"
             peekContent={
-              <CounterHeroPeekIllustration variant="burgundy" className="h-36 w-52" />
+              <CounterHeroPeekIllustration className="h-36 w-52" />
             }
           >
-            <div className="flex items-center justify-between text-xs font-bold text-[#5C0E1D]">
+            <div className="flex items-center justify-between text-xs font-bold text-[var(--cd-text)]">
               <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4 text-[#8B1A2E]" aria-hidden="true" />
+                <ShieldCheck className="h-4 w-4 text-[var(--cd-accent-text)]" aria-hidden="true" />
                 TOTP MFA Enforced
               </span>
-              <span className="rounded-full bg-[#8B1A2E] px-2.5 py-0.5 text-white">
+              <span className="rounded-full bg-[var(--cd-accent)] px-2.5 py-0.5 text-white">
                 /admin/v1
               </span>
             </div>
-            <p className="mt-2 font-[family-name:var(--cd-font-display)] text-xl font-extrabold text-[#5C0E1D]">
+            <p className="mt-2 font-[family-name:var(--cd-font-display)] text-xl font-extrabold text-[var(--cd-text)]">
               &ldquo;Every admin action audited.&rdquo;
             </p>
           </OverlapHeroCard>
@@ -273,11 +273,11 @@ function MasterLoginContent() {
 
       <section className="flex flex-col items-center justify-center p-5 sm:p-10">
         <div className="cd-animate-in w-full max-w-md">
-          <div className="mb-5 rounded-[28px] bg-[#5C0E1D] p-5 text-white shadow-[var(--cd-shadow-float)] lg:hidden">
+          <div className="mb-5 rounded-[28px] bg-[image:var(--cd-brand-gradient)] p-5 text-white shadow-[var(--cd-shadow-float)] lg:hidden">
             <TiltedLabelTag tone="blush">Platform Governance</TiltedLabelTag>
             <p className="mt-2.5 font-[family-name:var(--cd-font-display)] text-xl font-extrabold leading-tight">
               Platform{' '}
-              <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#F3D9D6]">
+              <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[var(--cd-accent-soft)]">
                 operations
               </span>{' '}
               &amp; TOTP security
@@ -378,7 +378,7 @@ function MasterLoginContent() {
                     type="checkbox"
                     checked={codesSaved}
                     onChange={(e) => setCodesSaved(e.target.checked)}
-                    className="h-4 w-4 accent-[var(--cd-burgundy)]"
+                    className="h-4 w-4 accent-[var(--cd-accent)]"
                   />
                   <span>I have saved these 8 recovery codes in a safe place.</span>
                 </label>

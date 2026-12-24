@@ -1188,6 +1188,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/appearance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAdminAppearance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateAdminAppearance"];
+        trace?: never;
+    };
     "/admin/v1/business-types": {
         parameters: {
             query?: never;
@@ -1422,6 +1438,35 @@ export interface components {
             warranty_days?: number | null;
             notes?: string | null;
             version: number;
+        };
+        /** @enum {string} */
+        ThemePresetKey: "royal_navy" | "forest_emerald" | "sunset_coral" | "amethyst_plum" | "slate_graphite";
+        AppearanceSettings: {
+            theme_key: components["schemas"]["ThemePresetKey"];
+        };
+        UpdateTenantSettingsRequest: {
+            name?: string;
+            business_name?: string;
+            /** @enum {string} */
+            business_type_key?: "repair" | "clinic" | "parlour" | "other";
+            card_prefix?: string;
+            country_code?: string;
+            timezone?: string;
+            currency?: string;
+            phone?: string | null;
+            address?: string | null;
+            /** @enum {string} */
+            whatsapp_app?: "whatsapp" | "whatsapp_business";
+            hide_clinic_notes?: boolean;
+            theme_key?: components["schemas"]["ThemePresetKey"];
+            settings?: {
+                phone?: string | null;
+                address?: string | null;
+                /** @enum {string} */
+                whatsapp_app?: "whatsapp" | "whatsapp_business";
+                hide_clinic_notes?: boolean;
+                theme_key?: components["schemas"]["ThemePresetKey"];
+            };
         };
         ApiErrorDetail: {
             /** @example validation_failed */
@@ -2789,9 +2834,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["UpdateTenantSettingsRequest"];
             };
         };
         responses: {
@@ -3853,6 +3896,50 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    getAdminAppearance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Master dashboard theme configuration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppearanceSettings"];
+                };
+            };
+        };
+    };
+    updateAdminAppearance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppearanceSettings"];
+            };
+        };
+        responses: {
+            /** @description Master dashboard theme updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppearanceSettings"];
                 };
             };
         };

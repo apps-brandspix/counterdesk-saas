@@ -9,7 +9,11 @@ import {
 import argon2 from 'argon2';
 import type { Db } from 'mongodb';
 import { PLATFORM_PERMISSIONS } from '@counterdesk/contracts/permissions';
-import { COLLECTIONS, type PlatformUserDoc } from '../db/collections.js';
+import {
+  COLLECTIONS,
+  type PlatformAppearanceDoc,
+  type PlatformUserDoc,
+} from '../db/collections.js';
 import { MONGO_DB } from '../infra/infra.tokens.js';
 import {
   buildTotpUri,
@@ -348,15 +352,23 @@ export class MasterAuthService {
   }
 
   async getMe(auth: MasterAuthContext) {
-    const user = await this.db
-      .collection<PlatformUserDoc>(COLLECTIONS.PLATFORM_USERS)
-      .findOne({ _id: auth.userId });
+    const [user, appearance] = await Promise.all([
+      this.db
+        .collection<PlatformUserDoc>(COLLECTIONS.PLATFORM_USERS)
+        .findOne({ _id: auth.userId }),
+      this.db
+        .collection<PlatformAppearanceDoc>(COLLECTIONS.PLATFORM_SETTINGS)
+        .findOne({ _id: 'appearance' }),
+    ]);
     return {
       id: auth.userId,
       email: auth.email,
       name: user?.name ?? auth.email,
       role: auth.role,
       totp_enabled: user?.totp_enabled ?? false,
+      appearance: {
+        theme_key: appearance?.theme_key ?? 'royal_navy',
+      },
       platform_user: {
         id: auth.userId,
         email: auth.email,

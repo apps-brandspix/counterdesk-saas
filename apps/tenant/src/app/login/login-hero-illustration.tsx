@@ -17,8 +17,8 @@ export function LoginHeroBackdrop({ className = '' }: { className?: string }) {
       aria-hidden="true"
       className={className}
     >
-      {/* Soft lighter-orange flat clouds */}
-      <g fill="#FF9A6B" opacity="0.48">
+      {/* Soft cornflower / theme-tinted flat clouds */}
+      <g fill="var(--cd-hero-backdrop-1, #4f74e8)" opacity="0.42">
         <rect x="20" y="34" width="94" height="26" rx="13" />
         <circle cx="52" cy="32" r="18" />
         <circle cx="80" cy="36" r="13" />
@@ -37,7 +37,7 @@ export function LoginHeroBackdrop({ className = '' }: { className?: string }) {
       {/* Four-point pale-tint sparkles (gentle twinkle only) */}
       <path
         d="M50 96 Q50 104 58 104 Q50 104 50 112 Q50 104 42 104 Q50 104 50 96 Z"
-        fill="#FFE8DC"
+        fill="var(--cd-hero-backdrop-2, #8fb0ff)"
         className={styles.sparkle}
       />
       <path
@@ -47,7 +47,7 @@ export function LoginHeroBackdrop({ className = '' }: { className?: string }) {
       />
       <path
         d="M42 204 Q42 211 49 211 Q42 211 42 218 Q42 211 35 211 Q42 211 42 204 Z"
-        fill="#FFE8DC"
+        fill="var(--cd-hero-backdrop-2, #8fb0ff)"
         className={`${styles.sparkle} ${styles.sparkleDelay2}`}
       />
       <path

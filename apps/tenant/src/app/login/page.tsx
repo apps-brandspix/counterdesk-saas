@@ -30,13 +30,13 @@ function AccountSelectionSimple({ nextPath }: { nextPath: string | null }) {
       <div className="flex w-full flex-1 flex-col min-[600px]:max-w-[560px] min-[600px]:flex-none min-[600px]:overflow-hidden min-[600px]:rounded-[32px] min-[600px]:border min-[600px]:border-[var(--cd-border)] min-[600px]:bg-[var(--cd-surface)] min-[600px]:shadow-[0_20px_48px_-18px_rgba(74,48,28,0.16),0_4px_12px_-4px_rgba(74,48,28,0.08)] lg:grid lg:h-[600px] lg:max-w-[960px] lg:grid-cols-2">
         <section
           aria-label="ServiceCard by BrandsPix overview"
-          className="relative flex h-[43dvh] min-h-[260px] items-center justify-center overflow-hidden bg-[var(--cd-orange)] px-6 pt-6 pb-12 min-[600px]:h-[290px] min-[600px]:px-8 min-[600px]:pt-7 lg:h-full lg:min-h-0 lg:p-10"
+          className="relative flex h-[43dvh] min-h-[260px] items-center justify-center overflow-hidden bg-[image:var(--cd-brand-gradient)] px-6 pt-6 pb-12 min-[600px]:h-[290px] min-[600px]:px-8 min-[600px]:pt-7 lg:h-full lg:min-h-0 lg:p-10"
         >
           <LoginHeroBackdrop className="pointer-events-none absolute inset-0 h-full w-full" />
 
-          <div className="relative z-10 flex w-full max-w-[270px] flex-col items-center justify-center gap-3 rounded-[24px] bg-white px-6 py-5 text-center shadow-[0_16px_36px_-12px_rgba(154,46,4,0.3)] min-[600px]:max-w-[300px] lg:max-w-[340px] lg:rounded-[28px] lg:px-8 lg:py-7">
+          <div className="relative z-10 flex w-full max-w-[270px] flex-col items-center justify-center gap-3 rounded-[24px] bg-white px-6 py-5 text-center shadow-[0_16px_36px_-12px_rgba(7,18,61,0.4)] min-[600px]:max-w-[300px] lg:max-w-[340px] lg:rounded-[28px] lg:px-8 lg:py-7">
             <ServiceCardLogo layout="stacked" size="lg" tone="light" align="center" />
-            <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-[#ECE7DF] pt-2.5 text-[11px] font-semibold text-[#5C665E]">
+            <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-[#E2E8F5] pt-2.5 text-[11px] font-semibold text-[#4B597A]">
               <span>Repair</span>
               <span aria-hidden="true">·</span>
               <span>Clinics</span>

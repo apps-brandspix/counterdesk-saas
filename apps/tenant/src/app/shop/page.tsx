@@ -3,8 +3,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Download, RotateCcw, Smartphone } from 'lucide-react';
+import {
+  DEFAULT_THEME_PRESET,
+  isValidThemePreset,
+  type ThemePresetKey,
+} from '@counterdesk/ui-tokens';
 import { TEMPLATE_PLACEHOLDERS } from '@counterdesk/contracts/domain';
-import { BrandsPixAttribution } from '@counterdesk/ui';
+import { AppearanceSettingsCard, BrandsPixAttribution } from '@counterdesk/ui';
 import { canTenant } from '@counterdesk/contracts/permissions';
 import { AppShell } from '../../components/ui/app-shell';
 import { useInstall } from '../../components/install-provider';
@@ -34,7 +39,15 @@ interface PresetOption {
 }
 
 export default function ShopPage() {
-  const { me, authedFetch, refreshMe } = useAuth();
+  const {
+    me,
+    authedFetch,
+    refreshMe,
+    theme,
+    setTheme,
+    accentTheme,
+    previewAccentTheme,
+  } = useAuth();
   const [name, setName] = useState('');
   const [presetKey, setPresetKey] = useState('repair');
   const [cardPrefix, setCardPrefix] = useState('RC');
@@ -43,6 +56,7 @@ export default function ShopPage() {
   const [address, setAddress] = useState('');
   const [whatsappApp, setWhatsappApp] = useState<'whatsapp' | 'whatsapp_business'>('whatsapp');
   const [hideClinicNotes, setHideClinicNotes] = useState(false);
+  const [themeKey, setThemeKey] = useState<ThemePresetKey>(accentTheme ?? DEFAULT_THEME_PRESET);
   const [version, setVersion] = useState(1);
 
   const [presets, setPresets] = useState<PresetOption[]>([]);
@@ -71,12 +85,14 @@ export default function ShopPage() {
             business_type_key: string;
             card_prefix: string;
             country_code: string;
+            theme_key?: string;
             version: number;
             settings: {
               phone?: string;
               address?: string;
               whatsapp_app?: 'whatsapp' | 'whatsapp_business';
               hide_clinic_notes?: boolean;
+              theme_key?: string;
             };
           }>('/api/v1/tenant'),
           authedFetch<{ items: PresetOption[] }>('/api/v1/presets'),
@@ -89,6 +105,10 @@ export default function ShopPage() {
         setAddress(tenantRes.settings?.address ?? '');
         setWhatsappApp(tenantRes.settings?.whatsapp_app ?? 'whatsapp');
         setHideClinicNotes(tenantRes.settings?.hide_clinic_notes === true);
+        const rawTheme = tenantRes.theme_key ?? tenantRes.settings?.theme_key;
+        const resolvedTheme = isValidThemePreset(rawTheme) ? rawTheme : DEFAULT_THEME_PRESET;
+        setThemeKey(resolvedTheme);
+        previewAccentTheme?.(resolvedTheme, { persist: true });
         setVersion(tenantRes.version);
         setPresets(presetsRes.items);
       }
@@ -122,14 +142,17 @@ export default function ShopPage() {
           business_type_key: presetKey,
           card_prefix: cardPrefix,
           country_code: countryCode,
+          theme_key: themeKey,
           settings: {
             phone,
             address,
             whatsapp_app: whatsappApp,
             hide_clinic_notes: hideClinicNotes,
+            theme_key: themeKey,
           },
         },
       });
+      previewAccentTheme?.(themeKey, { persist: true });
       await refreshMe();
       await loadShop();
       setMessage('Shop settings saved.');
@@ -221,7 +244,7 @@ export default function ShopPage() {
           <TiltedLabelTag tone="mint">Workspace Configuration</TiltedLabelTag>
           <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold text-white sm:text-3xl">
             {name || me.active_tenant?.name || 'Your shop'}{' '}
-            <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#B7E8C0]">
+            <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[var(--cd-accent-soft)]">
               settings
             </span>
           </h2>
@@ -229,7 +252,7 @@ export default function ShopPage() {
             Business preset, card numbering prefix, WhatsApp templates, and data export.
           </p>
         </div>
-        <span className="rounded-full bg-[#FF9A6B] px-4 py-1.5 font-mono text-xs font-extrabold text-[#1D1F1E]">
+        <span className="rounded-full bg-[var(--cd-accent-soft)] px-4 py-1.5 font-mono text-xs font-extrabold text-[var(--cd-accent-soft-fg)]">
           Prefix: {cardPrefix}-1001
         </span>
       </SurfaceCard>
@@ -238,6 +261,37 @@ export default function ShopPage() {
         <LoadingRows count={3} />
       ) : (
         <div className="flex flex-col gap-5">
+          {canTenant(role, 'settings.view') ? (
+            <AppearanceSettingsCard
+              themeMode={theme}
+              onThemeModeChange={setTheme}
+              selectedAccent={themeKey}
+              canEditAccent={canTenant(role, 'settings.edit')}
+              onSelectAccent={(nextPreset) => {
+                setThemeKey(nextPreset);
+                previewAccentTheme?.(nextPreset, { persist: false });
+              }}
+              footer={
+                canTenant(role, 'settings.edit') ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--cd-border)] pt-3">
+                    <span className="text-xs text-[var(--cd-text-muted)]">
+                      Previewing <strong>{themeKey.replace('_', ' ')}</strong> · click Save to
+                      apply for everyone in this shop.
+                    </span>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      disabled={saving}
+                      onClick={() => void handleSaveShop({ preventDefault: () => undefined } as React.FormEvent)}
+                    >
+                      {saving ? 'Saving...' : 'Save theme & settings'}
+                    </Button>
+                  </div>
+                ) : null
+              }
+            />
+          ) : null}
+
           {canTenant(role, 'settings.view') ? (
             <SurfaceCard>
               <h2 className="mb-4 font-[family-name:var(--cd-font-display)] text-base font-semibold text-[var(--cd-text)]">

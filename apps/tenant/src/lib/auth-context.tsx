@@ -2,7 +2,13 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { TENANT_ROLES } from '@counterdesk/contracts/permissions';
-import type { ThemeMode } from '@counterdesk/ui-tokens';
+import {
+  DEFAULT_THEME_PRESET,
+  getThemePreset,
+  isValidThemePreset,
+  type ThemeMode,
+  type ThemePresetKey,
+} from '@counterdesk/ui-tokens';
 import {
   ApiClientError,
   apiRequest,
@@ -25,6 +31,8 @@ interface AuthContextValue {
   me: TenantMeResponse | null;
   theme: ThemeMode;
   setTheme: (mode: ThemeMode) => void;
+  accentTheme?: ThemePresetKey;
+  previewAccentTheme?: (preset: ThemePresetKey, options?: { persist?: boolean }) => void;
   setSessionTokens: (tokens: SessionTokensInput) => Promise<TenantMeResponse>;
   startImpersonation: (token: string, expires?: string | null) => Promise<void>;
   exitImpersonation: () => void;
@@ -51,6 +59,43 @@ export const TENANT_REFRESH_STORAGE_KEY = 'counterdesk_tenant_refresh_token';
 const IMPERSONATION_TOKEN_KEY = 'counterdesk_impersonation_token';
 const IMPERSONATION_EXPIRES_KEY = 'counterdesk_impersonation_expires';
 const THEME_KEY = 'counterdesk_theme';
+const ACCENT_THEME_KEY = 'servicecard_accent';
+
+function syncAccentDom(preset: ThemePresetKey, persist = true) {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  const root = document.documentElement;
+  if (preset === DEFAULT_THEME_PRESET) {
+    delete root.dataset['accent'];
+    if (persist) {
+      window.localStorage.removeItem(ACCENT_THEME_KEY);
+    }
+  } else {
+    root.dataset['accent'] = preset;
+    if (persist) {
+      window.localStorage.setItem(ACCENT_THEME_KEY, preset);
+    }
+  }
+}
+
+function syncThemeColorMeta(preset: ThemePresetKey, mode: ThemeMode) {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  const def = getThemePreset(preset);
+  const resolvedDark =
+    mode === 'dark' ||
+    (mode === 'system' &&
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  const nextColor = resolvedDark ? def.dark.themeColor : def.light.themeColor;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]:not([media])') ??
+    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute('content', nextColor);
+  }
+}
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -68,19 +113,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
   const [me, setMe] = useState<TenantMeResponse | null>(null);
   const [theme, setThemeState] = useState<ThemeMode>('system');
+  const [accentTheme, setAccentThemeState] = useState<ThemePresetKey>(DEFAULT_THEME_PRESET);
 
-  const applyTheme = useCallback((mode: ThemeMode) => {
-    setThemeState(mode);
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(THEME_KEY, mode);
-      const root = document.documentElement;
-      if (mode === 'system') {
-        delete root.dataset['theme'];
-      } else {
-        root.dataset['theme'] = mode;
+  const applyAccentTheme = useCallback(
+    (preset: ThemePresetKey, options?: { persist?: boolean }) => {
+      const valid = isValidThemePreset(preset) ? preset : DEFAULT_THEME_PRESET;
+      setAccentThemeState(valid);
+      syncAccentDom(valid, options?.persist ?? false);
+      syncThemeColorMeta(valid, theme);
+    },
+    [theme],
+  );
+
+  const applyTheme = useCallback(
+    (mode: ThemeMode) => {
+      setThemeState(mode);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(THEME_KEY, mode);
+        const root = document.documentElement;
+        if (mode === 'system') {
+          delete root.dataset['theme'];
+        } else {
+          root.dataset['theme'] = mode;
+        }
+        syncThemeColorMeta(accentTheme, mode);
       }
-    }
-  }, []);
+    },
+    [accentTheme],
+  );
 
   const setTokensInMemoryAndRefresh = useCallback((next: SessionTokensInput | null) => {
     accessTokenRef.current = next?.accessToken ?? null;
@@ -102,8 +162,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (typeof window !== 'undefined') {
       window.sessionStorage.removeItem(IMPERSONATION_TOKEN_KEY);
       window.sessionStorage.removeItem(IMPERSONATION_EXPIRES_KEY);
+      window.localStorage.removeItem(ACCENT_THEME_KEY);
+      delete document.documentElement.dataset['accent'];
       window.dispatchEvent(new CustomEvent('counterdesk:auth-cleared'));
     }
+    setAccentThemeState(DEFAULT_THEME_PRESET);
     setMe(null);
   }, [setTokensInMemoryAndRefresh]);
 
@@ -164,9 +227,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
       }
       setMe(profile);
+      const serverTheme =
+        profile.active_tenant?.theme_key ?? profile.active_tenant?.settings?.theme_key;
+      const nextAccent = isValidThemePreset(serverTheme) ? serverTheme : DEFAULT_THEME_PRESET;
+      setAccentThemeState(nextAccent);
+      syncAccentDom(nextAccent, true);
+      syncThemeColorMeta(nextAccent, theme);
       return profile;
     },
-    [clearSession, refreshAccessToken],
+    [clearSession, refreshAccessToken, theme],
   );
 
   const runBootstrap = useCallback(async () => {
@@ -244,6 +313,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const savedTheme = window.localStorage.getItem(THEME_KEY) as ThemeMode | null;
     if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system') {
       applyTheme(savedTheme);
+    }
+    const savedAccent = window.localStorage.getItem(ACCENT_THEME_KEY);
+    if (isValidThemePreset(savedAccent)) {
+      applyAccentTheme(savedAccent, { persist: false });
     }
     void runBootstrap();
   }, []);
@@ -446,6 +519,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         me,
         theme,
         setTheme: applyTheme,
+        accentTheme,
+        previewAccentTheme: applyAccentTheme,
         setSessionTokens,
         startImpersonation,
         exitImpersonation,

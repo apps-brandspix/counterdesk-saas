@@ -352,7 +352,7 @@ function MasterShellFrame({
           <button
             type="button"
             aria-label="Close menu"
-            className="flex-1 bg-[#240C11]/55 backdrop-blur-xs"
+            className="flex-1 bg-[var(--cd-brand-deep)]/55 backdrop-blur-xs"
             onClick={() => setDrawerOpen(false)}
           />
         </div>
@@ -374,7 +374,7 @@ function MasterShellFrame({
               </button>
               <div className="min-w-0">
                 <div className="mb-1 flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--cd-blush)] px-3 py-1 text-[11px] font-bold text-[#5C0E1D] dark:bg-[var(--cd-surface-tinted)] dark:text-[var(--cd-text)]">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--cd-surface-sage)] px-3 py-1 text-[11px] font-bold text-[var(--cd-accent-soft-fg)]">
                     <Sparkles className="h-3 w-3 text-[var(--cd-accent)]" aria-hidden="true" />
                     {config.realmLabel} · {roleLabel}
                   </span>
@@ -404,7 +404,7 @@ function MasterShellFrame({
             action={
               <Link
                 href={getMasterHomeRoute(role)}
-                className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-[var(--cd-burgundy)] px-5 text-sm font-semibold text-white"
+                className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-[var(--cd-accent)] px-5 text-sm font-semibold text-white"
               >
                 Go to dashboard
               </Link>

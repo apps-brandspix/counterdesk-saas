@@ -275,7 +275,7 @@ function CardsPageContent() {
           <SurfaceCard tone="sage" className="flex flex-col justify-between gap-4 p-6">
             <div>
               <TiltedLabelTag tone="dark">{preset?.label ?? 'Service Desk'}</TiltedLabelTag>
-              <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold tracking-tight text-[#06301D] dark:text-white sm:text-3xl">
+              <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold tracking-tight text-[var(--cd-text)] sm:text-3xl">
                 Track every{' '}
                 <span className="font-[family-name:var(--cd-font-serif)] font-normal italic">
                   {cardLabel.toLowerCase()}

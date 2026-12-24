@@ -442,7 +442,7 @@ function BookingsPageContent() {
           <TiltedLabelTag tone="mint">Weekly Booking Strip</TiltedLabelTag>
           <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold text-white sm:text-3xl">
             {selectedDayFormatted}{' '}
-            <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#B7E8C0]">
+            <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[var(--cd-accent-soft)]">
               schedule
             </span>
           </h2>

@@ -652,12 +652,16 @@ export class TenantAuthService {
         phone: tenant.phone,
         address: tenant.address,
         whatsapp_app: tenant.whatsapp_app,
+        hide_clinic_notes: tenant.hide_clinic_notes ?? false,
+        theme_key: tenant.theme_key ?? 'royal_navy',
         status: tenant.status,
         trial_ends_at: tenant.trial_ends_at?.toISOString() ?? null,
         settings: {
           phone: tenant.phone ?? undefined,
           address: tenant.address ?? undefined,
           whatsapp_app: tenant.whatsapp_app,
+          hide_clinic_notes: tenant.hide_clinic_notes ?? false,
+          theme_key: tenant.theme_key ?? 'royal_navy',
         },
       },
       preset: businessType

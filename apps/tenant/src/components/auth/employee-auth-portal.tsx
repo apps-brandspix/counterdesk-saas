@@ -311,18 +311,18 @@ export function EmployeeAuthPortal({
 
   return (
     <main className="grid min-h-[100dvh] bg-[var(--cd-bg)] lg:grid-cols-2">
-      {/* Left Deep Charcoal / Orange-Tinted Employee Stage */}
-      <section className="hidden flex-col justify-between bg-[#14231C] bg-[radial-gradient(circle_at_top_right,rgba(255,106,43,0.18),transparent_52%)] p-12 text-white lg:flex">
+      {/* Left Brand Gradient Stage */}
+      <section className="hidden flex-col justify-between bg-[image:var(--cd-brand-gradient)] p-12 text-white lg:flex">
         <div>
           <div className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-4 py-2 backdrop-blur-md">
             <ServiceCardLogo layout="horizontal" size="sm" tone="dark" realm="Team" />
           </div>
 
           <div className="mt-10">
-            <TiltedLabelTag tone="orange">Counter &amp; Floor Desk</TiltedLabelTag>
+            <TiltedLabelTag tone="mint">Counter &amp; Floor Desk</TiltedLabelTag>
             <h2 className="mt-4 max-w-md font-[family-name:var(--cd-font-display)] text-5xl font-extrabold leading-[1.02] tracking-tight text-white">
               Stay ahead of{' '}
-              <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#FF9A6B]">
+              <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[var(--cd-accent-soft)]">
                 every job
               </span>{' '}
               today.
@@ -337,11 +337,11 @@ export function EmployeeAuthPortal({
         <div className="my-6">
           <div className="mb-2 flex items-center justify-between px-4">
             <GlassChip leader leaderDirection="down">
-              <UserCheck className="h-3.5 w-3.5 text-[#0B4D2E]" aria-hidden="true" />
+              <UserCheck className="h-3.5 w-3.5 text-[var(--cd-accent-text)]" aria-hidden="true" />
               Role-scoped access
             </GlassChip>
             <GlassChip leader leaderDirection="down">
-              <KeyRound className="h-3.5 w-3.5 text-[#D44507]" aria-hidden="true" />
+              <KeyRound className="h-3.5 w-3.5 text-[var(--cd-highlight-text)]" aria-hidden="true" />
               Invite-only join
             </GlassChip>
           </div>
@@ -350,14 +350,14 @@ export function EmployeeAuthPortal({
             className="mx-auto max-w-md"
             peekContent={<CounterHeroPeekIllustration className="h-36 w-52" />}
           >
-            <div className="flex items-center justify-between text-xs font-bold text-[#1D1F1E]">
+            <div className="flex items-center justify-between text-xs font-bold text-[var(--cd-text)]">
               <span className="inline-flex items-center gap-1.5">
-                <Wrench className="h-3.5 w-3.5 text-[#D44507]" aria-hidden="true" />
+                <Wrench className="h-3.5 w-3.5 text-[var(--cd-highlight-text)]" aria-hidden="true" />
                 Team Workbench
               </span>
-              <span className="rounded-full bg-[#1D1F1E] px-2.5 py-0.5 text-white">RBAC</span>
+              <span className="rounded-full bg-[var(--cd-accent)] px-2.5 py-0.5 text-white">RBAC</span>
             </div>
-            <p className="mt-2 font-[family-name:var(--cd-font-display)] text-xl font-extrabold text-[#1D1F1E]">
+            <p className="mt-2 font-[family-name:var(--cd-font-display)] text-xl font-extrabold text-[var(--cd-text)]">
               Manager · Staff · Practitioner
             </p>
           </OverlapHeroCard>

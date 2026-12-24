@@ -472,7 +472,7 @@ function AppShellFrame({
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-[22px] border border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface)]/95 px-4 py-2.5 text-xs shadow-[var(--cd-shadow-card)]">
               <div className="flex flex-wrap items-center gap-2">
                 {tenant?.status === 'trial' && trialDaysLeft !== null ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--cd-surface-sage)] px-3 py-1 font-semibold text-[#06301D] dark:text-[#8ee4a1]">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--cd-surface-sage)] px-3 py-1 font-semibold text-[var(--cd-accent-soft-fg)]">
                     ✦ Trial · {formatCount(trialDaysLeft, 'day', 'days')} left
                   </span>
                 ) : null}
@@ -576,7 +576,7 @@ function AppShellFrame({
               <span
                 className={`inline-flex h-9 w-11 items-center justify-center rounded-[14px] transition-all ${
                   active
-                    ? 'bg-[var(--cd-orange)] text-[#1D1F1E] shadow-[0_6px_14px_rgba(255,106,43,0.45)]'
+                    ? 'bg-[var(--cd-dock-active-bg)] text-[var(--cd-dock-active-fg)] shadow-sm'
                     : 'text-[var(--cd-rail-muted)]'
                 }`}
               >
@@ -594,7 +594,7 @@ function AppShellFrame({
             type="button"
             aria-label="Quick create"
             onClick={() => setQuickCreateOpen(true)}
-            className="mx-1 inline-flex h-12 w-12 min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-[18px] bg-[var(--cd-mint)] text-[#06301D] shadow-[0_10px_22px_rgba(183,232,192,0.35)] transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
+            className="mx-1 inline-flex h-12 w-12 min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-[18px] bg-[var(--cd-accent-soft)] text-[var(--cd-accent-soft-fg)] shadow-[var(--cd-shadow-card)] transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)]"
           >
             <Plus className="h-5 w-5 stroke-[2.6]" aria-hidden="true" />
           </button>
@@ -614,7 +614,7 @@ function AppShellFrame({
               <span
                 className={`inline-flex h-9 w-11 items-center justify-center rounded-[14px] transition-all ${
                   active
-                    ? 'bg-[var(--cd-orange)] text-[#1D1F1E] shadow-[0_6px_14px_rgba(255,106,43,0.45)]'
+                    ? 'bg-[var(--cd-dock-active-bg)] text-[var(--cd-dock-active-fg)] shadow-sm'
                     : 'text-[var(--cd-rail-muted)]'
                 }`}
               >

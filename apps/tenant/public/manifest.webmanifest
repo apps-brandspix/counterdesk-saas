@@ -7,8 +7,8 @@
   "start_url": "/today?source=pwa",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f2f5f3",
-  "theme_color": "#0e7a58",
+  "background_color": "#f4f7fc",
+  "theme_color": "#0b1b55",
   "categories": ["business", "productivity"],
   "icons": [
     {

@@ -2,7 +2,12 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { PLATFORM_ROLES } from '@counterdesk/contracts/permissions';
-import type { ThemeMode } from '@counterdesk/ui-tokens';
+import {
+  DEFAULT_THEME_PRESET,
+  isValidThemePreset,
+  type ThemeMode,
+  type ThemePresetKey,
+} from '@counterdesk/ui-tokens';
 import {
   MasterApiError,
   getFriendlyMasterErrorMessage,
@@ -25,6 +30,8 @@ interface MasterAuthContextValue {
   me: MasterMeResponse | null;
   theme: ThemeMode;
   setTheme: (mode: ThemeMode) => void;
+  accentTheme?: ThemePresetKey;
+  previewAccentTheme?: (preset: ThemePresetKey, options?: { persist?: boolean }) => void;
   setSessionTokens: (tokens: MasterSessionTokensInput) => Promise<MasterMeResponse>;
   logout: () => Promise<void>;
   authedFetch: <T>(
@@ -43,6 +50,25 @@ interface MasterAuthContextValue {
 const LEGACY_LOCAL_STORAGE_KEY = 'counterdesk_master_tokens';
 export const MASTER_REFRESH_STORAGE_KEY = 'counterdesk_master_refresh_token';
 const THEME_KEY = 'counterdesk_master_theme';
+const ACCENT_THEME_KEY = 'servicecard_master_accent';
+
+function syncMasterAccentDom(preset: ThemePresetKey, persist = true) {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  const root = document.documentElement;
+  if (preset === DEFAULT_THEME_PRESET) {
+    delete root.dataset['accent'];
+    if (persist) {
+      window.localStorage.removeItem(ACCENT_THEME_KEY);
+    }
+  } else {
+    root.dataset['accent'] = preset;
+    if (persist) {
+      window.localStorage.setItem(ACCENT_THEME_KEY, preset);
+    }
+  }
+}
 
 const MasterAuthContext = createContext<MasterAuthContextValue | null>(null);
 
@@ -60,6 +86,16 @@ export function MasterAuthProvider({ children }: { children: React.ReactNode }) 
   const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
   const [me, setMe] = useState<MasterMeResponse | null>(null);
   const [theme, setThemeState] = useState<ThemeMode>('system');
+  const [accentTheme, setAccentThemeState] = useState<ThemePresetKey>(DEFAULT_THEME_PRESET);
+
+  const applyAccentTheme = useCallback(
+    (preset: ThemePresetKey, options?: { persist?: boolean }) => {
+      const valid = isValidThemePreset(preset) ? preset : DEFAULT_THEME_PRESET;
+      setAccentThemeState(valid);
+      syncMasterAccentDom(valid, options?.persist ?? false);
+    },
+    [],
+  );
 
   const applyTheme = useCallback((mode: ThemeMode) => {
     setThemeState(mode);
@@ -92,8 +128,11 @@ export function MasterAuthProvider({ children }: { children: React.ReactNode }) 
   const clearSession = useCallback(() => {
     setTokensInMemoryAndRefresh(null);
     if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(ACCENT_THEME_KEY);
+      delete document.documentElement.dataset['accent'];
       window.dispatchEvent(new CustomEvent('counterdesk:auth-cleared'));
     }
+    setAccentThemeState(DEFAULT_THEME_PRESET);
     setMe(null);
   }, [setTokensInMemoryAndRefresh]);
 
@@ -154,6 +193,10 @@ export function MasterAuthProvider({ children }: { children: React.ReactNode }) 
         });
       }
       setMe(profile);
+      const serverTheme = profile.appearance?.theme_key;
+      const nextAccent = isValidThemePreset(serverTheme) ? serverTheme : DEFAULT_THEME_PRESET;
+      setAccentThemeState(nextAccent);
+      syncMasterAccentDom(nextAccent, true);
       return profile;
     },
     [clearSession, refreshAccessToken],
@@ -210,6 +253,10 @@ export function MasterAuthProvider({ children }: { children: React.ReactNode }) 
     const savedTheme = window.localStorage.getItem(THEME_KEY) as ThemeMode | null;
     if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system') {
       applyTheme(savedTheme);
+    }
+    const savedAccent = window.localStorage.getItem(ACCENT_THEME_KEY);
+    if (isValidThemePreset(savedAccent)) {
+      applyAccentTheme(savedAccent, { persist: false });
     }
     void runBootstrap();
   }, []);
@@ -345,6 +392,8 @@ export function MasterAuthProvider({ children }: { children: React.ReactNode }) 
         me,
         theme,
         setTheme: applyTheme,
+        accentTheme,
+        previewAccentTheme: applyAccentTheme,
         setSessionTokens,
         logout,
         authedFetch,

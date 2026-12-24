@@ -6,6 +6,7 @@ export const COLLECTIONS = {
   SUBSCRIPTIONS: 'subscriptions',
   INVOICES: 'invoices',
   PLATFORM_USERS: 'platform_users',
+  PLATFORM_SETTINGS: 'platform_settings',
   FEATURE_FLAGS: 'feature_flags',
   ANNOUNCEMENTS: 'announcements',
   AUDIT_LOG: 'audit_log',
@@ -49,6 +50,19 @@ export type AppointmentStatus = 'booked' | 'confirmed' | 'done' | 'cancelled' | 
 export type CardStatusKey = 'new' | 'working' | 'waiting' | 'ready' | 'closed';
 export type PaymentMethod = 'cash' | 'upi' | 'card' | 'bank' | 'other';
 export type TemplateKey = 'confirm' | 'reminder' | 'status' | 'thanks';
+export type ThemePresetKey =
+  | 'royal_navy'
+  | 'forest_emerald'
+  | 'sunset_coral'
+  | 'amethyst_plum'
+  | 'slate_graphite';
+
+export interface PlatformAppearanceDoc {
+  _id: 'appearance';
+  theme_key: ThemePresetKey;
+  updated_at: Date;
+  updated_by?: string | null;
+}
 
 export interface TenantScopedDoc {
   _id: string;
@@ -110,6 +124,8 @@ export interface TenantDoc {
   phone: string | null;
   address: string | null;
   whatsapp_app: 'whatsapp' | 'whatsapp_business';
+  hide_clinic_notes?: boolean;
+  theme_key?: ThemePresetKey;
   status: TenantStatus;
   plan_id: string;
   trial_ends_at: Date | null;

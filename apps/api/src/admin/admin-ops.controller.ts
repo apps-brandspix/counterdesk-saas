@@ -66,6 +66,16 @@ const flagSchema = z.object({
   description: z.string().max(300).optional(),
 });
 
+const appearanceSchema = z.object({
+  theme_key: z.enum([
+    'royal_navy',
+    'forest_emerald',
+    'sunset_coral',
+    'amethyst_plum',
+    'slate_graphite',
+  ]),
+});
+
 const announcementSchema = z.object({
   title: z.string().min(2).max(120),
   body: z.string().min(2).max(1000),
@@ -157,6 +167,21 @@ export class AdminOpsController {
   @RequireMasterPermission('billing.view')
   listWebhooks() {
     return this.ops.listWebhooks();
+  }
+
+  @Get('appearance')
+  @RequireMasterPermission('presets.view')
+  getAppearance() {
+    return this.ops.getAppearance();
+  }
+
+  @Patch('appearance')
+  @RequireMasterPermission('presets.manage')
+  updateAppearance(
+    @Req() req: MasterRequest,
+    @Body(new ZodValidationPipe(appearanceSchema)) body: z.infer<typeof appearanceSchema>,
+  ) {
+    return this.ops.updateAppearance(req.masterAuth!, body.theme_key, req.ip);
   }
 
   @Get('business-types')

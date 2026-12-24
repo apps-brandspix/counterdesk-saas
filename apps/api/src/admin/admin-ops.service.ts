@@ -17,9 +17,11 @@ import {
   type BusinessTypeDoc,
   type InvoiceDoc,
   type PlanDoc,
+  type PlatformAppearanceDoc,
   type PlatformRole,
   type PlatformUserDoc,
   type SubscriptionDoc,
+  type ThemePresetKey,
   type WebhookEventDoc,
 } from '../db/collections.js';
 import { MONGO_DB } from '../infra/infra.tokens.js';
@@ -238,6 +240,41 @@ export class AdminOpsService {
       .limit(100)
       .toArray();
     return { items };
+  }
+
+  async getAppearance() {
+    const doc = await this.db
+      .collection<PlatformAppearanceDoc>(COLLECTIONS.PLATFORM_SETTINGS)
+      .findOne({ _id: 'appearance' });
+    return { theme_key: doc?.theme_key ?? ('royal_navy' as ThemePresetKey) };
+  }
+
+  async updateAppearance(auth: MasterAuthContext, themeKey: ThemePresetKey, ip?: string) {
+    const col = this.db.collection<PlatformAppearanceDoc>(COLLECTIONS.PLATFORM_SETTINGS);
+    const prev = await col.findOne({ _id: 'appearance' });
+    const now = new Date();
+    await col.updateOne(
+      { _id: 'appearance' },
+      {
+        $set: {
+          theme_key: themeKey,
+          updated_at: now,
+          updated_by: auth.userId,
+        },
+      },
+      { upsert: true },
+    );
+    await this.audit.record({
+      actorType: 'platform_user',
+      actorId: auth.userId,
+      action: 'admin.appearance.updated',
+      targetType: 'platform_settings',
+      targetId: 'appearance',
+      beforeState: { theme_key: prev?.theme_key ?? 'royal_navy' },
+      afterState: { theme_key: themeKey },
+      ip,
+    });
+    return { theme_key: themeKey };
   }
 
   async listBusinessTypes() {

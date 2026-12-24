@@ -81,13 +81,13 @@ export function PillButton({
     orange:
       'bg-[var(--cd-cta)] text-[var(--cd-cta-fg)] shadow-[var(--cd-shadow-orange)] hover:bg-[var(--cd-cta-hover)]',
     primary:
-      'bg-[var(--cd-accent)] text-[var(--cd-accent-fg)] shadow-[var(--cd-shadow-card)] hover:bg-[var(--cd-accent-hover)]',
+      'bg-[image:var(--cd-brand-gradient)] text-[var(--cd-accent-fg)] shadow-[var(--cd-shadow-card)] hover:brightness-110',
     forest:
-      'bg-[var(--cd-forest)] text-white shadow-[var(--cd-shadow-card)] hover:bg-[var(--cd-forest-deep)]',
+      'bg-[var(--cd-accent)] text-white shadow-[var(--cd-shadow-card)] hover:bg-[var(--cd-accent-hover)]',
     burgundy:
-      'bg-[var(--cd-burgundy)] text-white shadow-[var(--cd-shadow-card)] hover:bg-[var(--cd-burgundy-deep)]',
+      'bg-[var(--cd-accent)] text-white shadow-[var(--cd-shadow-card)] hover:bg-[var(--cd-accent-hover)]',
     charcoal:
-      'bg-[var(--cd-charcoal)] text-[#FFFDF9] shadow-[var(--cd-shadow-card)] hover:opacity-90',
+      'bg-[var(--cd-brand-deep)] text-white shadow-[var(--cd-shadow-card)] hover:opacity-90',
     secondary:
       'border border-[var(--cd-border-strong)] bg-[var(--cd-surface)] text-[var(--cd-text)] shadow-[var(--cd-shadow-card)] hover:bg-[var(--cd-surface-muted)]',
     ghost:
@@ -100,8 +100,8 @@ export function PillButton({
     variant === 'orange'
       ? 'bg-white text-[var(--cd-cta)]'
       : variant === 'primary' || variant === 'forest' || variant === 'burgundy' || variant === 'charcoal'
-        ? 'bg-white text-[var(--cd-charcoal)]'
-        : 'bg-[var(--cd-charcoal)] text-white';
+        ? 'bg-white text-[var(--cd-brand-deep)]'
+        : 'bg-[var(--cd-brand-deep)] text-white';
 
   return (
     <button
@@ -156,11 +156,11 @@ export function TiltedLabelTag({
   className?: string;
 }) {
   const styles: Record<NonNullable<typeof tone>, string> = {
-    dark: 'bg-[var(--cd-forest-deep)] text-white',
-    burgundy: 'bg-[var(--cd-burgundy)] text-white',
+    dark: 'bg-[var(--cd-brand-deep)] text-white',
+    burgundy: 'bg-[var(--cd-accent)] text-white',
     orange: 'bg-[var(--cd-cta)] text-white',
-    mint: 'bg-[var(--cd-mint)] text-[#06301D]',
-    blush: 'bg-[var(--cd-blush)] text-[#5C0E1D]',
+    mint: 'bg-[var(--cd-surface-sage)] text-[var(--cd-accent-soft-fg)]',
+    blush: 'bg-[var(--cd-surface-sage)] text-[var(--cd-accent-soft-fg)]',
   };
   return (
     <span
@@ -250,10 +250,10 @@ export function AvatarStack({
   dark?: boolean;
 }) {
   const palette = [
-    'bg-[#FF9A6B] text-[#1D1F1E]',
-    'bg-[#B7E8C0] text-[#06301D]',
-    'bg-[#F3D9D6] text-[#5C0E1D]',
-    'bg-[#FFFDF9] text-[#0B4D2E]',
+    'bg-[var(--cd-highlight-subtle)] text-[var(--cd-highlight-text)]',
+    'bg-[var(--cd-surface-sage)] text-[var(--cd-accent-soft-fg)]',
+    'bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]',
+    'bg-[var(--cd-surface)] text-[var(--cd-text)]',
   ];
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -279,7 +279,7 @@ export function AvatarStack({
               key={`${n}-${idx}`}
               title={n}
               className={`inline-flex h-10 w-10 items-center justify-center rounded-full border-2 text-xs font-bold shadow-sm ${
-                dark ? 'border-[#06301D]' : 'border-white'
+                dark ? 'border-[var(--cd-brand-deep)]' : 'border-white'
               } ${palette[idx % palette.length]}`}
             >
               {initials || '?'}
@@ -290,8 +290,8 @@ export function AvatarStack({
           <span
             className={`inline-flex h-10 min-w-10 items-center justify-center rounded-full border-2 px-2 text-xs font-bold shadow-sm ${
               dark
-                ? 'border-[#06301D] bg-[var(--cd-cta)] text-white'
-                : 'border-white bg-[var(--cd-forest)] text-white'
+                ? 'border-[var(--cd-brand-deep)] bg-[var(--cd-cta)] text-white'
+                : 'border-white bg-[var(--cd-accent)] text-white'
             }`}
           >
             {extraLabel}
@@ -358,10 +358,10 @@ export function OverlapHeroCard({
   children: React.ReactNode;
 }) {
   const tones: Record<NonNullable<typeof tone>, string> = {
-    mint: 'bg-[var(--cd-mint)] text-[#06301D]',
-    forest: 'bg-[var(--cd-forest-deep)] text-white',
-    burgundy: 'bg-[var(--cd-burgundy-deep)] text-white',
-    blush: 'bg-[var(--cd-blush)] text-[#5C0E1D]',
+    mint: 'bg-[var(--cd-surface-tinted)] text-[var(--cd-text)] border border-[var(--cd-border)]',
+    forest: 'bg-[image:var(--cd-brand-gradient)] text-white',
+    burgundy: 'bg-[image:var(--cd-brand-gradient)] text-white',
+    blush: 'bg-[var(--cd-surface-tinted)] text-[var(--cd-text)] border border-[var(--cd-border)]',
   };
   return (
     <div
@@ -542,8 +542,8 @@ export function SurfaceCard({
     sage: 'border-transparent bg-[var(--cd-surface-sage)] text-[var(--cd-sage-fg)]',
     warm: 'border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface-warm)] text-[var(--cd-text)]',
     peach: 'border-transparent bg-[var(--cd-surface-peach)] text-[var(--cd-text)]',
-    blush: 'border-transparent bg-[var(--cd-blush)] text-[#5C0E1D] dark:bg-[var(--cd-surface-tinted)] dark:text-[var(--cd-text)]',
-    dark: 'border-white/10 bg-[var(--cd-brand-deep)] text-white',
+    blush: 'border-[var(--cd-card-border,var(--cd-border))] bg-[var(--cd-surface-tinted)] text-[var(--cd-text)]',
+    dark: 'border-white/10 bg-[image:var(--cd-brand-gradient)] text-white',
   };
   return (
     <div
@@ -587,7 +587,7 @@ export function StatTile({
       {sublabel ? (
         <p
           className={`mt-1.5 text-xs font-semibold ${
-            isDark ? 'text-[#FF9A6B]' : 'text-[var(--cd-highlight-text)]'
+            isDark ? 'text-[var(--cd-accent-soft)]' : 'text-[var(--cd-highlight-text)]'
           }`}
         >
           {sublabel}
@@ -621,7 +621,7 @@ export function Avatar({
   const tones = {
     mint: 'bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]',
     peach: 'bg-[var(--cd-highlight-subtle)] text-[var(--cd-highlight-text)]',
-    blush: 'bg-[var(--cd-blush)] text-[#5C0E1D]',
+    blush: 'bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]',
   };
   return (
     <span
@@ -916,7 +916,7 @@ export function ModalDialog({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-[#06301D]/45 backdrop-blur-xs" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-[var(--cd-brand-deep)]/55 backdrop-blur-xs" />
         <Dialog.Content
           aria-describedby={undefined}
           className={`fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] w-full overflow-y-auto rounded-t-[32px] border border-[var(--cd-border)] bg-[var(--cd-surface)] p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-[var(--cd-shadow-float)] focus:outline-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[32px] sm:pb-6 ${maxWidthClass}`}
@@ -1071,7 +1071,7 @@ export function SegmentedArcGauge({
         <span
           className={`mb-1 inline-flex h-7 w-7 items-center justify-center rounded-full ${
             onDark
-              ? 'bg-white/15 text-[#FF9A6B]'
+              ? 'bg-white/15 text-[var(--cd-accent-soft)]'
               : tone === 'highlight'
                 ? 'bg-[var(--cd-highlight-subtle)] text-[var(--cd-highlight-text)]'
                 : 'bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)]'
@@ -1098,7 +1098,7 @@ export function SegmentedArcGauge({
         <span
           className={`mt-1 text-xs font-bold ${
             onDark
-              ? 'text-[#FF9A6B]'
+              ? 'text-[var(--cd-accent-soft)]'
               : tone === 'highlight'
                 ? 'text-[var(--cd-highlight-text)]'
                 : 'text-[var(--cd-accent-text)]'

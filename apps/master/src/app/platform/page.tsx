@@ -3,6 +3,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { canPlatform } from '@counterdesk/contracts/permissions';
 import {
+  DEFAULT_THEME_PRESET,
+  isValidThemePreset,
+  type ThemePresetKey,
+} from '@counterdesk/ui-tokens';
+import {
+  AppearanceSettingsCard,
   Button,
   ErrorBanner,
   Input,
@@ -40,7 +46,7 @@ interface AnnouncementItem {
 }
 
 export default function MasterPlatformPage() {
-  const { me, authedFetch } = useMasterAuth();
+  const { me, authedFetch, theme, setTheme, accentTheme, previewAccentTheme } = useMasterAuth();
   const role = me?.platform_user.role;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +55,7 @@ export default function MasterPlatformPage() {
   const [presets, setPresets] = useState<BusinessTypeItem[]>([]);
   const [flags, setFlags] = useState<FeatureFlagItem[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+  const [themeKey, setThemeKey] = useState<ThemePresetKey>(accentTheme ?? DEFAULT_THEME_PRESET);
 
   const [newFlagKey, setNewFlagKey] = useState('');
   const [newFlagDesc, setNewFlagDesc] = useState('');
@@ -61,7 +68,7 @@ export default function MasterPlatformPage() {
     setLoading(true);
     setError(null);
     try {
-      const [bt, ff, ann] = await Promise.all([
+      const [bt, ff, ann, appRes] = await Promise.all([
         canPlatform(role, 'presets.view')
           ? authedFetch<{ items: BusinessTypeItem[] }>('/admin/v1/business-types')
           : Promise.resolve({ items: [] }),
@@ -71,16 +78,23 @@ export default function MasterPlatformPage() {
         canPlatform(role, 'announcements.view')
           ? authedFetch<{ items: AnnouncementItem[] }>('/admin/v1/announcements')
           : Promise.resolve({ items: [] }),
+        canPlatform(role, 'presets.view')
+          ? authedFetch<{ theme_key?: string }>('/admin/v1/appearance')
+          : Promise.resolve({ theme_key: undefined }),
       ]);
       setPresets(bt.items);
       setFlags(ff.items);
       setAnnouncements(ann.items);
+      if (isValidThemePreset(appRes.theme_key)) {
+        setThemeKey(appRes.theme_key);
+        previewAccentTheme?.(appRes.theme_key, { persist: true });
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load platform config');
     } finally {
       setLoading(false);
     }
-  }, [me, role, authedFetch]);
+  }, [me, role, authedFetch, previewAccentTheme]);
 
   useEffect(() => {
     void loadAll();
@@ -89,6 +103,24 @@ export default function MasterPlatformPage() {
   const canManagePresets = role ? canPlatform(role, 'presets.manage') : false;
   const canManageFlags = role ? canPlatform(role, 'feature_flags.manage') : false;
   const canManageAnn = role ? canPlatform(role, 'announcements.manage') : false;
+
+  const saveAppearance = async () => {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      await authedFetch('/admin/v1/appearance', {
+        method: 'PATCH',
+        body: { theme_key: themeKey },
+      });
+      previewAccentTheme?.(themeKey, { persist: true });
+      setMessage('Master console appearance updated.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to update appearance');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const savePreset = async (p: BusinessTypeItem) => {
     setBusy(true);
@@ -189,6 +221,37 @@ export default function MasterPlatformPage() {
         <LoadingRows count={4} />
       ) : (
         <div className="flex flex-col gap-6">
+          <AppearanceSettingsCard
+            title="Master Console appearance & color theme"
+            description="Choose the default palette shared across Master staff, and switch Light or Dark mode per theme."
+            themeMode={theme}
+            onThemeModeChange={setTheme}
+            selectedAccent={themeKey}
+            canEditAccent={canManagePresets}
+            onSelectAccent={(nextPreset) => {
+              setThemeKey(nextPreset);
+              previewAccentTheme?.(nextPreset, { persist: false });
+            }}
+            footer={
+              canManagePresets ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--cd-border)] pt-3">
+                  <span className="text-xs text-[var(--cd-text-muted)]">
+                    Previewing <strong>{themeKey.replace('_', ' ')}</strong> · click Save to apply
+                    across Master staff.
+                  </span>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    disabled={busy}
+                    onClick={() => void saveAppearance()}
+                  >
+                    {busy ? 'Saving...' : 'Save appearance'}
+                  </Button>
+                </div>
+              ) : null
+            }
+          />
+
           <SurfaceCard>
             <h2 className="mb-4 font-[family-name:var(--cd-font-display)] text-lg font-bold">
               Business Presets

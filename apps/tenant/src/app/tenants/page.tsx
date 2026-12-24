@@ -36,12 +36,12 @@ export default function TenantsPickerPage() {
 
   return (
     <AppShell title="Your workspaces">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-[32px] bg-[#06301D] p-6 text-white shadow-[var(--cd-shadow-float)]">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-[32px] bg-[image:var(--cd-brand-gradient)] p-6 text-white shadow-[var(--cd-shadow-float)]">
         <div>
           <TiltedLabelTag tone="mint">Multi-shop switcher</TiltedLabelTag>
           <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold">
             Choose a{' '}
-            <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#B7E8C0]">
+            <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[var(--cd-accent-soft)]">
               counter
             </span>{' '}
             to open

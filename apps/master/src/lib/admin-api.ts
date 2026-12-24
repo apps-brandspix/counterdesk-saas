@@ -1,4 +1,5 @@
 import type { PlatformCapability, PlatformRole } from '@counterdesk/contracts/permissions';
+import type { ThemePresetKey } from '@counterdesk/ui-tokens';
 
 function normalizeOrigin(raw: string | undefined, devFallback: string): string {
   const trimmed = raw?.trim();
@@ -107,6 +108,9 @@ export function getFriendlyMasterErrorMessage(err: unknown): string {
 }
 
 export interface MasterMeResponse {
+  appearance?: {
+    theme_key?: ThemePresetKey;
+  };
   platform_user: {
     id: string;
     email: string;

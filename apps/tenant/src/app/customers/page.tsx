@@ -173,7 +173,7 @@ export default function CustomersPage() {
                   <TiltedLabelTag tone="mint">Customer Directory</TiltedLabelTag>
                   <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold text-white sm:text-3xl">
                     Every visit, card &amp;{' '}
-                    <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#B7E8C0]">
+                    <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[var(--cd-accent-soft)]">
                       WhatsApp
                     </span>{' '}
                     thread

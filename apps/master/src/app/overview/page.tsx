@@ -77,7 +77,7 @@ export default function MasterOverviewPage() {
       primaryAction={
         <Link
           href="/tenants"
-          className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--cd-burgundy)] px-5 text-sm font-semibold text-white shadow-[var(--cd-shadow-card)] transition-transform hover:-translate-y-0.5"
+          className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--cd-accent)] px-5 text-sm font-semibold text-white shadow-[var(--cd-shadow-card)] transition-transform hover:-translate-y-0.5"
         >
           <span>Manage Shops</span>
           <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -99,7 +99,7 @@ export default function MasterOverviewPage() {
               <TiltedLabelTag tone="blush">Live Platform Pulse</TiltedLabelTag>
               <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold text-white sm:text-3xl">
                 {m.total_tenants} registered{' '}
-                <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#F3D9D6]">
+                <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[var(--cd-accent-soft)]">
                   businesses
                 </span>
               </h2>
@@ -109,7 +109,7 @@ export default function MasterOverviewPage() {
               </p>
             </div>
             <div className="rounded-[24px] border border-white/15 bg-white/10 px-5 py-3.5 text-right">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#F3D9D6]">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cd-accent-soft)]">
                 Monthly Recurring Revenue
               </p>
               <p className="mt-1 font-mono text-2xl font-extrabold text-white sm:text-3xl">
@@ -166,7 +166,7 @@ export default function MasterOverviewPage() {
                       </div>
                       <div className="h-2.5 overflow-hidden rounded-full bg-[var(--cd-surface-muted)]">
                         <div
-                          className="h-full rounded-full bg-[var(--cd-burgundy)] transition-all"
+                          className="h-full rounded-full bg-[var(--cd-accent)] transition-all"
                           style={{ width: `${pct}%` }}
                         />
                       </div>

@@ -4,6 +4,7 @@ import type {
   TenantCapability,
   TenantRole,
 } from '@counterdesk/contracts/permissions';
+import type { ThemePresetKey } from '@counterdesk/ui-tokens';
 
 function normalizeOrigin(raw: string | undefined, devFallback: string): string {
   const trimmed = raw?.trim();
@@ -153,11 +154,13 @@ export interface TenantMeResponse {
     currency: string;
     status: 'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled';
     trial_ends_at: string | null;
+    theme_key?: ThemePresetKey;
     settings: {
       phone?: string;
       address?: string;
       whatsapp_app?: 'whatsapp' | 'whatsapp_business';
       hide_clinic_notes?: boolean;
+      theme_key?: ThemePresetKey;
     };
   } | null;
   preset: PresetInfo | null;

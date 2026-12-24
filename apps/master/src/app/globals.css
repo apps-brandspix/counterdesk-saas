@@ -39,8 +39,8 @@
   body {
     background-color: var(--cd-bg);
     background-image:
-      radial-gradient(circle at 8% 0%, rgba(243, 217, 214, 0.55), transparent 44%),
-      radial-gradient(circle at 92% 8%, rgba(139, 26, 46, 0.07), transparent 36%);
+      radial-gradient(circle at 8% 0%, var(--cd-bg-glow-1), transparent 44%),
+      radial-gradient(circle at 92% 8%, var(--cd-bg-glow-2), transparent 36%);
     color: var(--cd-text);
     font-family: var(--cd-font-sans);
     min-height: 100dvh;
@@ -50,16 +50,16 @@
   :where([data-theme='dark']) body {
     background-color: var(--cd-bg);
     background-image:
-      radial-gradient(circle at 8% 0%, rgba(139, 26, 46, 0.25), transparent 44%),
-      radial-gradient(circle at 92% 8%, rgba(255, 154, 107, 0.08), transparent 36%);
+      radial-gradient(circle at 8% 0%, var(--cd-bg-glow-1), transparent 44%),
+      radial-gradient(circle at 92% 8%, var(--cd-bg-glow-2), transparent 36%);
   }
 
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme='light']) body {
       background-color: var(--cd-bg);
       background-image:
-        radial-gradient(circle at 8% 0%, rgba(139, 26, 46, 0.25), transparent 44%),
-        radial-gradient(circle at 92% 8%, rgba(255, 154, 107, 0.08), transparent 36%);
+        radial-gradient(circle at 8% 0%, var(--cd-bg-glow-1), transparent 44%),
+        radial-gradient(circle at 92% 8%, var(--cd-bg-glow-2), transparent 36%);
     }
   }
 }

@@ -33,7 +33,7 @@ export default function ImpersonateLandingPage() {
   }, [router, startImpersonation]);
 
   return (
-    <main className="flex min-h-[100dvh] items-center justify-center bg-[#06301D] p-6">
+    <main className="flex min-h-[100dvh] items-center justify-center bg-[image:var(--cd-brand-gradient)] p-6">
       <SurfaceCard className="w-full max-w-md rounded-[32px] p-8 text-center">
         <TiltedLabelTag tone="burgundy">Support Session</TiltedLabelTag>
         <p className="mt-4 font-[family-name:var(--cd-font-display)] text-lg font-bold text-[var(--cd-text)]">

@@ -13,11 +13,10 @@ export function CounterHeroPeekIllustration({
   variant?: 'forest' | 'burgundy';
   className?: string;
 }) {
-  const isMaster = variant === 'burgundy';
-  const accent = isMaster ? '#8B1A2E' : '#0B4D2E';
-  const soft = isMaster ? '#F3D9D6' : '#B7E8C0';
-  const warm = '#FF9A6B';
-  const orange = '#FF6A2B';
+  const accent = variant === 'burgundy' ? 'var(--cd-accent)' : 'var(--cd-accent)';
+  const soft = 'var(--cd-accent-soft, #8FB0FF)';
+  const warm = 'var(--cd-highlight, #4F74E8)';
+  const orange = 'var(--cd-cta, #1B3A9A)';
 
   return (
     <svg
@@ -136,9 +135,10 @@ export function EmptyDeskIllustration({
   variant?: 'forest' | 'burgundy';
   className?: string;
 }) {
-  const isMaster = variant === 'burgundy';
-  const primary = isMaster ? '#8B1A2E' : '#0B4D2E';
-  const tint = isMaster ? '#F3D9D6' : '#B7E8C0';
+  const primary = variant === 'burgundy' ? 'var(--cd-accent)' : 'var(--cd-accent)';
+  const tint = 'var(--cd-accent-soft, #8FB0FF)';
+  const glow = 'var(--cd-highlight, #4F74E8)';
+  const cta = 'var(--cd-cta, #1B3A9A)';
 
   return (
     <svg
@@ -149,20 +149,20 @@ export function EmptyDeskIllustration({
       className={className}
     >
       <ellipse cx="90" cy="114" rx="58" ry="9" fill={primary} fillOpacity="0.1" />
-      <rect x="34" y="26" width="112" height="78" rx="24" fill={tint} />
+      <rect x="34" y="26" width="112" height="78" rx="24" fill={tint} fillOpacity="0.45" />
       <rect
         x="48"
         y="16"
         width="84"
         height="82"
         rx="20"
-        fill="#FFFDF9"
+        fill="var(--cd-surface, #FFFFFF)"
         stroke={primary}
         strokeWidth="3"
       />
-      <rect x="62" y="34" width="56" height="10" rx="5" fill={primary} fillOpacity="0.18" />
-      <rect x="62" y="52" width="40" height="8" rx="4" fill="#FF9A6B" fillOpacity="0.55" />
-      <circle cx="122" cy="80" r="14" fill="#FF6A2B" />
+      <rect x="62" y="34" width="56" height="10" rx="5" fill={primary} fillOpacity="0.22" />
+      <rect x="62" y="52" width="40" height="8" rx="4" fill={glow} fillOpacity="0.55" />
+      <circle cx="122" cy="80" r="14" fill={cta} />
       <path
         d="M122 74V86M116 80H128"
         stroke="#FFFFFF"
@@ -171,7 +171,7 @@ export function EmptyDeskIllustration({
       />
       <path
         d="M24 38L26 32L28 38L34 40L28 42L26 48L24 42L18 40L24 38Z"
-        fill="#FF6A2B"
+        fill={glow}
       />
       <path
         d="M154 24L156 18L158 24L164 26L158 28L156 34L154 28L148 26L154 24Z"

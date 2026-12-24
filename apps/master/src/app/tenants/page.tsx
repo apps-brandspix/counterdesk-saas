@@ -267,7 +267,7 @@ export default function MasterTenantsPage() {
           <TiltedLabelTag tone="blush">Merchant Fleet</TiltedLabelTag>
           <h2 className="mt-3 font-[family-name:var(--cd-font-display)] text-2xl font-extrabold text-white sm:text-3xl">
             Every registered{' '}
-            <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#F3D9D6]">
+            <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[var(--cd-accent-soft)]">
               business
             </span>{' '}
             on ServiceCard

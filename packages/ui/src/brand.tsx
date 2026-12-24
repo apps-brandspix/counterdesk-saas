@@ -513,13 +513,11 @@ export function ServiceCardLogo({
           : 'h-10 sm:h-11 w-auto';
 
   const realmClass =
-    tone === 'burgundy'
-      ? 'bg-white/15 text-[#F3D9D6] border border-white/20'
-      : tone === 'dark'
-        ? 'bg-white/15 text-[#B7E8C0] border border-white/15'
-        : tone === 'light'
-          ? 'bg-[#EEF3FF] text-[#1B3A9A] border border-[#C7D7FE]'
-          : 'bg-[#EEF3FF] text-[#1B3A9A] border border-[#C7D7FE] dark:bg-white/10 dark:text-[#8FB0FF] dark:border-white/15';
+    tone === 'burgundy' || tone === 'dark'
+      ? 'bg-white/15 text-[var(--cd-accent-soft,#BFD4FF)] border border-white/20'
+      : tone === 'light'
+        ? 'bg-[#EEF3FF] text-[#1B3A9A] border border-[#C7D7FE]'
+        : 'bg-[var(--cd-accent-subtle)] text-[var(--cd-accent-text)] border border-[var(--cd-border-strong)] dark:bg-white/12 dark:text-[#DCE7FF] dark:border-white/20';
 
   const containerDirection =
     layout === 'stacked' ? 'flex-col' : 'flex-wrap items-center';
@@ -606,7 +604,7 @@ export function BrandsPixAttribution({
           alt="BrandsPix"
           width={48}
           height={48}
-          className="h-12 w-12 shrink-0 rounded-xl object-cover shadow-sm"
+          className="h-12 w-12 shrink-0 rounded-xl object-cover shadow-sm ring-1 ring-black/10 dark:ring-white/20"
         />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold leading-tight">
@@ -622,10 +620,8 @@ export function BrandsPixAttribution({
 
   const textClass =
     tone === 'dark'
-      ? 'text-white/75'
-      : tone === 'light'
-        ? 'text-[var(--cd-text-muted)]'
-        : 'text-[var(--cd-text-muted)]';
+      ? 'text-white/85'
+      : 'text-[var(--cd-text-muted)] dark:text-[var(--cd-text-muted)]';
 
   return (
     <span className={`inline-flex items-center gap-2 text-xs ${textClass} ${className}`}>
@@ -634,7 +630,7 @@ export function BrandsPixAttribution({
         alt="BrandsPix"
         width={18}
         height={18}
-        className="h-[18px] w-[18px] shrink-0 rounded-[5px] object-cover"
+        className="h-[18px] w-[18px] shrink-0 rounded-[5px] object-cover ring-1 ring-black/10 dark:ring-white/25"
       />
       <span>by BrandsPix</span>
     </span>

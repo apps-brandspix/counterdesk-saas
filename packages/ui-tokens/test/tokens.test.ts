@@ -1,26 +1,38 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DESIGN_TOKENS } from '../src/index.js';
+import {
+  DEFAULT_THEME_PRESET,
+  DESIGN_TOKENS,
+  getThemePreset,
+  isValidThemePreset,
+  TENANT_THEME_PRESETS,
+  THEME_PRESET_KEYS,
+} from '../src/index.js';
 
 describe('ui-tokens', () => {
-  it('defines matching CSS custom properties for tenant, master, light and dark themes', () => {
+  it('defines Royal Navy default and all 5 theme presets for both light and dark modes', () => {
     const css = readFileSync(resolve(import.meta.dirname, '../src/tokens.css'), 'utf8');
-    expect(css).toContain('--cd-forest: #0b4d2e;');
-    expect(css).toContain('--cd-forest-deep: #06301d;');
-    expect(css).toContain('--cd-mint: #b7e8c0;');
-    expect(css).toContain('--cd-cream: #f6f1e9;');
-    expect(css).toContain('--cd-peach: #ff9a6b;');
-    expect(css).toContain('--cd-orange: #ff6a2b;');
-    expect(css).toContain('--cd-charcoal: #1d1f1e;');
-    expect(css).toContain('--cd-burgundy: #8b1a2e;');
-    expect(css).toContain('--cd-blush: #f3d9d6;');
-    expect(css).toContain("[data-brand='master']");
+
+    expect(css).toContain('--cd-accent: #0b1b55;');
+    expect(css).toContain('--cd-brand-gradient: linear-gradient(135deg, #1b3a9a 0%, #07123d 100%);');
     expect(css).toContain("[data-theme='dark']");
     expect(css).toContain('prefers-reduced-motion');
-    expect(DESIGN_TOKENS.forest).toBe('#0b4d2e');
-    expect(DESIGN_TOKENS.orange).toBe('#ff6a2b');
-    expect(DESIGN_TOKENS.burgundy).toBe('#8b1a2e');
+
+    for (const presetKey of THEME_PRESET_KEYS) {
+      if (presetKey !== DEFAULT_THEME_PRESET) {
+        expect(css).toContain(`[data-accent='${presetKey}']`);
+        expect(css).toContain(`[data-theme='dark'][data-accent='${presetKey}']`);
+        expect(css).toContain(`:root:not([data-theme='light'])[data-accent='${presetKey}']`);
+      }
+    }
+
+    expect(TENANT_THEME_PRESETS).toHaveLength(5);
+    expect(DEFAULT_THEME_PRESET).toBe('royal_navy');
+    expect(isValidThemePreset('royal_navy')).toBe(true);
+    expect(isValidThemePreset('invalid_theme')).toBe(false);
+    expect(getThemePreset('unknown').key).toBe('royal_navy');
+    expect(DESIGN_TOKENS.accent).toBe('#0b1b55');
     expect(DESIGN_TOKENS.radii.lg).toBe('32px');
   });
 });

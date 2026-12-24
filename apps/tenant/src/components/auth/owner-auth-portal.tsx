@@ -135,7 +135,7 @@ export function CreateWorkspaceForm({
                 onClick={() => setBusinessTypeKey(opt.key)}
                 className={`relative min-h-[48px] rounded-[20px] border p-3.5 pr-11 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cd-focus-ring)] ${
                   active
-                    ? 'border-[var(--cd-forest)] bg-[var(--cd-surface-sage)] text-[#06301D] shadow-sm dark:text-white'
+                    ? 'border-[var(--cd-accent)] bg-[var(--cd-surface-sage)] text-[var(--cd-accent-soft-fg)] shadow-sm dark:text-white'
                     : 'border-[var(--cd-border)] bg-[var(--cd-surface-warm)] hover:border-[var(--cd-border-strong)]'
                 }`}
               >
@@ -143,7 +143,7 @@ export function CreateWorkspaceForm({
                   aria-hidden="true"
                   className={`absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full ${
                     active
-                      ? 'bg-[#06301D] text-white'
+                      ? 'bg-[var(--cd-accent)] text-white'
                       : 'bg-[var(--cd-surface)] text-[var(--cd-text-muted)]'
                   }`}
                 >
@@ -445,8 +445,8 @@ export function OwnerAuthPortal({
 
   return (
     <main className="grid min-h-[100dvh] bg-[var(--cd-bg)] lg:grid-cols-2">
-      {/* Left Deep Forest Stage */}
-      <section className="hidden flex-col justify-between bg-[#06301D] bg-[radial-gradient(circle_at_top_right,rgba(183,232,192,0.18),transparent_52%)] p-12 text-white lg:flex">
+      {/* Left Brand Gradient Stage */}
+      <section className="hidden flex-col justify-between bg-[image:var(--cd-brand-gradient)] p-12 text-white lg:flex">
         <div>
           <div className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-4 py-2 backdrop-blur-md">
             <ServiceCardLogo layout="horizontal" size="sm" tone="dark" />
@@ -456,7 +456,7 @@ export function OwnerAuthPortal({
             <TiltedLabelTag tone="mint">Shop Owner Portal</TiltedLabelTag>
             <h2 className="mt-4 max-w-md font-[family-name:var(--cd-font-display)] text-5xl font-extrabold leading-[1.02] tracking-tight text-white">
               Run your{' '}
-              <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[#B7E8C0]">
+              <span className="font-[family-name:var(--cd-font-serif)] font-normal italic text-[var(--cd-accent-soft)]">
                 front desk
               </span>{' '}
               effortlessly.
@@ -484,11 +484,11 @@ export function OwnerAuthPortal({
             className="mx-auto max-w-md"
             peekContent={<CounterHeroPeekIllustration className="h-36 w-52" />}
           >
-            <div className="flex items-center justify-between text-xs font-bold text-[#06301D]">
+            <div className="flex items-center justify-between text-xs font-bold text-[var(--cd-text)]">
               <span>Owner Workspace</span>
-              <span className="rounded-full bg-[#06301D] px-2.5 py-0.5 text-white">Live RLS</span>
+              <span className="rounded-full bg-[var(--cd-accent)] px-2.5 py-0.5 text-white">Live RLS</span>
             </div>
-            <p className="mt-2 font-[family-name:var(--cd-font-display)] text-xl font-extrabold text-[#06301D]">
+            <p className="mt-2 font-[family-name:var(--cd-font-display)] text-xl font-extrabold text-[var(--cd-text)]">
               Zero missed follow-ups
             </p>
           </OverlapHeroCard>
@@ -567,7 +567,7 @@ export function OwnerAuthPortal({
               }}
               className={`min-h-[44px] rounded-full px-3 text-xs font-bold transition-colors ${
                 tab === 'login'
-                  ? 'bg-[#06301D] text-white shadow-sm'
+                  ? 'bg-[var(--cd-accent)] text-white shadow-sm'
                   : 'text-[var(--cd-text-muted)] hover:text-[var(--cd-text)]'
               }`}
             >
@@ -583,7 +583,7 @@ export function OwnerAuthPortal({
               }}
               className={`min-h-[44px] rounded-full px-3 text-xs font-bold transition-colors ${
                 tab === 'create'
-                  ? 'bg-[#06301D] text-white shadow-sm'
+                  ? 'bg-[var(--cd-accent)] text-white shadow-sm'
                   : 'text-[var(--cd-text-muted)] hover:text-[var(--cd-text)]'
               }`}
             >

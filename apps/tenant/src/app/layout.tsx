@@ -55,15 +55,15 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#0b4d2e' },
-    { media: '(prefers-color-scheme: dark)', color: '#0d1511' },
+    { media: '(prefers-color-scheme: light)', color: '#0b1b55' },
+    { media: '(prefers-color-scheme: dark)', color: '#090f26' },
   ],
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('counterdesk_theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;}else{delete document.documentElement.dataset.theme;}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var root=document.documentElement;var t=localStorage.getItem('counterdesk_theme');if(t==='light'||t==='dark'){root.dataset.theme=t;}else{delete root.dataset.theme;}var a=localStorage.getItem('servicecard_accent');if(a&&a!=='royal_navy'){root.dataset.accent=a;}else{delete root.dataset.accent;}}catch(e){}})();`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get('x-nonce') ?? undefined;
